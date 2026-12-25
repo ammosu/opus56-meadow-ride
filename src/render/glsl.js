@@ -2,17 +2,19 @@
 import * as THREE from 'three';
 import { SIZE, N, CELL, FAR_SIZE, FAR_N, FAR_CELL } from '../world/layout.js';
 import { DET_SIZE } from '../world/terrain-data.js';
-export const MAX_ISL = 8;
+import { DIP, BAND, AMP, WID } from '../world/crags.js';
+export const MAX_ISL = 9;
 const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), f = v => ({ value: v });
 export const U = {
   uTime: f(0), uCam: v3(), uSunDir: v3(0, 1, 0), uSunCol: v3(), uTrueSun: v3(0, 1, 0), uMoonDir: v3(0, -1, 0), uNight: f(0), uAmbK: f(1), uAmbT: v3(1, 1, 1), uTwK: f(0), uFarK: f(0), uExposure: f(1),
-  tH: f(null), tF: f(null), tC: f(null), tW: f(null), tD: f(null), tN: f(null), tN2: f(null), tSlope: f(null), tSky: f(null), tTrans: f(null), tAmb: f(null),
+  tH: f(null), tF: f(null), tC: f(null), tW: f(null), tD: f(null), tN: f(null), tN2: f(null), tSlope: f(null), tSky: f(null), tTrans: f(null), tAmb: f(null), tIH: f(null), tIC: f(null), tTr: f(null), uTr: { value: new THREE.Vector4(0, 0, 0, 0) }, uDt: { value: new THREE.Vector4(0, 0, -1, -1) }, uIh: { value: new THREE.Vector4(0, 0, 512, 0) }, // 島面補丁：中心 xz、半寬、開關
   uHaze: f(3e-5), uMist: f(0), uMistH: f(40), uFogTint: v3(1, 1, 1),
   tShadow: f(null), uShM: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, uShR: { value: new THREE.Vector4(8, 32, 120, 420) }, uShOn: f(1),
   uIslP: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4()) }, uIslR: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(1, 1, 1, 0)) },
   tIslS: f(null), uIslX: v3(1, 0, 0), uIslY: v3(0, 1, 0), uIslS: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 0, 1)) },
   uCloud: { value: new THREE.Vector4(.42, 0, 0, 1900) }, // 覆蓋率、位移 x z、雲底高
   uWind: { value: new THREE.Vector4(.8, .6, 1, 0) },      // 方向 xz、強度、相位
+  tWn: f(null), uWn: { value: new THREE.Vector4(0, 0, 0, 0) }, uTk: f(1), uLu: f(0), uRn: f(0), uBell: { value: new THREE.Vector4(0, 0, 0, 0) }, uBw: f(1), uDm: f(0),
   tTramp: f(null), uTramp: { value: new THREE.Vector4(0, 0, 1 / 96, 0) },
   uCoreGlow: v3(), uWet: f(0), uPulse: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
@@ -20,7 +22,7 @@ export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 #define PI 3.14159265
 uniform vec3 uAmbT;uniform float uTwK;uniform float uTime,uNight,uAmbK,uFarK,uHaze,uMist,uMistH,uShOn,uWet; uniform vec3 uCam,uSunDir,uSunCol,uTrueSun,uMoonDir,uFogTint,uCoreGlow;
-uniform sampler2D tH,tF,tC,tW,tD,tN,tN2,tSlope,tSky,tAmb,tTramp,tIslS; uniform sampler2DShadow tShadow;
+uniform sampler2D tH,tF,tC,tW,tD,tN,tN2,tSlope,tSky,tAmb,tTramp,tIslS,tIH,tIC,tTr,tWn;uniform vec4 uIh,uTr,uDt,uWn,uBell;uniform float uTk,uLu,uRn,uBw,uDm; uniform sampler2DShadow tShadow;
 uniform mat4 uShM[4]; uniform vec4 uShR,uCloud,uWind,uTramp,uPulse; uniform vec4 uIslP[${MAX_ISL}],uIslR[${MAX_ISL}],uIslS[${MAX_ISL}]; uniform vec3 uIslX,uIslY;
 float sat(float x){return clamp(x,0.,1.);} vec3 sat3(vec3 x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
@@ -33,29 +35,52 @@ vec4 bspl(sampler2D t,vec2 uv,float n){vec2 p=uv*n-.5,i=floor(p),f=p-i,f2=f*f,f3
  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3;
  vec2 a=(i-.5+w1/g0)/n,b=(i+1.5+w3/g1)/n; // 四次雙線性
  return g0.y*(g0.x*textureLod(t,a,0.)+g1.x*textureLod(t,vec2(b.x,a.y),0.))+g1.y*(g0.x*textureLod(t,vec2(a.x,b.y),0.)+g1.x*textureLod(t,b,0.));}
-float macroH(vec2 p){vec2 u=p/${SIZE}.+.5;vec2 q=abs(p);if(max(q.x,q.y)<${SIZE / 2 - 8}.)return bspl(tH,u,${N}.).r;return bspl(tF,p/${FAR_SIZE}.+.5,${FAR_N}.).r;}
+/* 登島後，島的範圍內改用島面的高度、坡度、覆蓋 */bool isleP(vec2 p,out vec4 t){
+#ifdef NOPATCH
+ return false;
+#endif
+ if(uIh.w<.5)return false;vec2 v=(p-uIh.xy)/uIh.z*.5+.5;if(min(v.x,v.y)<.01||max(v.x,v.y)>.99)return false;t=bspl(tIH,v,512.);return t.a<.985;}
+float macroH(vec2 p){vec4 it;if(isleP(p,it))return it.r;vec2 u=p/${SIZE}.+.5;vec2 q=abs(p);if(max(q.x,q.y)<${SIZE / 2 - 8}.)return bspl(tH,u,${N}.).r;return bspl(tF,p/${FAR_SIZE}.+.5,${FAR_N}.).r;}
 float detH(vec2 p){return textureLod(tD,p/${DET_SIZE}.,0.).r;}
-float groundH(vec2 p){return macroH(p)+detH(p);}
-vec3 groundN(vec2 p){vec2 q=abs(p);vec2 s;if(max(q.x,q.y)<${SIZE / 2 - 8}.)s=textureLod(tSlope,p/${SIZE}.+.5,0.).rg;else{float e=60.;s=vec2(macroH(p+vec2(e,0))-macroH(p-vec2(e,0)),macroH(p+vec2(0,e))-macroH(p-vec2(0,e)))/(2.*e);}return normalize(vec3(-s.x,1.,-s.y));}
-vec4 cover(vec2 p){vec2 q=abs(p);vec4 c=textureLod(tC,p/${SIZE}.+.5,0.);float e=smoothstep(1900.,2040.,max(q.x,q.y));return mix(c,vec4(1.,.5,.6,.05),e);}
+/* 陡坡的地層階梯：與 crags.js 同一條式子，遮罩與相位放在 tSlope 的 ba。遠處收掉（遠處交給 groundN 的法線） */
+float cragX(float L,float g,float o){return smoothstep(.30,.62,fract(L*.56984)*.70+(g-.5)*2.4+o);}
+float cragE(vec2 p,float h){vec2 q=abs(p);if(max(q.x,q.y)>${SIZE / 2 - 8}.)return 0.;vec2 k=textureLod(tSlope,p/${SIZE}.+.5,0.).ba;k.x*=1.-smoothstep(45.,120.,distance(p,uCam.xz));if(k.x<.02||(uIh.w>.5&&h>600.))return 0.;float f=(h+dot(p,vec2(${DIP.x},${DIP.z}))+(k.y-.5)*3.)/${BAND},L=floor(f),fr=f-L,r=.34+.28*fract(L*.754877);return (smoothstep(r,r+${WID},fr)-fr)*${(AMP * BAND).toFixed(4)}*k.x*cragX(L,k.y,.14);}
+float groundH(vec2 p){float h=macroH(p);return h+cragE(p,h)+detH(p);}
+vec3 groundN(vec2 p){vec4 it;if(isleP(p,it))return normalize(vec3(-it.g,1.,-it.b));vec2 q=abs(p);vec2 s;if(max(q.x,q.y)<${SIZE / 2 - 8}.){vec4 k=textureLod(tSlope,p/${SIZE}.+.5,0.);s=k.rg;float D0=distance(p,uCam.xz);k.z*=1.-.75*smoothstep(150.,420.,D0);/* 遠看時岩階沿著山斷成一段一段，不然整片坡像百葉窗 */float fb=smoothstep(28.,110.,D0);if(k.z>.02){vec2 D=vec2(${DIP.x},${DIP.z});float f=(macroH(p)+dot(p,D)+(k.w-.5)*3.)/${BAND},L=floor(f),fr=f-L,r=.34+.28*fract(L*.754877),t=(fr-r)/${WID},d=t>0.&&t<1.?6.*t*(1.-t)/${WID}:0.;if(fb>0.)k.z*=mix(1.,smoothstep(.47,.63,textureLod(tN,p/47.+vec2(L*.37,L*.61),0.).r*.65+textureLod(tN,p/13.+L*.23,0.).g*.35),fb);s+=(d-1.)*(s+D)*${AMP}*k.z*cragX(L,k.w,.14-.42*smoothstep(80.,300.,D0));}}else{float e=60.;s=vec2(macroH(p+vec2(e,0))-macroH(p-vec2(e,0)),macroH(p+vec2(0,e))-macroH(p-vec2(0,e)))/(2.*e);}return normalize(vec3(-s.x,1.,-s.y));}
+bool inDt(vec2 p){return p.x>uDt.x&&p.y>uDt.y&&p.x<uDt.z&&p.y<uDt.w;}
+/* 騎出來的路：0–1，和 worn.js 的 at() 同一條式子；遠處取粗的一層再補回亮度，細線才不會不見 */
+float wornK(vec2 p){if(uWn.z<=0.)return 0.;vec2 u=(p-uWn.xy)*uWn.zw;if(min(u.x,u.y)<.001||max(u.x,u.y)>.999)return 0.;float l=clamp(log2(max(distance(p,uCam.xz),1.)/170.),0.,4.);return 1.-exp(-.5*textureLod(tWn,u,l).r*7.97*exp2(l*.85));}
+/* 壓過的草翻出淺色的葉背：騎一次就看得出一道淡痕 */
+vec3 wornTint(vec3 c,float w){if(w<.03)return c;return mix(c,dot(c,vec3(.35,.5,.15))*vec3(1.62,1.52,.92)+vec3(.030,.028,.010),.80*smoothstep(.04,.42,w));}
+float gWk;/* cover() 順手記下的車轍深淺，同一點不必再讀一次貼圖 */
+vec4 cover(vec2 p){gWk=0.;vec4 it;if(isleP(p,it))return textureLod(tIC,(p-uIh.xy)/uIh.z*.5+.5,0.);vec2 q=abs(p);vec4 c=textureLod(tC,p/${SIZE}.+.5,0.);
+ /* 草徑：細貼圖。踩低的帶子、兩側略高的草邊；越遠略為加寬，才不會細到一像素以下而斷掉 */
+ vec2 tu=(p-uTr.xy)*uTr.zw;if(min(tu.x,tu.y)>.001&&max(tu.x,tu.y)<.999){vec4 t=textureLod(tTr,tu,0.);if(min(t.r,t.b)<.985){vec4 c0=c;float fd=distance(p,uCam.xz),far=min(1.3,fd*.0032)+4.2*smoothstep(380.,1800.,fd)/* 從島上回望整座山，兩公尺寬的路不到一像素 */,nz0=textureLod(tN,p/3.7,0.).g-.5;if(t.r<.985){float k=max(1.,t.g*3.985)*(.60+.86*textureLod(tN,p/27.+.4,0.).b),d=max(0.,t.r*7.97-far),e=d-k*.95+nz0*.7;c.r=min(c.r,d/(k*1.25)/12.);c.b=max(c.b,min(.42,c.b*1.35+.03)*smoothstep(.7,1.5,e)*(1.-smoothstep(2.4,5.,e)));c.b=mix(c.b,.05,1.-smoothstep(-.15,.70,e));}if(t.b<.985&&!inDt(p)){float u=max(0.,t.b*7.97-far*.6);c.r=min(c.r,(.28+u*.85)/12.);c.b=mix(c.b,.15,.8*(1.-smoothstep(.5,2.1,u+nz0)));}c=mix(c0,c,uTk);}}
+ float wk=gWk=wornK(p);if(wk>.02){float w=sat(wk*(1.+(textureLod(tN,p/1.9,0.).g-.5)*.7));c.b=mix(c.b,.09,.9*smoothstep(.0,.50,w));c.r=min(c.r,mix(.30,.012,smoothstep(.15,.85,w)));}
+ float e=smoothstep(1900.,2040.,max(q.x,q.y));return mix(c,vec4(1.,.5,.6,.05),e);}
 // 離水邊的距離（公尺，負值在水裡，最多 12）
-float shoreD(vec2 p){return textureLod(tW,p/4096.+.5,0.).r*16.-4.;}
+float shoreD(vec2 p){vec4 it;if(isleP(p,it))return 12.;float w=textureLod(tW,p/4096.+.5,0.).r*16.-4.;if(inDt(p)){vec2 tu=(p-uTr.xy)*uTr.zw;if(min(tu.x,tu.y)>.001&&max(tu.x,tu.y)<.999)w=min(w,textureLod(tTr,tu,0.).b*10.2-2.);}return w;}
 float yellowF(vec2 p){return textureLod(tW,p/4096.+.5,0.).g;}/* 黃花的範圍 */
 // 結局的光波：三圈往外擴散，草尖先亮
-/* 河床卵石一層：一顆顆圓石疊在 b 上，石縫留給底下那層；k 是疏密 */vec3 cobble(vec3 b,vec2 p,float s,float k){vec2 c=p/s;ivec2 i=ivec2(floor(c));float a=9.;vec4 hh=vec4(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 q=i+ivec2(x,y);vec4 h=h4i(q);if(h.x>k)continue;vec2 e=vec2(q)+.1+.8*vec2(h.y,fract(h.x*7.3))-c;float t=h.z*3.14,cs=cos(t),sn=sin(t);e=vec2(e.x*cs+e.y*sn,(e.y*cs-e.x*sn)*(1.15+.55*h.w));float r=length(e)/(.34+.26*fract(h.w*5.7));if(r<a){a=r;hh=h;}}float m=smoothstep(1.,.88,a);vec3 g=mix(vec3(.15,.145,.125),vec3(.33,.30,.25),hh.w);g=mix(g,vec3(.27,.19,.12),step(.82,fract(hh.z*3.7))*.6);g*=.42+.66*sqrt(max(0.,1.-a*a*.92));return mix(b*mix(1.,.55,smoothstep(1.45,.9,a)),g,m);}
-vec3 pulse(vec2 p){if(uPulse.w<=0.)return vec3(0);float d=distance(p,uPulse.xy),s=0.;for(int i=0;i<3;i++){float r=uPulse.z-float(i)*130.;if(r<0.)continue;float x=(d-r)/(3.+r*.035);s+=exp(-x*x)*(1.-.25*float(i))+.055*(1.-smoothstep(-1.,0.,x))*exp(min(x,0.)*.06);}return vec3(.50,.66,1.)*s*uPulse.w;}
+/* 河床卵石一層：一顆顆圓石疊在 b 上，石縫留給底下那層；k 是疏密 */vec3 cobble(vec3 b,vec2 p,float s,float k){vec2 c=p/s;ivec2 i=ivec2(floor(c));float a=9.;vec4 hh=vec4(0);vec2 ev=vec2(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 q=i+ivec2(x,y);vec4 h=h4i(q);if(h.x>k)continue;vec2 e=vec2(q)+.1+.8*vec2(h.y,fract(h.x*7.3))-c,e0=e;float t=h.z*6.28,cs=cos(t),sn=sin(t),R=.26+.34*fract(h.w*5.7)*fract(h.z*9.1);e=vec2(e.x*cs+e.y*sn,(e.y*cs-e.x*sn)*(1.15+.55*h.w));/* 削掉幾邊，才是有稜角的石子，不是一枚枚銅板 */float r=max(length(e),max(1.30*dot(e,vec2(.80,.60)),max(1.22*dot(e,vec2(-.94,.34)),1.38*dot(e,vec2(.20,-.98)))))/R;if(r<a){a=r;hh=h;ev=-e0/R;}}if(a>1.7)return b;float gn=textureLod(tN,p/.13,0.).g;a+=(gn-.5)*.30;float m=smoothstep(1.,.84,a);vec3 g=mix(vec3(.15,.145,.125),vec3(.33,.30,.25),hh.w);g=mix(g,vec3(.27,.19,.12),step(.82,fract(hh.z*3.7))*.6);/* 受光面亮、背光面暗，影子只落在背光那側；下半截埋在土裡、沾著土 */float hy=sqrt(max(0.,1.-a*a*.92)),sy=max(uSunDir.y,.22);vec3 n=normalize(vec3(ev.x,.30+hy*1.1,ev.y));float li=clamp(dot(n,uSunDir)/sy,0.,1.9);g=mix(g,b*1.35,.30+.40*smoothstep(.45,1.,a));g*=(.34+.58*li)*(.70+.60*gn);float sd=.5+.5*dot(normalize(ev+1e-4),-normalize(uSunDir.xz+1e-4));return mix(b*(1.-(.12+.55*sd*sd)*smoothstep(1.55,.9,a)),g,m);}
+/* 鈴聲：草與露水自己亮起來。緩坡是露水的淡綠，陡坡偏金，濕地偏藍，碎石地幾乎不亮、只剩幾點；騎過的線最亮 */
+vec3 bell(vec2 p){float d=distance(p,uBell.xy),b=(uBell.z-d)/uBw;if(b<0.)return vec3(0);vec4 w=textureLod(tW,p/${SIZE}.+.5,0.);float sl=1.-groundN(p).y,st=smoothstep(.035,.17,sl),wk=wornK(p),pd=cover(p).r*12.;/* 推薦草徑與捷徑平常很淡，鈴聲讓它們自己亮出來 */vec2 tu=(p-uTr.xy)*uTr.zw;if(min(tu.x,tu.y)>.001&&max(tu.x,tu.y)<.999){vec4 t=textureLod(tTr,tu,0.);pd=min(pd,(inDt(p)?t.r:min(t.r,t.b))*7.97);}float ln=max(wk,1.-smoothstep(.6,2.2,pd));vec4 n=textureLod(tN,p/1.3,0.),m=textureLod(tN,p/.31,0.);vec3 c=mix(vec3(.62,1.,.58),vec3(1.,.66,.20),st);c=mix(c,vec3(.22,.55,1.),smoothstep(.15,.6,w.a));float dew=smoothstep(.60,.78,m.g*.6+n.b*.4),g=(.34+2.4*dew*dew)*mix(1.,.14,smoothstep(.15,.6,w.b))+ln*(.25+1.6*dew);vec4 it;if(isleP(p,it))g*=.45;c=mix(c,vec3(1.,.98,.86),ln*.6);if(uBw>1.5){/* 島上的回鈴：隔著整片谷地，只看得到一陣一陣的草亮過去 */float q=textureLod(tN,p/310.,0.).g*.55+textureLod(tN,p/67.,0.).b*.45;g=.60*(.50+1.15*smoothstep(.34,.70,q))*smoothstep(0.,2.4,b);c=mix(c,vec3(.86,.93,.74),.72);}return c*g*(.62*exp(-b*.025)+2.4*exp(-b*b*.06))*uBell.w;}
+vec3 pulse0(vec2 p){if(uPulse.w<=0.)return vec3(0);float d=distance(p,uPulse.xy),s=0.;for(int i=0;i<3;i++){float r=uPulse.z-float(i)*130.;if(r<0.)continue;float x=(d-r)/(3.+r*.035);s+=exp(-x*x)*(1.-.25*float(i))+.055*(1.-smoothstep(-1.,0.,x))*exp(min(x,0.)*.06);}return vec3(.50,.66,1.)*s*uPulse.w;}
+/* 鈴聲掃過石頭：露水沿著稜線亮起來，看得出哪裡有石頭、多大 */
+vec3 bellRock(vec3 w,vec3 n,vec3 alb){if(uBell.w<=0.)return vec3(0);float d=distance(w.xz,uBell.xy),b=(uBell.z-d)/uBw;if(b<0.)return vec3(0);float rim=pow(1.-abs(dot(n,normalize(uCam-w))),2.2),dw=smoothstep(.56,.80,textureLod(tN,w.xz/.13+w.y*.9,0.).g*.55+textureLod(tN,w.zy/.31,0.).b*.45),lit=.35+.65*smoothstep(.0,.5,uSunDir.y);return vec3(1.,.93,.80)*(alb*(.07+.75*dw*sat(n.y+.30))+.11*rim)*(.60*exp(-b*.022)+1.1*exp(-b*b*.06))*uBell.w*lit;}
+vec3 pulse(vec2 p){return pulse0(p)+(uBell.w>0.?bell(p):vec3(0));}
 // gF：每像素涵蓋幾個 1 m 雜訊 texel 的 log2，只有地表片段著色器會設定；頂點端維持最細
 float gF=-99.;vec4 nzS(vec2 p,float S){return textureLod(tN,p,max(0.,gF-log2(S)));}
 vec4 nz(vec2 p){return texture(tN,p);} vec4 nzL(vec2 p,float l){return textureLod(tN,p,l);}
 // ---- 天空 LUT：x 方位（相對太陽 -pi..pi），y 仰角（地平線附近較密）----
 vec2 skyUV(vec3 d){float az=atan(d.x,-d.z),el=asin(clamp(d.y,-1.,1.));float v=.5+.5*sign(el)*sqrt(abs(el)/(PI*.5));return vec2(az/(2.*PI)+.5,v);}
-vec3 skyAt(vec3 d){return textureLod(tSky,skyUV(d),0.).rgb;}
+vec3 skyAt(vec3 d){vec3 c=textureLod(tSky,skyUV(d),0.).rgb;/* 下雨時整片天是灰的，天邊也不會是藍的 */return uDm>0.?mix(c,dot(c,vec3(.25,.50,.25))*vec3(.86,.93,1.),uDm*.88)*(1.-.22*uDm):c;}
 // ---- 風：陣風是在草面上推進的低頻波 ----
 float gust(vec2 p){vec2 d=uWind.xy,n=vec2(-d.y,d.x);vec2 q=p-d*uTime*8.5;q+=(nzS(p/260.+.2,260.).rg-.5)*46.;vec2 w=vec2(dot(q,d),dot(q,n));float a=nzS(w/vec2(165.,430.),165.).r,b=nzS(w/vec2(74.,190.)+.37,74.).g,c=nzS((p-d*uTime*4.5)/23.,23.).r;float e=sat(smoothstep(.40,.66,a*.60+b*.40)*.92+(c-.5)*.30);if(uPulse.w>0.){float x=(distance(p,uPulse.xy)-uPulse.z)/(2.5+uPulse.z*.03);e=max(e,min(1.,uPulse.w*3.)*exp(-x*x));}return e;}
 // ---- 太陽遮蔽 ----
 /* 島投在地上與雲上的影子：每座島從太陽方向看過去的真實剪影（含承環、門框、桁架），已依落地距離糊出半影；見 islands.js shadow() */
-float islandShade(vec3 p){float s=1.,ik=mix(.16,.85,smoothstep(.16,.50,uSunDir.y));/* 太陽低時幾公里厚的空氣把影子洗淡，黃昏的草原才留得住金光；正午也留一成多的散射光 */for(int i=0;i<${MAX_ISL};i++){vec3 o=p-uIslP[i].xyz;o.y-=uIslR[i].w;vec4 r=uIslS[i];float t=dot(o,uSunDir)*r.w;if(t>0.)continue;vec2 q=vec2(dot(o,uIslX),dot(o,uIslY))*r.w;if(max(abs(q.x),abs(q.y))>.995)continue;s*=1.-textureLod(tIslS,r.xy+(q*.5+.5)*r.z*vec2(1.,4./3.),0.).r*smoothstep(0.,-.35,t)*ik;}return s;}
-float cloudCov(vec2 wp){vec2 q=wp+uCloud.yz;float a=textureLod(tN2,q/13000.,0.).r*.62+textureLod(tN2,q/7100.+.21,0.).g*.38;float c=smoothstep(1.-uCloud.x-.04,1.-uCloud.x+.16,a);return c*mix(.10,1.,smoothstep(3600.,8500.,distance(wp,uIslP[0].xz)));}
+float islandShade(vec3 p){float s=1.,ik=mix(.16,.85,smoothstep(.16,.50,uSunDir.y));/* 太陽低時幾公里厚的空氣把影子洗淡，黃昏的草原才留得住金光；正午也留一成多的散射光 */for(int i=0;i<${MAX_ISL};i++){if(i==8&&uIh.w>.5&&p.y>uIslP[8].y)continue;vec3 o=p-uIslP[i].xyz;o.y-=uIslR[i].w;vec4 r=uIslS[i];float t=dot(o,uSunDir)*r.w;if(t>0.)continue;vec2 q=vec2(dot(o,uIslX),dot(o,uIslY))*r.w;if(max(abs(q.x),abs(q.y))>.995)continue;s*=1.-textureLod(tIslS,r.xy+(q*.5+.5)*r.z*vec2(1.,4./3.),0.).r*smoothstep(0.,-.35,t)*ik;}return s;}
+float cloudCov(vec2 wp){vec2 q=wp+uCloud.yz;float a=textureLod(tN2,q/13000.,0.).r*.62+textureLod(tN2,q/7100.+.21,0.).g*.38;float c=smoothstep(1.-uCloud.x-.04,1.-uCloud.x+.16,a);return c*mix(mix(.10,1.,sat((uCloud.x-.95)*4.6)),1.,smoothstep(3600.,8500.,distance(wp,uIslP[0].xz)));}
 float cloudShade(vec3 p){float t=(uCloud.w-p.y)/max(uSunDir.y,.12);vec2 q=p.xz+uSunDir.xz*t;return 1.-.66*smoothstep(.12,.55,cloudCov(q));}
 float shTap(vec2 uv,float z){return texture(tShadow,vec3(uv,z));}
 float csm(vec3 p,vec3 n,float dist){if(uShOn<.5)return 1.;int c=dist<uShR.x?0:dist<uShR.y?1:dist<uShR.z?2:dist<uShR.w?3:4;if(c>3)return 1.;
@@ -84,6 +109,7 @@ vec3 envSpec(vec3 r,float rough){vec3 s=skyAt(normalize(vec3(r.x,max(r.y,.02),r.
 // 掠射高光可以比白色亮上百倍，MSAA 平均後仍是全白，輪廓就成了一串亮點；先壓到 2.6 以內
 vec3 glint(vec3 c){float m=max(c.r,max(c.g,c.b));return m>1.5?c*(1.5+(m-1.5)/(1.+(m-1.5)*.9))/m:c;}
 // 逆光時布料細毛與邊緣透出的一圈亮邊；fs 是太陽有沒有照到
+/* 太陽曬亮的草地往上反射的光：石頭背光面不會是一塊黑 */vec3 bounce(vec3 a,vec3 n,float sh){return a*uSunCol*max(uSunDir.y,.04)*vec3(.105,.108,.068)*(1.-.55*n.y)*sh;}
 vec3 backRim(vec3 a,vec3 n,vec3 v,float fs){float e=pow(1.-sat(dot(n,v)),2.4);return (a*.9+.006)*uSunCol*fs*e*smoothstep(-.50,.15,dot(n,uSunDir))*sq(sat(dot(-v,uSunDir)));}
 /* 逆光輪廓專用的陰影：往外偏 7 公分取樣，否則輪廓那一圈剛好被自己擋住，永遠不亮 */
 float rimShade(vec3 p,vec3 n,vec3 v,float d){return dot(-v,uSunDir)>.05?farShade(p)*csm(p+n*.07,n,d):0.;}
@@ -112,10 +138,18 @@ float relief(vec2 p){vec2 a=warpQ(p);return relief(a,nzS(a/8.3,8.3).r,nzS(a/21.+
 vec3 species(vec2 p){vec4 a=nzS(p/53.+.21,53.),b=nzS(p/12.7+.6,12.7);float e=b.r*.34;return vec3(smoothstep(.50,.60,a.r*.66+e),smoothstep(.51,.62,a.g*.66+b.g*.34),smoothstep(.53,.62,nzS(p/29.+.8,29.).g*.66+e));}
 // 花的遠色：rgb 是顏色，a 是濃度
 vec4 bloomC(vec2 p,float a){float yw=smoothstep(.15,.8,yellowF(p));vec3 c=mix(vec3(.62,.50,.30),mix(vec3(.55,.20,.32),vec3(.34,.26,.60),nzL(p/61.,0.).g),smoothstep(.40,.62,nzL(p/143.,0.).r));return vec4(mix(c,vec3(.74,.60,.10),yw),max(smoothstep(.22,.90,a),yw*(.25+.65*smoothstep(.36,.62,nzL(p/19.,0.).g*.6+nzL(p/7.1+.3,0.).b*.4)))*(.30+.46*smoothstep(.42,.72,nzL(p/6.3,0.).r)));}
+/* 露岩的範圍：地表與草共用，草才會長到岩石邊、岩石才不會糊成一片；遠山維持柔和的過渡 */
+float rockK(vec2 p,float slope,float dist){float m=nzL(p/37.,0.).r-.5,b=nzL(p/9.3+.43,0.).g-.5,a=nzL(p/3.1,0.).r-.5;return mix(smoothstep(.0,.045,slope-.248+m*.14+b*.17+a*.08),smoothstep(.20,.34,slope+m*.12+a*.05),smoothstep(500.,1300.,dist));}
+/* 草徑上露土的比例：只在踩得最勤的中線，斷斷續續 */
+float bareK0(vec2 p,float pd,float l){vec4 a=textureLod(tN,p/3.1,l),m=textureLod(tN,p/37.,0.),q=textureLod(tN,p/11.+.6,0.);
+ /* 下山草徑：不是一塊塊斑，是一條被踩出來的細線，左右游走、時寬時窄，有時繞著草叢分成兩股再併回來 */
+ vec2 tu=(p-uTr.xy)*uTr.zw;if(uTr.z>0.&&min(tu.x,tu.y)>.001&&max(tu.x,tu.y)<.999){vec4 t=textureLod(tTr,tu,0.);if(t.r<.5){float kk=max(1.,t.g*3.985),sd=(t.a*255.-128.)/30.,ds=distance(p,uCam.xz);vec4 u=textureLod(tN,p/23.+.17,0.);float sp=smoothstep(.50,.62,u.b)*(.30+.45*u.a)*kk*.75,ax=abs(sd-(u.r-.5)*1.5*kk)-sp,w=(.13+.34*smoothstep(.34,.66,q.r))*kk*.9*mix(1.,.72,smoothstep(.1,.3,sp)),w2=w+ds*.0012,e=(ax<0.?-ax*smoothstep(w*1.1,w*1.9,sp)/* 兩股太近就併成一條，不留環 */:ax)+(a.g-.5)*.16+(textureLod(tN,p/.73,l).r-.5)*.14;return (1.-smoothstep(w2*.45,w2*1.1+.05,e))*mix(1.,w/w2,.7)*smoothstep(.27,.41,q.g*.62+a.b*.38);}}
+ float ed=(m.r-.5)*1.1+(a.g-.5)*1.3;return (1.-smoothstep(.10,.62,pd+ed*.6))*smoothstep(.43,.56,q.g*.55+a.b*.45);}
+float bareK(vec2 p,float pd,float l){if(pd>1.6)return 0.;float b=bareK0(p,pd,l)*uTk*uTk,w=wornK(p);if(w>.5)b=max(b,smoothstep(.70,.92,w+(textureLod(tN,p/3.1,l).g-.5)*.34)*.9);return b;}
 vec3 grassCol(vec2 p,vec4 cv,out float dry){vec4 a=nzS(p/420.,420.),b=nzS(p/83.+.13,83.),c=nzS(p/17.+.7,17.);
- dry=sat(.19+(a.r-.5)*2.3+(b.g-.5)*1.3+(c.r-.5)*.45-(cv.g-.45)*1.05);
+ dry=sat(.19+(a.r-.5)*2.3+(b.g-.5)*1.3+(c.r-.5)*.45-(cv.g-.45)*1.05-1.5*uLu*smoothstep(430.,640.,p.y));/* uLu：天上國付的雨，山坡變綠或變黃 */
  vec3 lush=vec3(.060,.104,.022),mid=vec3(.112,.138,.036),str=vec3(.232,.198,.086);
- vec3 g=mix(lush,mid,smoothstep(.0,.5,dry));g=mix(g,str,smoothstep(.42,1.,dry)*.85);vec3 sp=species(p);g=mix(g,vec3(.128,.172,.040),sp.z*.55*(1.-dry));g=mix(g,vec3(.058,.112,.046),sp.x*.55);g=mix(g,vec3(.200,.132,.080),sp.y*.40);return g*(.86+.28*b.r);}
+ vec3 g=mix(lush,mid,smoothstep(.0,.5,dry));g=mix(g,str,smoothstep(.42,1.,dry)*.85);vec3 sp=species(p);g=mix(g,vec3(.128,.172,.040),sp.z*.55*(1.-dry));g=mix(g,vec3(.058,.112,.046),sp.x*.55);g=mix(g,vec3(.200,.132,.080),sp.y*.40);/* 被踩低的草徑：一整條偏黃、偏淡，遠看才認得出路往哪裡去 */{float t=1.-smoothstep(.050,.125,cv.r+(c.r-.5)*.035);g=mix(g,mix(g*vec3(1.75,1.45,1.55),vec3(.375,.322,.168),.80),t*.92);}{/* 天上國付的雨：付得少，整片坡枯成稻草色；付得多，綠得發亮 */float k=smoothstep(430.,640.,p.y)*uLu,y=sat(-k*3.)*(.62+.38*smoothstep(.30,.62,b.a*.5+c.b*.5)),w=sat(k*2.2);g=mix(g,mix(vec3(.265,.182,.070),vec3(.400,.300,.135),c.r),y*.88);g=mix(g,vec3(.050,.128,.022)*(.80+.55*c.r),w*.55);}return g*(.86+.28*b.r)*(1.-.22*uRn);}
 `;
 export const FULL_VS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 let REVZ = false; export const setRevZ = v => { REVZ = v; };

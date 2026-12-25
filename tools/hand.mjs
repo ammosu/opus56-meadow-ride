@@ -1,0 +1,4 @@
+// 模擬「人的手」：眼睛到手 .2 秒延遲、每秒決定 10 次、會照目前的速度與轉動預判 .2 秒後的位置；鍵盤只有全按或全放。
+// 函式會整段送進瀏覽器（human.mjs），也在 Node 用（journey.mjs check），所以裡面不能引用外面的東西
+export function makeHand(j, p, { key = 1, delay = 2, every = 6, pred = 1 } = {}) { const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), H = { n: 0, q: [], out: null, acc: 0, yaw: p.yaw };
+  H.next = style => { if (H.n++ % every) return H.out; const dt = every / 60, yr = wrap(p.yaw - H.yaw) / dt, s = [p.x, p.z, p.yaw], T = delay * dt * pred; H.yaw = p.yaw; if (Math.abs(yr) < 4) { p.x += p.vx * T; p.z += p.vz * T; p.yaw += yr * T; } H.q.push({ ...j.auto(style) }); [p.x, p.z, p.yaw] = s; if (H.q.length <= delay) return H.out; const a = H.q.shift(); if (key) { H.acc += a.steer; const t = H.acc > .5 ? 1 : H.acc < -.5 ? -1 : 0; H.acc = Math.max(-1, Math.min(1, H.acc - t)); a.steer = t; a.brake = a.brake > .22 ? 1 : 0; a.pedal = a.pedal > .3 ? 1 : 0; } return H.out = a; }; return H; }

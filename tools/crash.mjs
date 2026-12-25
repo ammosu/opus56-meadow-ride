@@ -1,0 +1,9 @@
+// 摔車連續格：[SIDE=-1 倒左邊] node tools/crash.mjs [輸出前綴] [over,side,slam]　每種摔法 12 格，拼成一張 shots/<前綴>_<種類>.jpg
+import { open } from './lib.mjs'; import { execFileSync } from 'node:child_process'; import { mkdirSync, rmSync } from 'node:fs';
+const [tag = 'crash', kinds = 'over,side,slam'] = process.argv.slice(2); const { b, p, errs } = await open('?manual=1', 960, 540); const D = `out/crash_${process.pid}`; mkdirSync(D, { recursive: true });
+try { for (const k of kinds.split(',')) { const files = []; await p.evaluate(([k, s]) => { __game.view({ over: 'jRock', side: 'jHair', slam: 'jLong' }[k]); const g = __game.game; g.auto = false; g.simInput = { pedal: 0, brake: 0, rear: 0, steer: 0, sprint: false, hop: false, pitch: 0 }; const q = g.phys, v = { over: 9.5, side: 9, slam: 11 }[k], vx = Math.sin(q.yaw) * v, vz = -Math.cos(q.yaw) * v; q.vx = vx; q.vz = vz; const b = { x: vx, y: 0, z: vz }; if (k === 'over') { q.vx *= -.15; q.vz *= -.15; } q.fall(8, '測試', k, s, b); }, [k, +(process.env.SIDE || 1)]);
+  let at = 0; for (const T of [.08, .25, .42, .60, .80, 1.05, 1.35, 1.6, 1.85, 2.1, 2.45, 2.7]) { const n = Math.round((T - at) * 60); at += n / 60; await p.evaluate(n => { const g = __game.game; for (let i = 0; i < n; i++) { g.update(1 / 60); g.draw(1 / 60); } }, n); const f = `${D}/${k}_${files.length}.jpg`; await p.screenshot({ path: f, type: 'jpeg', quality: 88 }); files.push(f); }
+  execFileSync('python3', ['-c', `import sys;from PIL import Image
+o,*f=sys.argv[1:];S=Image.new('RGB',(1920,1440))
+for i,n in enumerate(f):S.paste(Image.open(n).crop((160,165,800,525)).resize((640,360)),((i%3)*640,(i//3)*360))
+S.save(o,quality=86)`, `shots/${tag}_${k}.jpg`, ...files]); console.log(k, '完成'); } console.log('console 錯誤', errs.length, errs.slice(0, 3)); } finally { await b.close(); rmSync(D, { recursive: true, force: true }); }

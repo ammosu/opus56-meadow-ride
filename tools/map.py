@@ -9,4 +9,5 @@ im=Image.fromarray((np.clip(col*l[...,None]*1.5,0,1)*255).astype(np.uint8)); d=I
 for a in w['creek']: x,z=(a[0]+2048)/4,(a[1]+2048)/4; d.point((x,z),(80,140,255))
 for t in w['trees']: x,z=(t[0]+2048)/4,(t[1]+2048)/4; d.ellipse((x-1,z-1,x+1,z+1),fill=(20,60,20))
 for t in w['rocks']: x,z=(t[0]+2048)/4,(t[1]+2048)/4; d.point((x,z),(230,230,230))
+for a,b in zip(w['trail'],w['trail'][1:]): d.line([(a[0]+2048)/4,(a[1]+2048)/4,(b[0]+2048)/4,(b[1]+2048)/4],fill=[(255,80,60),(255,200,40),(80,255,120),(60,220,255),(255,90,255),(255,255,255),(255,140,30)][int(a[4])],width=2)
 im.save('shots/map.jpg',quality=88); sl=np.hypot(gx,gy); print('slope pct 50/90/99',np.percentile(sl[100:-100,100:-100],[50,90,99]))
