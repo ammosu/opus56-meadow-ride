@@ -10,6 +10,8 @@ const CHANGES = ['窗燈一排排亮起', '巨環開始轉動', '龍骨的燈帶
 const DAY = [5.3, 6.2, 7.4, 9.2, 12, 15.4, 17.7, 18.7]; // 亮了幾道光時，天色至少走到幾點
 export class Game {
   async init() {
+    // 和地形、音效一起載入。若紙單逾時，這次遊戲沿用後備字型，避免騎到一半換字。
+    const paper = document.fonts?.load('16px "Ride Paper"', '順風行').catch(() => null);
     this.sound = new Sound(); const sounds = this.sound.prep();
     const q = this.q = new URLSearchParams(location.search), cv = document.getElementById('view'); this.manual = q.has('manual') || q.has('view'); const P = this.P = new Pipeline(cv); this.data = await loadTerrain(); const d = this.data; this.W3 = new SkyWorld(d); /* 要比樹石早：島上的樹石由它加進清單 */ P.post.push(this.clouds = new Clouds(P)); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 1, .05, 60000);
     this.terrain = new Terrain(P.r, d); this.grass = new Grass(P.r, d); this.islands = new Islands(); this.props = new Props(d, P); this.fx = new FX(d); this.life = new Life(d, P); this.clouds.after = this.fx.beamScene; this.clouds.afterU = this.fx.beamU; this.rig = new Rig(); this.jn = null; this.scene.add(this.terrain.group, this.grass.group, this.islands.group, this.props.group, this.fx.group, this.life.group, this.rig.root, P.sky.mesh);
@@ -22,6 +24,8 @@ export class Game {
     const saves = [this.trip0?.j || this.story.peek()?.j, this.trip || !this.manual && this.loadTrip()];
     if (saves.some(o => o && (o.st === 'isle' || o.st === 'city' || o.st === 'cross' && o.s > this.W3.len - 700)))
       await this.city.preload();
+    if (!(await Promise.race([paper, new Promise(resolve => setTimeout(resolve, 1500))]))?.length)
+      document.documentElement.classList.add('paper-fallback');
     /* 測試用：手動推進時也讓時刻流動 */ if (q.has('autoplay')) { this.auto = true; this.begin(); } if (q.get('view')) runView(this, q.get('view')); else { const warm = !this.manual && !this.ghost && TRIALS.some(t => this.bestOf(t.id)); if (warm) this.makeGhost(); /* 有紀錄的人遲早會叫出幽靈車：躲在載入畫面後面先做好、畫一次，計時開始才不會頓 */ this.update(1 / 60); this.draw(1 / 60); if (warm) this.ghost.root.visible = false; }
     await Promise.all([sounds, this.city.surface()]);
     G.ready = true; let last = performance.now(); const loop = now => { requestAnimationFrame(loop); if (this.manual) { last = now; return; } const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = Math.max(last, now); /* 第一格的時間戳可能早於初始化完成 */ if (document.hidden || this.lost) return; this.update(dt); this.draw(dt); this.adapt(dt); }; requestAnimationFrame(loop);
