@@ -1,5 +1,6 @@
 // 聲音：全部用程式合成，沒有錄音檔。動作聲一律是「一顆顆短雜訊」堆出來的（草莖、碎土、鏈節），沒有乾淨單音。
 // 沒有人耳驗收過，只以頻譜與波形檢查（tools/audio.mjs）。
+import { Music } from './music.js';
 import { acoustics, CityAudio, freewheel } from './city-audio.js';
 import { clamp, sat, lerp, rng } from '../core/noise.js';
 const VOL = .46, /* 環境聲留在限幅器門檻之下，落地與摔車才有力道 */ SR = 44100, TAU = Math.PI * 2;
@@ -61,7 +62,7 @@ export class Sound {
     d.forEach((x, i) => b.getChannelData(i).set(x));
     return b;
   }
-  sleep(hidden) { const c = this.ctx; if (c?.suspend && c.state !== 'closed') (hidden ? c.suspend() : c.resume()).catch(() => { }); }
+  sleep(hidden) { this.score?.sleep(hidden); const c = this.ctx; if (c?.suspend && c.state !== 'closed') (hidden ? c.suspend() : c.resume()).catch(() => { }); }
   // 聲音出任何問題都不該讓遊戲停下來
   start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn('聲音無法啟動', e.message); } }
   open(ctx) {
@@ -78,7 +79,7 @@ export class Sound {
     this.rat = loop('ratch', [['bandpass', 3300, .9]]); this.chain = loop('link', [['highpass', 1300]], .08); this.bugs = loop('night', []); this.bugs2 = loop('day', []); this.water = loop('water', [['lowpass', 5200]], 0);
     // 島：雜訊激發的三個低頻共振，慢慢漲落
     this.hum = loop('brown', [['lowpass', 70, .8], ['highpass', 34]]); this.hum2 = loop('brown', [['bandpass', 78, 9]]); this.hum3 = loop('brown', [['bandpass', 118, 12]], -.3);
-    this.nextBird = 2; this.nextBleat = 3; this.pad();
+    this.nextBird = 2; this.nextBleat = 3; this.pad(); if (!ctx) { this.score = new Music(this); this.score.open(); }
   }
   pad() { const c = this.ctx; this.padG = this.G(0); const lp = this.F('lowpass', 620); this.padG.connect(lp); lp.connect(this.master); const s = this.G(.5); lp.connect(s).connect(this.rev); this.mus = this.G(0); this.mus.connect(this.F('lowpass', 1900)).connect(this.rev); const m2 = this.G(.35); this.mus.connect(m2).connect(this.master); this.osc = [0, 1, 2, 3].map(i => { const a = c.createOscillator(), b = c.createOscillator(), g = this.G(.05); a.type = 'triangle'; b.type = 'sine'; b.detune.value = 7; a.connect(g); b.connect(g); g.connect(this.padG); a.start(); b.start(); return { a, b, g }; }); this.ch = 0; this.chT = 0; this.noteT = 5; }
   // 配樂偶爾落下的一兩個音：像很遠的鋼琴，從當下的和弦裡挑
@@ -146,7 +147,7 @@ export class Sound {
     if(!city && !env.card) {
       this.nextBird -= dt; if (this.nextBird < 0) { this.nextBird = nt > .5 ? 9 : (1.6 + this.R() * 6) * (1 - .4 * env.cold) * (1 - .55 * rs); if (nt < .5) this.bird(1 + .7 * sat(v / 8) + .5 * rs); } if (env.sheep) { this.nextBleat -= dt; if (this.nextBleat < 0) { this.nextBleat = 2.5 + this.R() * 8 + nt * 14; this.bleat(env.sheep.k, env.sheep.pan); } }
     }
-    const CH = [[98, 146.8, 220, 246.9], [87.3, 130.8, 196, 220], [73.4, 146.8, 185, 220], [82.4, 123.5, 196, 246.9]]; this.chT -= dt; if (this.chT < 0) { this.chT = 14; const k = this.cur = CH[this.ch++ % 4]; this.osc.forEach((o, i) => { S(o.a.frequency, k[i], 1.8); S(o.b.frequency, k[i] * 2, 2.4); }); } const music=this.music&&!env.card;
+    const CH = [[98, 146.8, 220, 246.9], [87.3, 130.8, 196, 220], [73.4, 146.8, 185, 220], [82.4, 123.5, 196, 246.9]]; this.chT -= dt; if (this.chT < 0) { this.chT = 14; const k = this.cur = CH[this.ch++ % 4]; this.osc.forEach((o, i) => { S(o.a.frequency, k[i], 1.8); S(o.b.frequency, k[i] * 2, 2.4); }); } const pad = this.score ? this.score.update(dt, env.cue ?? null, this.music && this.on && !env.mute, (env.duck ?? 1) * (1 + .9 * sat(v / 14)) /* 騎快了風聲大，配樂跟著提一點 */) : 1, music=this.music&&!env.card&&pad>0;
     S(this.padG.gain, music ? (.14 + env.finale * .28)*out : 0, (city||env.card) ? .51 : 3); S(this.mus.gain, music?out:0, .5);
     this.noteT -= dt; if (this.noteT < 0) { const f = env.finale > .3; this.noteT = f ? .7 + this.R() * 1.3 : 4 + this.R() * 7; if (music&&!city) { const k = this.cur, pick = () => k[1 + (this.R() * 3 | 0)] * (this.R() < .5 ? 2 : 1) * (f && this.R() < .4 ? 2 : 1); this.note(pick(), f ? .05 : .032); if (this.R() < .45) this.note(pick(), .022, .32 + this.R() * .3); } }
   }

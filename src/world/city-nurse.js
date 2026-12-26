@@ -35,7 +35,7 @@ export function nursery(world,l,r) {
     }
   }
   b.unit(s,3.49,h(s,4.35),2.173,.196,.72,DARK,K.trim);
-  ink(b,s,3.382,h(s,4.35),2.04,.65,'育苗室',false,true);
+  ink(b,s,3.382,h(s,4.35),2.04,.65,'nursery',false,true);
   b.unit(s,3.827,h(s,.341),7.92,.116,.685,wood);
   b.unit(s,3.81,h(s,3.55),4.63,.084,.064,wood);
   glass.strip(l+.26,r-.26,t=>[[3.894,h(t,.336)],[3.894,h(t,4.296)]],[.491,.624,.531],K.screen);

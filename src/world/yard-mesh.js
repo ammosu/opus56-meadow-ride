@@ -1,5 +1,6 @@
 // 山頂村的材料。沿用單車和交割台的木紋、陶石、麻布，門楣和桁架看得到木材端面。
 import * as THREE from 'three';
+import { inscription } from './glyphs.js';
 import { Build, V } from './build.js';
 import { solidMat } from '../bike/mesh.js';
 import { rng, lerp } from '../core/noise.js';
@@ -246,14 +247,13 @@ export function buildYard(g, root) {
   add(lot.stone.result(.74),g.story.world.stone);
   add(lot.misc.result(.81),solidMat({ side:THREE.DoubleSide, deco:-1, cloth:.30, mud:.10 }));
 }
-// 漆過的木招牌。把既有中文字體印到頂點色，用和門板相同的日光與陰影。
+// 漆過的木招牌。把地上國筆畫印到頂點色，用和門板相同的日光與陰影。
 function sign(g,root) {
   const w=224,h=60, canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.font='700 42px "Noto Serif TC","Songti TC","PMingLiU",serif';
-  for(let i=0;i<3;i++) ctx.fillText('順風行'[i],w/2+(i-1)*55,h/2+.7);
+  ctx.fillStyle='#fff';
+  inscription(ctx,'shop',w/2,h/2,164,44,false);
   ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(6.5,5.5,w-13,h-11);
   const tex=ctx.getImageData(0,0,w,h).data, geo=new THREE.PlaneGeometry(1.6,.45,w-1,h-1);
   const P=geo.attributes.position, colors=new Float32Array(P.count*3), mats=new Float32Array(P.count*2);

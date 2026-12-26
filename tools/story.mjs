@@ -1,7 +1,7 @@
 // 《順風行》自動騎完五趟到章末。node tools/story.mjs [截圖前綴] [額外參數] [late]
 import { open } from './lib.mjs';
 const tag = process.argv[2] === '-' ? '' : process.argv[2], { b, p, errs } = await open('?manual=1&autoplay=1&mode=story&flow=1' + (process.argv[3] || ''), 1600, 900);
-let last = '', ok = false;
+let last = '', ok = false, cueWas; const cues = [];
 const seen = new Set(), stages = new Set(), t0 = Date.now();
 const late = process.argv[4] === 'late', receipts=new Map(), boss=new Set();
 const shot = async n => {
@@ -19,12 +19,13 @@ try {
   for (let i = 0; i < 3000; i++) {
     const s = await p.evaluate(() => {
       const g = __game.game, S = g.story, d = S.dl, j = g.jn, r = j.city;
-      const f = g.state === 'scene' || g.state === 'look' || d.st !== 'ride' || r.locked;
+      const cue = g.cue?.() ?? ''; const f = g.state === 'scene' || g.state === 'look' || d.st !== 'ride' || r.locked;
       __game.step(f ? .5 : 1.5);
-      return { state: g.state, n: d.n, st: d.st, js: j.st, i: j.i, dmg: d.dmg, t: d.t, falls: j.falls, lush: d.lush, hour: g.hour, sc: S.sc?.t, intro: S.sc?.kind === 'opening', words: g.ui.lastWords, look: g.look?.t, res: d.res, over: d.over, done: S.done,
+      return { cue, state: g.state, n: d.n, st: d.st, js: j.st, i: j.i, dmg: d.dmg, t: d.t, falls: j.falls, lush: d.lush, hour: g.hour, sc: S.sc?.t, intro: S.sc?.kind === 'opening', words: g.ui.lastWords, look: g.look?.t, res: d.res, over: d.over, done: S.done,
         upgrades:g.phys.upgrades, requested:d.requested,
         room: j.st === 'city' ? r.room : '', at: g.W3.city.s, meet: r.meet, lift: r.lift, received: r.received, exited: r.exited, card: !!g.look?.card && g.ui.ln.textContent === '第一章　順風行　完' };
     });
+    if (s.cue !== cueWas) { cueWas = s.cue; cues.push(`${s.n + 1}:${s.cue || '無'}`); }
     if (!Number.isFinite(s.hour)) throw Error('時刻失效');
     if (s.res && s.st==='paid') receipts.set(s.n,s.res);
     if (s.state==='scene' && s.words?.startsWith('遲到了')) boss.add(s.n);
@@ -59,6 +60,6 @@ try {
   if (late) console.log('遲到收據及老闆回應',boss.size,'次，全程使用原車');
   console.log('五趟、見面、南口與字卡', stages.size, '/', want.length);
 } catch (e) { errs.push(e.message); console.log(e.message.slice(0, 600)); }
-finally { await b.close(); }
+finally { console.log('配樂順序', cues.join(' ')); await b.close(); }
 console.log(ok && !errs.length ? '通過' : '沒通過', `：${((Date.now() - t0) / 1000).toFixed(0)} 秒，console 錯誤 ${errs.length}`);
 process.exitCode = ok && !errs.length ? 0 : 1;

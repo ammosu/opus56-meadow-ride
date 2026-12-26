@@ -117,7 +117,7 @@ export function gantry(world) {
   beam(0,6.274,2.443,1.385,1.072,JADE);
   for(const j of [-1,1]) {
     beam(.712*j,6.284,2.211,.086,.817,BRONZE,K.trim);
-    ink(b,s+.771*j,0,y+6.288,2.158,.727,'南口',-j,true);
+    ink(b,s+.771*j,0,y+6.288,2.158,.727,'south',-j,true);
     beam(.74*j,6.768,2.573,.284,.128,LIGHT);
     beam(.764*j,6.684,2.033,.178,.06,GOLD,K.seam);
   }

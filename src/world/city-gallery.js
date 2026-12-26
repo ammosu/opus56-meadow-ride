@@ -29,7 +29,7 @@ function callBell(world,b) {
     b.unit(t,3.532,h(t,1.235),.07,.063,.062,BRASS,K.trim);
   }
   b.unit(s,3.823,h(s,1.028),.897,.11,.236,JADE,K.trim);
-  ink(b,s,3.764,h(s,1.033),.83,.201,'順風行',false,true);
+  ink(b,s,3.764,h(s,1.033),.83,.201,'shop',false,true);
   const a=new Kit(c);
   a.bar([s,3.644,h(s,1.421)],[s,4.071,h(s,1.421)],.017,COPPER);
   a.unit(s,4.064,h(s,1.416),.149,.124,.04,BRASS,K.brass);
@@ -102,7 +102,7 @@ function front(world,b,s,R) {
   b.unit(s,3.934,h(s,3.732),1.652,.914,.131,DARK,K.trim);
   b.unit(s,3.996,h(s,3.651),1.427,.719,.044,GOLD,K.lamp);
   b.unit(s,3.507,h(s,3.664),1.84,.102,.423,JADE);
-  ink(b,s,3.447,h(s,3.666),1.773,.394,'地上國　車鈴',false,true);
+  ink(b,s,3.447,h(s,3.666),1.773,.394,'groundBell',false,true);
   callBell(world,b);
   world.add(glass,s-4,s+4,world.glass).name='車鈴紗窗';
 }
@@ -222,7 +222,7 @@ function direction(b,s) {
   }
   b.unit(s,0,5.149,.219,3.15,.763,JADE,K.trim);
   b.unit(s-.03,0,5.156,.193,3.021,.667,WOOD,K.wood);
-  ink(b,s-.137,0,5.149,2.904,.644,'收貨處　右轉',true,true);
+  ink(b,s-.137,0,5.149,2.904,.644,'right',true,true);
   b.unit(s,0,4.778,.221,3.118,.071,COPPER,K.trim);
   b.unit(s-.179,0,5.464,.164,2.734,.049,GOLD,K.seam);
 }

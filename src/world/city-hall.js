@@ -124,7 +124,7 @@ function trolley(world,s,j,i,R) {
     b.unit(s,l,4.974,1.155,1.066,.099,CELADON,K.trim);
     b.unit(s,l,4.905,.976,.861,.05,WHITE);
     b.mark(s-.582,l,4.973,.113,GOLD,K.seam);
-    returned(b,s,l,5.027,1.056,R,i===0?'空箱':'退回地上國',i%3);
+    returned(b,s,l,5.027,1.056,R,i===0?'empty':'returns',i%3);
     for(const k of [-1,1]) b.unit(s+k*.525,l,5.063,.087,1.11,.17,METAL,K.trim);
   }
   const m=world.add(b,s-6,s+6), f=world.c.at(s);
@@ -152,7 +152,7 @@ function store(b,s,j,i,R) {
       pot(b,t,x,top(t),1.1,R,k+1);
       continue;
     }
-    const h=returned(b,t,x,top(t),size,R,k===0?'空箱':k<0?'退回地上國':'燈罩　輕放',num);
+    const h=returned(b,t,x,top(t),size,R,k===0?'empty':k<0?'returns':'fragile',num);
     if((i+3+k)%3===2) {
       const a=returned(b,t,x-.044,top(t)+h,.907*size,R,'',1);
       if(k===1) returned(b,t,x,top(t)+h+a,.878*size,R,'',2);
@@ -195,7 +195,7 @@ export function* distribution(world) {
     if(i%2===0) bench(b,s-3.71,j,i,R);
     if(i%3!==1) tools(b,s+4.14,-j,i,R);
     if(i===0 || i===4 || i===7)
-      waybill(b,s-.64,-j,i===0?'空箱':i===4?'燈罩　輕放':'育苗室');
+      waybill(b,s-.64,-j,i===0?'empty':i===4?'fragile':'nursery');
     if(i%3!==1) store(b,s-3.428,-j,i,R);
     else store(b,s+3.817,-j,i,R);
     if(i%2===1) store(b,s-3.829,j,i+2,R);
@@ -252,7 +252,7 @@ function shelves(b,s,j,i,R){
       if(R()<.19)continue;
       if((i+k+a)%2===0){
         const q=[.69,.837,.904][(a+2+i)%3];
-        returned(b,t,l,h,q,R,k===1?'空箱':'',2);
+        returned(b,t,l,h,q,R,k===1?'empty':'',2);
       }else{
         const d=R()*.193+.28,C=tint(STONE,.75+R()*.472);
         b.unit(t,l,h+d/2,.89,.709,d,C);
@@ -264,7 +264,7 @@ function shelves(b,s,j,i,R){
     }
   }
   b.unit(s,l-j*.44,3.708,2.13,.124,.454,DARK,K.trim);
-  ink(b,s,l-j*.511,3.713,2.0,.439,i%3===0?'空箱':'退回地上國',false,true);
+  ink(b,s,l-j*.511,3.713,2.0,.439,i%3===0?'empty':'returns',false,true);
 }
 function bench(b,s,j,i,R) {
   const l=j*4.59, base=b.c0.level(s).y;
@@ -287,11 +287,11 @@ function bench(b,s,j,i,R) {
   b.unit(s,l+j*.415,h+1.35,2.924,.14,.127,DARK,K.trim);
   b.unit(s,l+j*.379,h+1.28,2.58,.078,.053,[.98,.63,.272],K.seam);
   b.unit(s+.79,l+j*.41,h+.939,1.234,.107,.367,WHITE);
-  ink(b,s+.79,l+j*.351,Y(s+.79)+.939,1.185,.345,['退回地上國','燈罩　輕放','種子　三袋','燈罩　輕放'][kit]);
+  ink(b,s+.79,l+j*.351,Y(s+.79)+.939,1.185,.345,['returns','fragile','bags','fragile'][kit]);
   if(kit===0) {
     for(let k=0;k<3;k++){
       const t=s+1.12-k*.874,H=Y(t);
-      const d=returned(b,t,l,H,.942,R,k===0?'空箱':'',k);
+      const d=returned(b,t,l,H,.942,R,k===0?'empty':'',k);
       if(k===1) returned(b,t,l,H+d,.84,R,'',1);
     }
     tea(b,s-1.28,l-.284*j,Y(s-1.28),R);
@@ -299,11 +299,11 @@ function bench(b,s,j,i,R) {
     for(let k=0;k<4;k++){
       const t=s+1.27-k*.47;pot(b,t,l+.08,Y(t),.82+R()*.45,R,k);
     }
-    const t=s-1.046;returned(b,t,l,Y(t),.78,R,'種子　三袋',1);
+    const t=s-1.046;returned(b,t,l,Y(t),.78,R,'bags',1);
     b.bar([s-1.76,l-j*.483,Y(s-1.76)],[s-.611,l-j*.483,Y(s-.611)],.026,DARK);
     linen(b,s-1.732,s-.679,l-j*.554,t=>Y(t),.587,WEAVE[0],R);
   }else{
-    returned(b,s+.756,l,Y(s+.756),.893,R,'空箱',i%3);
+    returned(b,s+.756,l,Y(s+.756),.893,R,'empty',i%3);
     tea(b,s-1.181,l+.117*j,Y(s-1.181),R);
     for(let a=0;a<4;a++){
       const t=s-.767+.255*(a%2),q=l+j*(-.319+.344*(a>>1));

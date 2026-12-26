@@ -250,7 +250,7 @@ function landing(world,i,R) {
       for(const z of [1.56,2.9])unit(-.381,j*2.13,z,.321,.529,.098,METAL,K.trim);
     }
     b.unit(s-.581,0,y+2.944,.182,2.607,.71,WOOD,K.wood);
-    ink(b,s-.689,0,y+2.947,2.483,.597,i===0?'往島面':'送貨用',true,true);
+    ink(b,s-.689,0,y+2.947,2.483,.597,i===0?'surface':'freight',true,true);
   } else if(set===1) {
     unit(-.371,0,2.885,.152,4.506,3.759,BLUE);
     const t0=s-.631, h=y+2.87, e=1.781;

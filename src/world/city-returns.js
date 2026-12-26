@@ -70,7 +70,7 @@ function trolley(b,m,R) {
     }
   }
   b.unit(m+.538,l-.553,.343,1.159,.041,.239,LIGHT);
-  ink(b,m+.538,l-.578,.343,.984,.175,'退回地上國');
+  ink(b,m+.538,l-.578,.343,.984,.175,'returns');
 }
 // 分箱架。下層的舊箱與墊布分開收，旁邊拉繩夾著清單。
 function rack(b,m,R) {
@@ -88,7 +88,7 @@ function rack(b,m,R) {
     b.unit(s,l-.531,y-.034,3.17,.043,.078,green,K.trim);
     for(let k=-1;k<=1;k++){
       const x=s+k*.918, z=l+.21*R()-.141;
-      if(i<2&&(i!==1||k!==0))returned(b,x,z,y+.039, .925+R()*.147,R,k===0?'退回地上國':'',(k+2*i+1)%3);
+      if(i<2&&(i!==1||k!==0))returned(b,x,z,y+.039, .925+R()*.147,R,k===0?'returns':'',(k+2*i+1)%3);
       else if(i===1){
         for(let j=0;j<6;j++)b.unit(x+.047*R(),z,y+.066+j*.054,.682+.072*R(),.706,.054,WEAVE[(j+4)%6],K.cloth);
       }else if(k){
@@ -114,7 +114,9 @@ function clips(b,m,left,right,h,R) {
     const H=.347+.12*R();
     b.unit(x,l,y-H/2,.278,.016,H,i===3?canvas:tint(WHITE,.77+.28*R()),K.cloth);
     b.unit(x,l-.014,y,.031,.068,.139,tint(WOOD,.78+.28*R()),K.wood);
-    for(let k=0;k<5;k++) b.unit(x+.016*R(),l-.009,y-.112-.038*k,.111+R()*.103,.008,.011,METAL,K.trim);
+    // 舊橫條的兩次取樣只決定紙上縮排與行寬。內容固定，不隨亂數選字。
+    for(let k=0;k<5;k++) ink(b,x+.016*R(),l-.012,y-.112-.038*k,.111+R()*.103,.036,
+      ['shop','empty','freight','returns','surface'][k]);
     b.unit(x-.071,l-.012,y-H+.049,.043,.013,.039,[.4,.059,.018],K.wood);
   }
 }

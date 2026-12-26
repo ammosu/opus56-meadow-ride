@@ -47,12 +47,12 @@ export function* workbench(world,l,r,{i,dir:j,good}){
   // 兩顆銅釘固定木牌。側面看得見貨名，靠走廊的那頭有發貨行。
   if(seed||soil){
     b.unit(s+.23,j*3.773,h(s,2.841),2.144,.099,.52,GREEN,K.trim);
-    ink(b,s+.23,j*3.712,h(s,2.841),1.928,.46,soil?'地上國　泥土':'地上國　種子');
+    ink(b,s+.23,j*3.712,h(s,2.841),1.928,.46,soil?'groundSoil':'groundSeed');
     for(const k of [-1,1])b.unit(s+.23+k*.977,j*3.71,h(s,2.842),.042,.054,.052,COPPER);
     for(const k of [-1,1]) b.bar([s+.23+k*.824,j*3.762,h(s+.23+k*.824,2.97)],[s+.23+k*.824,j*4.12,h(s+.23+k*.824,3.73)],.021,COPPER);
     yield* sacks(b,s-.31,j,work,soil);
     b.unit(s-2.85,4.60*j,h(s-2.85,2.74),.14,1.69,.47,GREEN);
-    ink(b,s-2.93,4.60*j,h(s-2.93,2.74),1.56,.39,soil?'地上國　泥土':'種子　三袋',true);
+    ink(b,s-2.93,4.60*j,h(s-2.93,2.74),1.56,.39,soil?'groundSoil':'bags',true);
     for(const k of [-1,1]) b.bar([s-2.85,j*(4.6+k*.59),h(s-2.85,2.91)],[s-2.85,j*(4.6+k*.59),h(s-2.85,3.69)],.021,METAL);
     for(let u=0;u<56;u++){
       const t=s-.36+R()*.52,v=j*(3.99+R()*.18), p=b.set(t).pt(t,v,work(t));
@@ -60,7 +60,7 @@ export function* workbench(world,l,r,{i,dir:j,good}){
       b.lathe(p,[[a,0],[a*.71,.92*a],[0,a*1.09]],soil?[.085,.053,.021]:[.607,.405,.103],K.soil,5);
     }
     b.unit(s+.03,5.23*j,h(s,1.377),1.89,.68,.35,WOOD,K.wood);
-    ink(b,s+.03,4.879*j,h(s,1.377),1.42,.318,'順風行',false,true);
+    ink(b,s+.03,4.879*j,h(s,1.377),1.42,.318,'shop',false,true);
   }else{
     for(let k=0;k<4;k++)pot(b,s-.72+.384*k,4.42*j,work(s-.72+.384*k),.46,R,k);
   }

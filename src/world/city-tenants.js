@@ -2,6 +2,7 @@
 import { K, WHITE, LIGHT, METAL, DARK, COPPER, tint } from './city-kit.js';
 import { WOOD, WEAVE, blade } from './city-life.js';
 import { rng, lerp } from '../core/noise.js';
+import { ink } from './city-ink.js';
 import { V, TAU } from './build.js';
 
 const sage=[.137,.245,.219], brass=[.63,.385,.173], tar=[.043,.046,.029];
@@ -84,7 +85,7 @@ function entrance(b,home,R) {
   if(i%3!==2){
     box(t,l-.16,1.492,.361,.064,.024,LIGHT);
     box(t-.046,l-.183,1.438,.268,.013,.123,WHITE,K.cloth);
-    box(t-.041,l-.191,1.451,.106,.009,.012,METAL,K.trim);
+    ink(b,t-.041,l-.193,h(t-.041,1.439),.148,.04,'home');
   }
   box(t,l-.116,1.641,.589,.206,.064,tint(c,1.19),K.trim);
   for(const dy of [1.31,1.641])

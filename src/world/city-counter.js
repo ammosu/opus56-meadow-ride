@@ -95,11 +95,13 @@ function docket(b,s,R) {
   for(let i=0;i<5;i++)
     b.unit(x+.028*(R()-.5),l+.037-.007*i,y+.162+.037*R(),.268,.006,.219,tint(paper,.7+.302*R()),K.cloth);
   b.unit(x,l-.009,y+.161,.246,.014,.237,paper,K.cloth);
-  ink(b,x,l-.018,y+.224,.204,.051,'順風行');
+  ink(b,x,l-.018,y+.224,.204,.051,'shop');
   for(let k=0;k<6;k++)b.unit(x,l-.019,y+.069+.023*k,.205,.002,.002,tint(WOOD,.87),K.wood);
   for(let k=0;k<4;k++) {
     const h=y+.171-.023*k;
-    for(let n=0;n<5;n++)b.unit(x+.072-n*.024,l-.021,h,.009+.01*R(),.003,.004+.004*R(),tint(jade,.81+R()*.37));
+    // 保留原五個墨點用掉的亂數，避免紅印與後面的陳設跟著改位。
+    for(let n=0;n<15;n++)R();
+    ink(b,x+.027,l-.021,h,.087,.021,['seed','shade','soil','bell'][k]);
     const a=x-.069+.012*(R()-.5);
     b.bar([a,l-.025,h],[a,l-.021,h],.009,red,K.trim,10);
     b.bar([a,l-.026,h],[a,l-.023,h],.004,paper,K.cloth,8);
@@ -166,9 +168,9 @@ function desk(world){
     b.unit(s,3.346,4.366+.369*i,3.486,.051,.022,COPPER,K.trim);
     for(const k of [-1,1])b.unit(s+1.66*k,3.332,4.366+.251*i,.041,.049,.041,COPPER,K.trim);
   }
-  ink(b,s,3.341,4.366,2.692,.661,'收貨處',false,true);
+  ink(b,s,3.341,4.366,2.692,.661,'receive',false,true);
   b.unit(s-1.417,3.456,1.17,.78,.213,.037,green);
-  ink(b,s-1.417,3.438,1.294,.656,.167,'請放這裡');
+  ink(b,s-1.417,3.438,1.294,.656,.167,'place');
   for(let j=-5;j<=5;j++){
     const t=s+j*.829;
     b.unit(t,3.576,.632,.782,.048,.722,tint(mint,.58+R()*.42));

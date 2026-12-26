@@ -104,7 +104,7 @@ function roof(world,l,r) {
     b.unit(a+.223,0,7.12,.57,9.24,1.61,GREEN);
     if(j===1){
       b.unit(a-.112,0,6.39,.128,3.29,.847,DARK);
-      ink(b,a-.185,0,6.39,3.06,.78,'南口',true,true);
+      ink(b,a-.185,0,6.39,3.06,.78,'south',true,true);
     }
   }
   world.add(b,l,r).name='腹艙懸樑';
@@ -196,7 +196,7 @@ function waiting(world,a,e,i){
 }
 function flags(world){
   const {c}=world,b=new Kit(c),s=c.desk-5.658;
-  for(const [x,word,k] of [[s-20.7,'空箱',.18],[s,'收貨處',.08],[c.desk+8.723,'往島面',-.15]]){
+  for(const [x,word,k] of [[s-20.7,'empty',.18],[s,'receive',.08],[c.desk+8.723,'surface',-.15]]){
     const h=3.112+k;
     b.unit(x,4.776,h+.814,.167,3.446,.143,METAL,K.trim);
     for(const j of [-1,1]){

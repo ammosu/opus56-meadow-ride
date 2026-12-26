@@ -162,7 +162,7 @@ export function* exitHall(world){
   }
   b.unit(r-1.761,0,5.151,.214,3.841,.72,JADE);
   b.unit(r-1.893,0,5.141,.111,3.719,.65,WOOD,K.wood);
-  ink(b,r-1.968,0,5.146,3.536,.598,'騎上升降台',true,true);
+  ink(b,r-1.968,0,5.146,3.536,.598,'board',true,true);
   b.unit(r-1.913,0,5.491,.337,3.771,.069,WHITE);
   b.unit(r-2.063,0,5.42,.071,3.642,.071,GOLD,K.seam);
   world.add(b,l,r).name='南口烘衣廊';yield;
