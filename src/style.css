@@ -37,7 +37,55 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0c1116;touch-action:n
 .slip{position:absolute;left:max(6.5%,env(safe-area-inset-left));top:50%;width:236px;box-sizing:border-box;padding:20px 22px 18px;background:linear-gradient(174deg,#f3ecd9,#e6dbc0);color:#2e2a22;text-shadow:none;box-shadow:0 10px 34px #0007,0 1px 2px #0005;transform:translate(-40px,-50%) rotate(-3deg);opacity:0;transition:opacity .5s,transform .6s;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}.slip::before{content:'';position:absolute;left:50%;top:-9px;width:62px;height:19px;margin-left:-31px;background:#c9a56a99;transform:rotate(2deg)}
 .slip.show{opacity:1;transform:translate(0,-50%) rotate(-1.4deg)}.slip small{display:block;font-size:12px;letter-spacing:.18em;opacity:.7;padding-bottom:9px;border-bottom:1px solid #2e2a2240}.slip b{display:block;margin-top:14px;font-size:27px;font-weight:600;letter-spacing:.06em;line-height:1.35}.slip span{display:block;margin-top:2px;font-size:15px;letter-spacing:.08em}.slip p{margin:12px 0 0;font-size:14px;color:#8a3b22;letter-spacing:.08em}.slip ol{margin:14px 0 0;padding:10px 0 0 1.3em;border-top:1px dashed #2e2a2240;font-size:12.5px;line-height:1.75;opacity:.8}.slip em{display:block;margin-top:16px;font-style:normal;font-size:12px;letter-spacing:.14em;opacity:.62}
 @media(max-aspect-ratio:1/1){.slip{top:24%}}
+.slip:not(.show) .pick button,.mbtn[inert],#ui.off button{pointer-events:none}
 .slip .pick{display:flex;gap:6px;margin-top:14px}.slip .pick button{flex:1;min-height:40px;border:1px solid #2e2a2255;background:none;color:inherit;font:inherit;font-size:13px;padding:0;white-space:nowrap;pointer-events:auto;cursor:pointer;border-radius:3px}.slip .pick .on{background:#2e2a22;color:#f3ecd9}
 .slip.paid em{display:none}.slip u{position:absolute;right:16px;top:44px;text-decoration:none;font-size:19px;letter-spacing:.1em;color:#b3392a;border:2.5px solid #b3392a;border-radius:4px;padding:3px 8px 4px 11px;transform:rotate(9deg);opacity:.82}.slip .drops{position:static;display:flex;gap:7px;margin-top:15px}.slip .drops i{width:10px;height:10px;border-radius:0 55% 55% 55%;transform:rotate(45deg);box-shadow:inset 0 0 0 1px #45647a88}.slip .drops i.on{background:#45647a}
 .line{position:absolute;left:0;right:0;bottom:12%;text-align:center;padding:0 24px;font-size:clamp(17px,2.1vw,29px);font-weight:300;letter-spacing:.16em;line-height:1.7;opacity:0;transition:opacity 1.6s;text-shadow:0 1px 12px #000c,0 0 3px #000a}.line.show{opacity:1}
 .bell{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:96px;width:58px;height:58px;border-radius:50%;border:1.5px solid #fff9;background:#0a111840;color:inherit;font-size:17px;pointer-events:auto;display:none}.bell.on{display:block}
+
+/* 字幕留出右下的車鈴、左下的車速和訂單選項。沒有一塊會攔截踩踏的底板。 */
+.speech,.where,.skip{position:absolute;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 1px 4px #0b130fe6,0 0 12px #050a0bd9,0 0 2px #030a08}
+.speech.show,.where.show,.skip.show{opacity:1}
+.speech{bottom:5.5%;left:0;right:0;text-align:center;letter-spacing:.055em;padding:8vh 5vw 6vh;font-size:clamp(17px,1.52vw,27px);background:radial-gradient(ellipse 44% 44% at 50% 55%,#10191ec9 0%,#10191e66 55%,transparent)}
+.speech b{font-size:.72em;letter-spacing:.22em;color:#ffdfa4;font-weight:600}
+.speech small{font-size:.62em;color:#f6e2bd;letter-spacing:.18em;margin-left:.8em}
+.speech small:empty{margin-left:0}.speech p{margin:.28em 0 0;line-height:1.6;font-weight:500;text-wrap:balance}
+.speech p span{display:inline-block;max-width:100%}
+.where{left:8%;bottom:15%;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}
+.where small,.where b{display:block;font-weight:500;letter-spacing:.2em}
+.where small{font-size:clamp(14px,1.12vw,23px);padding-bottom:.64em}
+.where b{font-size:clamp(26px,2.34vw,46px)}
+.skip{bottom:max(env(safe-area-inset-bottom),4.4%);right:4.8%;font-size:14px;letter-spacing:.1em}
+.skip.show{opacity:.84}
+.line.chapter{bottom:50%;transform:translateY(50%);padding:0 6px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(21px,2.5vw,48px);letter-spacing:.22em;font-weight:500;transition:opacity 1s}
+.line.chapter:not(.show){transition-duration:.75s}
+@media(max-aspect-ratio:1/1),(max-width:700px){
+  .speech{padding:10vh 7vw 5vh;bottom:max(6vh,46px);font-size:clamp(16px,4.55vw,21px);background:radial-gradient(ellipse 76% 44% at 50% 55%,#0c161cc2 0%,#0c161c70 53%,transparent)}
+  .speech p{line-height:1.55}.talking .hint{opacity:0}.skip{font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .speech{font-size:15px;left:28%;right:5%;padding:16px 8px;bottom:6%;background:radial-gradient(ellipse 68% 62% at 50% 55%,#10191edd,#10191e66 60%,transparent)}
+  .where{bottom:18%}.talking .hint{opacity:0}.skip{bottom:4%}
+}
+/* 出貨單上留時限，回來才蓋章。橫拿小螢幕時讓出左下的車速。 */
+.slip b.long{font-size:22px;letter-spacing:.04em}
+.slip .term{font-size:12px;letter-spacing:.04em;line-height:1.6;color:#554c3b;border-top:1px dashed #2e2a2244;margin:10px 0 0;padding-top:7px;white-space:pre-line}
+.slip .asked{font-size:15px;transform:rotate(-1.5deg);font-weight:600}
+.slip .drops{align-items:center;gap:6px;margin-top:10px}
+.slip .pay{margin-left:6px;font-size:12px;letter-spacing:.08em;color:#304e62}
+.slip .tip{padding-top:9px;border-top:1px dashed #2e2a2244;font-size:13px;letter-spacing:.04em}
+.slip.paid b{font-size:24px}
+@media(max-aspect-ratio:1/1){.slip{top:max(27%,205px);left:6%}}
+@media(max-height:500px),(orientation:portrait) and (max-height:745px){.slip{padding:12px 15px;left:3%;top:48%;width:222px}.slip small{padding-bottom:4px}.slip b{font-size:20px;margin-top:6px}.slip p,.slip .pick,.slip em,.slip .term,.slip ol{margin-top:6px}.slip ol,.slip .term{padding-top:4px;line-height:1.4}.slip u{top:32px;right:11px}}
+
+/* 觸控時鈴在右下角，字幕留足一個手指的高度。橫拿時訂單跟字幕左右並排。 */
+@media(orientation:portrait) and (max-height:745px){.slip{top:max(26%,163px);left:5%}}
+@media(orientation:portrait) and (max-width:660px){
+  .touchRide .speech{bottom:141px;padding-bottom:24px}
+}
+@media(orientation:landscape) and (max-width:950px) and (max-height:670px){
+  .paperOn .speech{left:max(254px,29%);right:16px;padding:15px 7px;bottom:6%;font-size:15px}
+}
+@media(orientation:portrait) and (max-height:547px){
+  .touchRide .speech{bottom:2%;padding-bottom:max(6px,env(safe-area-inset-bottom));font-size:15px}
+}

@@ -1,14 +1,18 @@
 // 島上那塊小草地：周圍是天上人自己的淺色鋪面，中間才是用買來的土鋪成的草。玩家送來的東西都用在這裡——
 // 燈罩掛成燈、麻袋靠在邊上、種子發了芽、車鈴裝在一輛照想像做的單車上。不解釋，只擺著。座標：x 沿著屋子、z 朝向路
+import { porch } from './lawn-porch.js';
+import { HOUSE } from './lawn-plan.js';
+import { lawnWindow } from './lawn-window.js';
 import * as THREE from 'three'; import { U, worldMat } from '../render/glsl.js'; import { Builder, V, solidMat } from '../bike/mesh.js'; import { rng, lerp, smooth } from '../core/noise.js';
 const A = 5.0, B = 3.9, TAU = Math.PI * 2, Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)), at = (a, d) => [(A + d) * Math.cos(a), (B + d) * Math.sin(a)];
-export const HOUSE = { x: -2.6, z: -10.2, w: 10.4 }; // 屋子中心與寬
+
 // 覆蓋圖那一格 2 公尺，只管大塊：鋪面上不長草、草地上是短草、靠路這側的草矮一點
 export function lawnMow(x, z, a, q, lerp1) {
   const e = Math.hypot(x / A, z / B), pl = 1 - smooth(9.6, 11.6, Math.hypot(x, z * 1.12)), k = 1 - smooth(.98, 1.30, e), w = 1 - smooth(.72, 1.05, Math.hypot((x + 9) / 25, (z - 5) / 11));
+  if (Math.abs(x-HOUSE.x)<6.6 && z< -6 && z> -13.6) { a[q+2]=0; a[q+3]=0; }
   a[q + 2] = lerp1(a[q + 2], Math.min(a[q + 2], 40), w); a[q + 2] = lerp1(a[q + 2], 0, pl); a[q + 3] = lerp1(a[q + 3], 0, Math.max(pl, k)); a[q + 2] = lerp1(a[q + 2], 27, k); a[q + 1] = lerp1(a[q + 1], 118, Math.max(k, pl)); a[q] = lerp1(a[q], 255, Math.max(pl, k));
 }
-export function buildLawn({ o, add, lift, sack, LIT, VS }) {
+export function buildLawn({ o, add, lift, sack, LIT, VS, uReturn }) {
   const stone = solidMat({ deco: -3 }), plain = solidMat({}), R = rng(77), out = { lamps: [] };
   // ---- 一圈圈繞著草地的鋪面：越往外缺得越多，草從縫裡回來 ----
   { const p = [], n = [], c = [], m = [], ix = [], col = new THREE.Color(); const tri = (P, N, C) => { const k = p.length / 3; for (const q of P) { p.push(...q); n.push(...N); c.push(C.r, C.g, C.b); m.push(.62, 0); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
@@ -28,21 +32,16 @@ export function buildLawn({ o, add, lift, sack, LIT, VS }) {
     b.tube(V(.10, 1.335, -.46), V(.10, 1.372, -.46), .012, .010, me, 10); b.ball(V(.10, 1.385, -.46), V(.052, .044, .052), { color: 0xe0ae4c, rough: .16, metal: .9 }, null, 36, 22); b.ball(V(.10, 1.431, -.46), V(.008, .007, .008), { color: 0xf6e6b8, rough: .2, metal: .9 }, null, 12, 8); b.tube(V(0, .44, .62), V(.34, .02, .55), .012, .010, me, 8); /* 邊撐 */ const g = out.crooked = new THREE.Group(); g.position.set(-.25, lift(-.25, .35) + .035, .35); g.rotation.set(0, 1.12, -.07, 'YXZ'); o.add(g); add(b.build(), g, plain); }
   // ---- 屋子：一片彎的薄殼蓋著一整面霧玻璃 ----
   const H = HOUSE, y0 = Math.max(lift(H.x - 5, H.z + 2), lift(H.x, H.z + 2), lift(H.x, H.z - 2), lift(H.x + 5, H.z + 2)) + .08, gz = H.z + 1.86, gh = 3.25;
-  { const b = new Builder(), wall = { color: 0xc4c1b6, rough: .70 }, dk = { color: 0x4a5054, rough: .5, metal: .4 }; b.rbox(V(H.x, y0 - .95, H.z + .25), V(H.w + 1.3, 2.0, 5.0), .06, { color: 0x9c988b, rough: .85 }); b.rbox(V(H.x, y0 + gh / 2 - .1, H.z - .1), V(H.w, gh + .3, 3.7), .10, wall); for (const s of [-1, 1]) b.rbox(V(H.x + s * (H.w / 2 + .05), y0 + gh / 2, H.z + .35), V(.22, gh + .2, 4.4), .06, wall); b.box(V(H.x, y0 + .05, gz + .04), V(H.w - .1, .10, .10), dk); for (let i = 0; i <= 6; i++) b.box(V(H.x + (i / 6 - .5) * (H.w - .3), y0 + gh / 2, gz + .05), V(.05, gh, .09), dk); for (const s of [-1, 1]) { b.tube(V(H.x + s * 5.9, y0 - .6, gz + 1.2), V(H.x + s * 5.9, y0 + gh + .10, gz + 1.2), .045, .045, dk, 12); } /* 兩根很長的拐杖靠在牆邊 */ for (const s of [0, 1]) { const x = H.x + H.w / 2 - .55 + s * .22, z = gz + .55; b.tube(V(x, y0 + .05, z), V(x + .10, y0 + 2.05, gz + .16), .018, .015, { color: 0xb08a58, rough: .7 }, 8); b.rbox(V(x + .10, y0 + 2.06, gz + .17), V(.20, .045, .06), .02, { color: 0x6d5a45, rough: .9 }); b.box(V(x + .05, y0 + 1.15, gz + .34), V(.11, .025, .03), { color: 0x6d5a45, rough: .9 }); } add(b.build(), o, stone);
+  { const b = new Builder(), wall = { color: 0xc4c1b6, rough: .70 }, dk = { color: 0x4a5054, rough: .5, metal: .4 }; b.rbox(V(H.x, y0 - .95, H.z + .25), V(H.w + 1.3, 2.0, 5.0), .06, { color: 0x9c988b, rough: .85 }); b.rbox(V(H.x, y0 + gh / 2 - .1, H.z - .1), V(H.w, gh + .3, 3.7), .10, wall); for (const s of [-1, 1]) b.rbox(V(H.x + s * (H.w / 2 + .05), y0 + gh / 2, H.z + .35), V(.22, gh + .2, 4.4), .06, wall); b.box(V(H.x, y0 + .05, gz + .04), V(H.w - .1, .10, .10), dk); for (const x of [-5.05,-3.31,-1.416,.403,3.11,5.05]) b.box(V(H.x + x, y0 + gh / 2, gz + .05), V(.05, gh, .09), dk); for (const s of [-1, 1]) { b.tube(V(H.x + s * 5.9, y0 - .6, gz + 1.2), V(H.x + s * 5.9, y0 + gh + .10, gz + 1.2), .045, .045, dk, 12); } /* 兩根很長的拐杖靠在牆邊 */ for (const s of [0, 1]) { const x = H.x + H.w / 2 - .55 + s * .22, z = gz + .55; b.tube(V(x, y0 + .05, z), V(x + .10, y0 + 2.05, gz + .16), .018, .015, { color: 0xb08a58, rough: .7 }, 8); b.rbox(V(x + .10, y0 + 2.06, gz + .17), V(.20, .045, .06), .02, { color: 0x6d5a45, rough: .9 }); b.box(V(x + .05, y0 + 1.15, gz + .34), V(.11, .025, .03), { color: 0x6d5a45, rough: .9 }); } add(b.build(), o, stone);
     const g = new THREE.BoxGeometry(H.w + 2.9, .15, 6.6, 48, 1, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (H.w / 2 + 1.45), z = p.getZ(i) / 3.3; p.setY(i, p.getY(i) * (1 - .6 * Math.max(Math.abs(x), Math.abs(z)) ** 6) + .78 * (1 - x * x) + .16 * z * z - .06 * z); } g.computeVertexNormals(); const rb = new Builder(); { /* 玻璃上緣到弧形屋頂之間的牆 */ const w = new THREE.BoxGeometry(H.w, 1, .16, 40, 1, 1), q = w.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i) / (H.w / 2 + 1.45); if (q.getY(i) > 0) q.setY(i, .10 + .78 * (1 - x * x)); else q.setY(i, -.12); } w.computeVertexNormals(); rb.add(w, { color: 0xb0aea4, rough: .70, m: new THREE.Matrix4().makeTranslation(H.x, y0 + gh, gz - .02) }); } rb.add(g, { color: 0xb8b9b2, rough: .42, m: new THREE.Matrix4().makeTranslation(H.x, y0 + gh + .16, H.z + .55) }); add(rb.build(), o, stone); }
-  { const W = H.w - .3, q = new THREE.Mesh(new THREE.PlaneGeometry(W, gh), worldMat({ uniforms: { uEx: U.uExposure }, vs: VS, fs: 'in vec3 vW,vN;in vec2 vT;uniform float uEx;' + LIT + /* glsl */`
-      /* 很高很瘦的人，穿長衣，隔著霧面的窗只有輪廓。y：腳到頭 0..1；回傳到輪廓的距離（公尺） */
-      float man(vec2 p,float h,float k){float y=p.y/h;float w=mix(.155,.068,smoothstep(.02,.58,y));w=mix(w,.118,smoothstep(.58,.80,y));w=mix(w,.024,smoothstep(.805,.865,y));float d=max(abs(p.x)-w*k,max(-p.y,p.y-.90*h));return min(d,(length(vec2(p.x/.070,(p.y-.945*h)/.105))-1.)*.07);}
-      float seg(vec2 p,vec2 a,vec2 b,float r){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.))-r;}
-      float ink(float d,float b){return 1.-smoothstep(-b*.6,b,d);}
-      void main(){Surf s=mk(normalize(vN));s.alb=vec3(.10,.12,.13);s.rough=.18;vec2 p=vec2((vT.x-.5)*${W.toFixed(2)},vT.y*${gh.toFixed(2)});float t=uTime*.32,f=0.;
-       /* 遠的模糊、貼著玻璃的清楚 */
-       f=max(f,.55*ink(man(p-vec2(-3.75+.05*sin(t),0.),2.55,1.),.13));f=max(f,.60*ink(man(p-vec2(-.35+.04*sin(t*.7+2.),0.),2.75,1.),.11));f=max(f,.50*ink(man(p-vec2(3.55+.05*sin(t*.8+4.),0.),2.60,1.),.14));
-       f=max(f,.86*ink(man(p-vec2(-1.75,0.),2.85,1.06),.045));f=max(f,.80*ink(seg(p,vec2(-1.67,2.24),vec2(-1.50,1.92),.032),.06));f=max(f,.86*ink(seg(p,vec2(-1.50,1.92),vec2(-1.30,2.26),.026),.045));f=max(f,.90*ink((length((p-vec2(-1.28,2.33))/vec2(.034,.085))-1.)*.04,.03));/* 一隻手貼著玻璃 */
-       f=max(f,.90*ink(man(p-vec2(1.02+.02*sin(t*1.7),0.),1.42,.92),.035));
-       /* 有一個人不一樣：矮、肩膀寬、橘色 */vec2 q=p-vec2(2.02+.03*sin(t*.9+1.),0.);q.x+=.05*smoothstep(.7,1.6,q.y);float y=q.y,w=mix(.135,.165,smoothstep(.80,1.05,y));w=mix(w,.205,smoothstep(1.02,1.34,y));w*=sqrt(sat((1.535-y)/.15));float bd=max(max(abs(q.x)-w,.80-y),y-1.53),lg=max(min(abs(q.x+.075+.03*(.8-y))-.072,abs(q.x-.085-.05*(.8-y))-.070),max(-y,y-.88)),hd=(length(vec2((q.x-.02)/.100,(y-1.66)/.128))-1.)*.1,am=min(seg(q,vec2(-.17,1.38),vec2(-.27,1.12),.052),min(seg(q,vec2(-.27,1.12),vec2(-.78,1.05),.040),seg(q,vec2(.17,1.38),vec2(.235,.98),.052)));float co=ink(min(bd,am),.085),fk=ink(min(lg,hd),.085)*mix(.55,1.,smoothstep(.0,.7,y));f=max(f,.84*max(fk,co));
-       float pane=smoothstep(0.,.02,vT.y)*smoothstep(1.,.99,vT.y);vec3 g=vec3(1.,.77,.47)*(.34+.52*smoothstep(-.1,.8,vT.y))*(.80+.34*exp(-sq((p.x-.6)/2.6)))*(.90+.18*nz(p*.31).r);/* 屋裡：兩盞吊燈、後牆的層架，都隔著霧玻璃糊掉 */for(int k=0;k<3;k++){vec2 l=p-vec2(-3.1+2.9*float(k),2.52);g+=vec3(1.,.72,.40)*(.70*exp(-dot(l,l)*9.)+.22*exp(-dot(l,l)*1.4));}g*=1.-.16*smoothstep(.10,.0,abs(p.y-1.72))*step(p.x,-2.2)-.22*smoothstep(.12,.0,abs(p.x+4.35));g*=mix(1.,.55,smoothstep(.46,.16,p.y));g*=1.-.90*f;g=mix(g,vec3(.50,.17,.045)*(.75+.35*smoothstep(.8,1.5,p.y)),co*.72);
-       s.emi=g*pane*mix(.37/uEx,.55,uNight);oC=vec4(aerial(light(s,vW),vW),1.);}` })); q.position.set(H.x, y0 + gh / 2 + .05, gz + .02); q.frustumCulled = false; o.add(q); }
+  porch(add,o,plain,y0,gh,gz);
+  {
+    const W=H.w-.3;
+    const mat=worldMat({ uniforms:{uEx:U.uExposure,uReturn},vs:VS,
+      fs:'in vec3 vW,vN; in vec2 vT; uniform float uEx,uReturn;'+LIT+lawnWindow(W,gh) });
+    const q=new THREE.Mesh(new THREE.PlaneGeometry(W,gh),mat);
+    q.position.set(H.x,y0+gh/2+.05,gz+.02);q.frustumCulled=false;o.add(q);
+  }
   // ---- 燈：玩家送到的燈罩，送壞幾個就少亮幾盞 ----
   { const pole = [[-6.35, 4.35], [6.30, 4.05]], b = new Builder(), dk = { color: 0x4a5054, rough: .5, metal: .4 }, top = pole.map(([x, z]) => V(x, lift(x, z) + 3.55, z)), roof = [V(H.x - 4.6, y0 + gh + .25, gz + 1.9), V(H.x + 4.9, y0 + gh + .25, gz + 1.9)]; pole.forEach(([x, z], i) => { const y = lift(x, z); b.tube(V(x, y - .3, z), top[i], .042, .030, dk, 12); b.ball(top[i], V(.05, .05, .05), dk, null, 12, 8); });
     const glow = worldMat({ side: THREE.DoubleSide, uniforms: { uEx: U.uExposure }, vs: VS.replace('vT=uv;', 'vT=vec2(position.y,0.);'), fs: 'in vec3 vW,vN;in vec2 vT;uniform float uEx;' + LIT + 'void main(){Surf s=mk(normalize(vN));s.alb=vec3(.62,.60,.50);s.rough=.25;s.emi=vec3(1.,.70,.36)*mix(.62,1.25,smoothstep(.12,.0,-vT.x))*mix(1.05/uEx,1.7,uNight);oC=vec4(aerial(light(s,vW),vW),1.);}' });

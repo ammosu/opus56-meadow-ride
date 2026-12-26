@@ -1,5 +1,6 @@
 // 聲音：全部用程式合成，沒有錄音檔。動作聲一律是「一顆顆短雜訊」堆出來的（草莖、碎土、鏈節），沒有乾淨單音。
 // 沒有人耳驗收過，只以頻譜與波形檢查（tools/audio.mjs）。
+import { acoustics, CityAudio, freewheel } from './city-audio.js';
 import { clamp, sat, lerp, rng } from '../core/noise.js';
 const VOL = .46, /* 環境聲留在限幅器門檻之下，落地與摔車才有力道 */ SR = 44100, TAU = Math.PI * 2;
 // 一顆粒子：短雜訊過帶通，急起緩落；尾巴繞回開頭，整段可以無縫循環
@@ -37,17 +38,41 @@ const MAKE = {
 const RAW = {}; const make = k => { if (RAW[k]) return RAW[k]; const [sec, ch, f] = MAKE[k], d = Array.from({ length: ch }, () => new Float32Array(sec * SR | 0)); f(rng(7 + k.length * 31 + k.charCodeAt(0)), ...d); return RAW[k] = d; };
 export class Sound {
   constructor() { this.on = true; this.music = true; this.ctx = null; this.acc = 0; }
-  // 開場時趁空檔一段一段先算好，第一次按鍵才不會頓
-  prep() { const L = Object.keys(MAKE).filter(k => !RAW[k]); if (!L.length || this.ctx) return; make(L[0]); setTimeout(() => this.prep(), 60); }
+  // 先取得裝置取樣率並暫停。載地形時依序合成，直到第一次按鍵才接聲源與喇叭。
+  async prep() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.buffers = {};
+    try {
+      if (AC) {
+        this.primed = new AC();
+        if (this.primed.state === 'running') await this.primed.suspend();
+      }
+    } catch { this.primed = null; }
+    for (const k in MAKE) {
+      await new Promise(done => setTimeout(done, 0));
+      if (this.primed) this.buffers[k] ??= this.buffer(this.primed, k);
+      else make(k);
+    }
+  }
+  buffer(c, k) {
+    const d = make(k);
+    // 殘響的取樣率一定要跟裝置相同。
+    const b = c.createBuffer(d.length, d[0].length, k === 'space' ? c.sampleRate : SR);
+    d.forEach((x, i) => b.getChannelData(i).set(x));
+    return b;
+  }
   sleep(hidden) { const c = this.ctx; if (c?.suspend && c.state !== 'closed') (hidden ? c.suspend() : c.resume()).catch(() => { }); }
   // 聲音出任何問題都不該讓遊戲停下來
   start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn('聲音無法啟動', e.message); } }
   open(ctx) {
-    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || new AC(), R = this.R = rng(7); this.B = {}; for (const k in MAKE) { const d = make(k), b = c.createBuffer(d.length, d[0].length, k === 'space' ? c.sampleRate : SR); /* 殘響的取樣率一定要跟裝置相同 */ d.forEach((x, i) => b.getChannelData(i).set(x)); this.B[k] = b; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || this.primed || new AC(), R = this.R = rng(7);
+    if (c === this.primed && c.state !== 'running') c.resume()?.catch(() => {});
+    this.B = c === this.primed ? this.buffers : {};
+    for (const k in MAKE) this.B[k] ??= this.buffer(c, k);
     const G = v => { const g = c.createGain(); g.gain.value = v; return g; }, F = (type, f, q = .7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }; this.G = G; this.F = F;
     this.master = G(this.on ? VOL : 0); const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .18; this.master.connect(F('highpass', 42)).connect(lim).connect(G(.85)).connect(c.destination);
     const cv = c.createConvolver(); cv.normalize = false; cv.buffer = this.B.space; this.rev = G(1); this.rev.connect(cv).connect(G(.55)).connect(this.master);
-    const loop = (k, chain, pan) => { const s = c.createBufferSource(); s.buffer = this.B[k]; s.loop = true; const g = G(0), f = []; let n = s; for (const a of chain) { const x = F(...a); n.connect(x); n = x; f.push(x); } n.connect(g); let P; if (pan != null) { P = c.createStereoPanner(); P.pan.value = pan; g.connect(P).connect(this.master); } else g.connect(this.master); s.start(0, R() * s.buffer.duration * .9); return { s, g: g.gain, f, r: s.playbackRate, pan: P?.pan }; };
+    const loop = this.loop = (k, chain, pan) => { const s = c.createBufferSource(); s.buffer = this.B[k]; s.loop = true; const g = G(0), f = []; let n = s; for (const a of chain) { const x = F(...a); n.connect(x); n = x; f.push(x); } n.connect(g); let P; if (pan != null) { P = c.createStereoPanner(); P.pan.value = pan; g.connect(P).connect(this.master); } else g.connect(this.master); s.start(0, R() * s.buffer.duration * .9); return { s, out:g, g: g.gain, f, r: s.playbackRate, pan: P?.pan }; };
     this.windL = loop('wind', [['bandpass', 320, .5], ['highpass', 130]], -.6); this.windR = loop('wind', [['bandpass', 380, .5], ['highpass', 140]], .6); this.hiss = loop('white', [['bandpass', 2600, .5]]); this.blow = loop('rustle', [['highpass', 1500], ['lowpass', 5200]], -.2);
     this.leaf = loop('rustle', [['highpass', 900], ['lowpass', 7200]], .12); this.stem = loop('stems', [['highpass', 500]], .2); this.tyre = loop('brown', [['lowpass', 210, .7], ['highpass', 70]]); this.grit = loop('crunch', [['highpass', 380], ['lowpass', 6500]]); this.skid = loop('crunch', [['bandpass', 1100, .5]]);
     this.rat = loop('ratch', [['bandpass', 3300, .9]]); this.chain = loop('link', [['highpass', 1300]], .08); this.bugs = loop('night', []); this.bugs2 = loop('day', []); this.water = loop('water', [['lowpass', 5200]], 0);
@@ -59,11 +84,15 @@ export class Sound {
   // 配樂偶爾落下的一兩個音：像很遠的鋼琴，從當下的和弦裡挑
   note(f, g, at = 0) { const c = this.ctx, t = c.currentTime + at; for (const [m, a, d] of [[1, 1, 3.4], [2.003, .28, 1.6], [3.01, .10, .7]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * m; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * a, t + .012); e.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(e).connect(this.mus); o.start(t); o.stop(t + d + .05); } }
   set(p, v, t = .08) { p.setTargetAtTime(v, this.ctx.currentTime, t); }
-  burst({ f = 800, q = .8, d = .1, g = .3, type = 'bandpass', f2, buf = 'white', at = 0, pan, rev = 0, rate = 1 }) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = this.B[buf]; s.buffer = b; s.playbackRate.value = rate; const F = this.F(type, f, q); if (f2) { F.frequency.setValueAtTime(f, t); F.frequency.exponentialRampToValueAtTime(f2, t + d); } const G = c.createGain(); G.gain.setValueAtTime(0, t); G.gain.linearRampToValueAtTime(g, t + .004); G.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(F).connect(G); let o = G; if (pan) { o = c.createStereoPanner(); o.pan.value = pan; G.connect(o); } o.connect(this.master); if (rev) { const r = this.G(rev); o.connect(r).connect(this.rev); } s.start(t, this.R() * Math.max(0, b.duration - (d + .1) * rate), (d + .05) * Math.max(1, rate)); }
+  burst({ f = 800, q = .8, d = .1, g = .3, type = 'bandpass', f2, buf = 'white', at = 0, pan, rev = 0, rate = 1, send }) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = this.B[buf]; s.buffer = b; s.playbackRate.value = rate; const F = this.F(type, f, q); if (f2) { F.frequency.setValueAtTime(f, t); F.frequency.exponentialRampToValueAtTime(f2, t + d); } const G = c.createGain(); G.gain.setValueAtTime(0, t); G.gain.linearRampToValueAtTime(g, t + .004); G.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(F).connect(G); let o = G; if (pan) { o = c.createStereoPanner(); o.pan.value = pan; G.connect(o); } o.connect(this.master); if (send) o.connect(send); if (rev) { const r = this.G(rev); o.connect(r).connect(this.rev); } s.start(t, this.R() * Math.max(0, b.duration - (d + .1) * rate), (d + .05) * Math.max(1, rate)); }
   // 雜訊吹出來的共鳴：有音高但帶氣聲，像風吹過很大的玻璃杯
   glass(f, at, d, g) { const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), Q = 55; s.buffer = this.B.white; s.loop = true; const a = this.F('bandpass', f, Q), b = this.F('bandpass', f * 1.002, Q * .5), e = c.createGain(), k = g * Math.sqrt(22050 * Q / f); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(k, t + d * .16); e.gain.exponentialRampToValueAtTime(k * .002, t + d); s.connect(a).connect(b).connect(e); e.connect(this.rev); const m = this.G(.6); e.connect(m).connect(this.master); s.start(t, this.R() * 3); s.stop(t + d + .1); }
   event(e, p) {
-    if (!this.ctx) return; const R = this.R, soft = p?.surf === 'grass' || !p?.surf, ground = p?.surf === 'water' ? 'water' : soft ? 'rustle' : 'crunch', B = o => this.burst(o); switch (e.type) {
+    if (!this.ctx) return;
+    if(e.city && (e.type==='bell'||e.type==='doorbell')){
+      (this.rooms??=new CityAudio(this)).ring(e.city,e.type==='doorbell');return;
+    }
+    const R = this.R, soft = p?.surf === 'grass' || !p?.surf, ground = p?.surf === 'water' ? 'water' : soft ? 'rustle' : 'crunch', B = o => this.burst(o); switch (e.type) {
       case 'land': { const k = sat(e.imp / 8); B({ f: 130, f2: 55, q: .7, d: .22, g: .5 + k, type: 'lowpass', buf: 'brown' }); /* 避震油壓的一口氣 */ B({ f: 620, f2: 260, q: .7, d: .16, g: .10 + .22 * k, at: .02 }); B({ f: soft ? 2600 : 1700, q: .4, d: .20 + .14 * k, g: .35 + .8 * k, buf: ground }); /* 鏈條拍在後叉上 */ for (let i = 0; i < 2 + 2 * k; i++) B({ f: 2300 + 900 * R(), q: 1.6, d: .03, g: (.10 + .16 * k) / (1 + i), at: .05 + i * .055 + R() * .015 }); break; }
       case 'hop': B({ f: 420, f2: 900, q: .6, d: .12, g: .16 }); B({ f: 2200, q: .5, d: .14, g: .30, buf: ground }); break;
       case 'shift': B({ f: 3100, q: 2, d: .035, g: .55 }); B({ f: 1500, q: 1.6, d: .05, g: .50, at: .035 + R() * .02 }); B({ f: 2600, q: 1.2, d: .05, g: .22, at: .08 }); break;
@@ -81,6 +110,7 @@ export class Sound {
       /* 錨座：電容柱升起來的悶響，加一聲越來越高的共鳴；跳板與門從地裡推出來；穿過導流環的一口風 */
       case 'charge': { const f = 146.8 * Math.pow(2, [0, 0, 2, 4, 7, 9, 12, 14, 16][e.k] / 12); this.glass(f, .05, 2.6, .07); this.glass(f * 1.5, .16, 2.0, .035); B({ f: 90, f2: 150, q: 1.2, d: .55, g: .9, type: 'lowpass', buf: 'brown' }); B({ f: 1700, q: 2.2, d: .05, g: .9, at: .42 }); break; }
       case 'gate': B({ f: 70, f2: 48, q: 1, d: 2.6, g: 1.3, type: 'lowpass', buf: 'brown' }); B({ f: 420, f2: 700, q: .8, d: 2.2, g: .35, buf: 'crunch', rate: .6 }); B({ f: 180, f2: 80, q: .9, d: .35, g: 1.4, type: 'lowpass', buf: 'brown', at: 2.2 }); break;
+      case 'freewheel': freewheel(this); break;
       /* 車鈴：兩下黃銅。遠的那一聲慢、低、帶長長的殘響 */ case 'bell': for (const [at, k] of [[0, 1], [.13, .8]]) { [2093, 3140, 4710, 6280].forEach((f, i) => this.glass(f * (1 + .002 * i), at, 1.7 - i * .3, .10 * k / (1 + i * .9))); B({ f: 5200, q: 2, d: .02, g: .35 * k, at }); } break; case 'bellFar': [523.3, 784.9, 1046.5, 1568].forEach((f, i) => this.glass(f, i * .05, 6 - i * .8, .055 / (1 + i * .6))); this.glass(261.6, .1, 6, .05); break;
       case 'clink': for (let i = 0; i < 5; i++) this.glass(2600 + 2400 * R(), i * .045 + R() * .03, .35, .05 + .10 * sat(e.k * 3)); break; case 'rattle': if (e.glass) { this.glass(2900 + 1700 * R(), 0, .22, .018 + .045 * sat(e.k)); if (R() < .5) this.glass(3600 + 1900 * R(), .03 + .03 * R(), .18, .012 + .03 * sat(e.k)); } else B({ f: 320 + 160 * R(), f2: 180, q: .9, d: .07, g: .10 + .25 * sat(e.k), type: 'lowpass', buf: 'brown' }); break; /* 綁帶繃緊：短短一聲往上扯的吱嘎 */ case 'strain': B({ f: 300 + 80 * R(), f2: 620 + 160 * e.k, q: 5, d: .20, g: .5 + .6 * sat(e.k), buf: 'crunch', rate: .7 }); B({ f: 1500, f2: 2300, q: 7, d: .13, g: .14 + .2 * sat(e.k), at: .05 }); if (e.glass) this.glass(3100 + 900 * R(), .06, .2, .03); break; case 'jolt': B({ f: 210, f2: 90, q: .8, d: .18, g: .5 + sat(e.k * 3), type: 'lowpass', buf: 'brown' }); B({ f: 900, q: .5, d: .12, g: .25, buf: 'crunch' }); break;
       case 'hoop': B({ f: 260, f2: 1900, q: .7, d: .42, g: 1.3, rev: .3 }); B({ f: 1500, f2: 320, q: .7, d: .60, g: .9, at: .22, rev: .3 }); this.glass(293.7 * Math.pow(2, [0, 2, 4, 7, 9][e.k % 5] / 12), .08, 2.4, .05); break;
@@ -95,14 +125,29 @@ export class Sound {
   // 每秒更新三十次就夠，手機省一點
   update(dt, p, env) {
     const c = this.ctx; if (!c) return; this.acc += dt; if (this.acc < 1 / 31) return; dt = this.acc; this.acc = 0; const S = (a, v, t) => this.set(a, v, t); S(this.master.gain, this.on && !env.mute ? VOL : 0, .15); const v = p.speed, g = p.ground, w = env.gust, nt = env.night, rs = env.rest || 0, /* 喘口氣的路段：風退下去，鳥與遠方的島浮上來 */ sw = (1 - .50 * rs) * Math.pow(v / 17, 2) * (1 + .45 * (p.flow || 0)) /* 氣勢越足，風越灌耳 */, gr = (p.surf === 'grass' ? p.grass : 0) + 1.1 * (p.bush || 0), wet = p.surf === 'water', stone = p.surf === 'gravel', path = p.surf === 'path';
-    /* 停著聽到的是微風拂過草叢，不是耳邊的轟轟聲：慢的時候低頻收小、往上移，草聲放大；騎快了才變成灌耳的風 */ const calm = 1 - sat(v / 5), wl = 1 - .50 * calm; S(this.windL.g, (.11 + .26 * w) * wl * (1 - .3 * rs) + sw * .95); S(this.windR.g, (.11 + .24 * w) * wl * (1 - .3 * rs) + sw * .90); S(this.windL.f[0].frequency, 240 + v * 34 + w * 160 + calm * 260); S(this.windR.f[0].frequency, 270 + v * 38 + w * 130 + calm * 330); S(this.windL.r, .85 + v * .03); S(this.windR.r, .8 + v * .032); S(this.hiss.g, Math.pow(v / 20, 2) * .09); S(this.blow.g, .02 + w * .10 + calm * (.03 + w * .16), .5);
+    const city=env.city, x=city?acoustics(city):null, out=env.card?.154:(x?.out??1);
+    if(city) (this.rooms??=new CityAudio(this)).update(city,p,x);
+    else this.rooms?.quiet();
+    const breeze=out+(x?.deck||0)*.529;
+    /* 停著聽到的是微風拂過草叢，不是耳邊的轟轟聲：慢的時候低頻收小、往上移，草聲放大；騎快了才變成灌耳的風 */ const calm = 1 - sat(v / 5), wl = 1 - .50 * calm; S(this.windL.g, (.11 + .26 * w) * wl * (1 - .3 * rs)*breeze + sw * (.147 + .803*breeze)); S(this.windR.g, (.11 + .24 * w) * wl * (1 - .3 * rs)*breeze + sw * (.147 + .753*breeze)); S(this.windL.f[0].frequency, 240 + v * 34 + w * 160 + calm * 260); S(this.windR.f[0].frequency, 270 + v * 38 + w * 130 + calm * 330); S(this.windL.r, .85 + v * .03); S(this.windR.r, .8 + v * .032); S(this.hiss.g, Math.pow(v / 20, 2) * (.018+.072*breeze)); S(this.blow.g, out*(.02 + w * .10 + calm * (.03 + w * .16)), .5);
     // 腳往下踩的那一側，小腿撥開草的聲音會重一點
-    const leg = p.cad > 8 ? 1 + .3 * Math.cos(p.crank * 2) : 1; S(this.leaf.g, g * sat(v / 9) * gr * (.12 + .80 * gr) * leg, .05); S(this.leaf.r, .72 + v * .04); S(this.leaf.f[0].frequency, (700 + v * 55) * (1 - .30 * (p.wetK || 0))); S(this.stem.g, g * sat(v / 2.2) * gr * lerp(.75, .4, sat(v / 10)) * leg); S(this.stem.r, clamp(.45 + v * .11, .4, 1.9)); S(this.tyre.g, g * sat(v / 10) * (gr ? .28 : .34) * (1 - .45 * rs)); S(this.tyre.f[0].frequency, 120 + v * 14);
-    S(this.grit.g, g * sat(v / 8) * Math.max(path ? .44 : stone ? .75 : wet ? 0 : .04, .80 * (p.loose || 0))); S(this.grit.r, (stone || p.loose > .4 ? .55 : .8) + v * .045); S(this.skid.g, Math.max(p.skid * 1.1, /* 前輪漂開：還沒倒之前就聽得到，來得及放鬆 */ (p.wash || 0) * 3.4) * sat(v / 5) * g, .04); const roll = p.cad < 8 && v > .6; S(this.rat.g, roll ? .55 : 0, .03); S(this.rat.r, clamp(v / (2 * Math.PI * .37) * .5, .05, 5), .05); S(this.chain.g, p.cad > 8 ? .16 + .10 * Math.cos(p.crank * 2) : 0, .04); S(this.chain.r, clamp(p.cad / 60, .2, 2), .06);
-    S(this.water.g, Math.max(wet ? sat(v / 6) * .9 : 0, /* 濕草：輪胎壓出水的嘶聲 */ (p.wetK || 0) * sat(v / 9) * .34 * g, (env.nearWater || 0) * .42, (this.rain || 0) * .8), .25); S(this.water.pan, clamp(env.waterPan || 0, -.8, .8), .3); S(this.bugs.g, .42 * nt * (1 - .5 * sat(v / 14)), .8); S(this.bugs2.g, .30 * (1 - nt) * (1 - env.cold) * (1 - .5 * sat(v / 14)), .8);
-    const T = c.currentTime, sl = .6 + .4 * Math.sin(T * .17) * Math.sin(T * .071 + 1); S(this.hum.g, .034 + (env.finale + .35 * rs) * .116, .8); S(this.hum2.g, (.10 + env.finale * .22) * sl, .8); S(this.hum3.g, (.05 + env.finale * .16) * (1.4 - sl), .8);
-    this.nextBird -= dt; if (this.nextBird < 0) { this.nextBird = nt > .5 ? 9 : (1.6 + this.R() * 6) * (1 - .4 * env.cold) * (1 - .55 * rs); if (nt < .5) this.bird(1 + .7 * sat(v / 8) + .5 * rs); } if (env.sheep) { this.nextBleat -= dt; if (this.nextBleat < 0) { this.nextBleat = 2.5 + this.R() * 8 + nt * 14; this.bleat(env.sheep.k, env.sheep.pan); } }
-    const CH = [[98, 146.8, 220, 246.9], [87.3, 130.8, 196, 220], [73.4, 146.8, 185, 220], [82.4, 123.5, 196, 246.9]]; this.chT -= dt; if (this.chT < 0) { this.chT = 14; const k = this.cur = CH[this.ch++ % 4]; this.osc.forEach((o, i) => { S(o.a.frequency, k[i], 1.8); S(o.b.frequency, k[i] * 2, 2.4); }); } S(this.padG.gain, this.music ? .14 + env.finale * .28 : 0, 3); S(this.mus.gain, this.music ? 1 : 0, .5);
-    this.noteT -= dt; if (this.noteT < 0) { const f = env.finale > .3; this.noteT = f ? .7 + this.R() * 1.3 : 4 + this.R() * 7; if (this.music) { const k = this.cur, pick = () => k[1 + (this.R() * 3 | 0)] * (this.R() < .5 ? 2 : 1) * (f && this.R() < .4 ? 2 : 1); this.note(pick(), f ? .05 : .032); if (this.R() < .45) this.note(pick(), .022, .32 + this.R() * .3); } }
+    const leg = p.cad > 8 ? 1 + .3 * Math.cos(p.crank * 2) : 1; S(this.leaf.g, out * g * sat(v / 9) * gr * (.12 + .80 * gr) * leg, .05); S(this.leaf.r, .72 + v * .04); S(this.leaf.f[0].frequency, (700 + v * 55) * (1 - .30 * (p.wetK || 0))); S(this.stem.g, out * g * sat(v / 2.2) * gr * lerp(.75, .4, sat(v / 10)) * leg); S(this.stem.r, clamp(.45 + v * .11, .4, 1.9)); S(this.tyre.g, g * sat(v / 10) * (gr ? .28 : .34) * (1 - .45 * rs)); S(this.tyre.f[0].frequency, 120 + v * 14);
+    S(this.grit.g, g * sat(v / 8) * Math.max(path ? .44 : stone ? .75 : wet ? 0 : .04, .80 * (p.loose || 0))*out); S(this.grit.r, (stone || p.loose > .4 ? .55 : .8) + v * .045); S(this.skid.g, Math.max(p.skid * 1.1, /* 前輪漂開：還沒倒之前就聽得到，來得及放鬆 */ (p.wash || 0) * 3.4) * sat(v / 5) * g, .04); const roll = p.cad < 8 && v > .6; S(this.rat.g, roll ? .55 : 0, .03); S(this.rat.r, clamp(v / (2 * Math.PI * .37) * .5, .05, 5), .05); S(this.chain.g, p.cad > 8 ? .16 + .10 * Math.cos(p.crank * 2) : 0, .04); S(this.chain.r, clamp(p.cad / 60, .2, 2), .06);
+    S(this.water.g, Math.max(wet ? sat(v / 6) * .9 : 0, /* 濕草：輪胎壓出水的嘶聲 */ (p.wetK || 0) * sat(v / 9) * .34 * g, (env.nearWater || 0) * .42*out, (this.rain || 0) * .8*out), .25); S(this.water.pan, clamp(env.waterPan || 0, -.8, .8), .3); S(this.bugs.g, out*.42 * nt * (1 - .5 * sat(v / 14)), .8); S(this.bugs2.g, out*.30 * (1 - nt) * (1 - env.cold) * (1 - .5 * sat(v / 14)), .8);
+    const T = c.currentTime, sl = .6 + .4 * Math.sin(T * .17) * Math.sin(T * .071 + 1);
+    if(x) {
+      const rumble=(.016+.029*x.well+.012*x.lift)*(.92+.235*sl);
+      S(this.hum.g,rumble,.4); S(this.hum2.g,rumble*.784,.447); S(this.hum3.g,rumble*.373,.436);
+    }else{
+      S(this.hum.g, (.034 + (env.finale + .35 * rs) * .116)*out, .8);
+      S(this.hum2.g, (.10 + env.finale * .22)*sl*out, .8);
+      S(this.hum3.g, (.05 + env.finale * .16)*(1.4-sl)*out, .8);
+    }
+    if(!city && !env.card) {
+      this.nextBird -= dt; if (this.nextBird < 0) { this.nextBird = nt > .5 ? 9 : (1.6 + this.R() * 6) * (1 - .4 * env.cold) * (1 - .55 * rs); if (nt < .5) this.bird(1 + .7 * sat(v / 8) + .5 * rs); } if (env.sheep) { this.nextBleat -= dt; if (this.nextBleat < 0) { this.nextBleat = 2.5 + this.R() * 8 + nt * 14; this.bleat(env.sheep.k, env.sheep.pan); } }
+    }
+    const CH = [[98, 146.8, 220, 246.9], [87.3, 130.8, 196, 220], [73.4, 146.8, 185, 220], [82.4, 123.5, 196, 246.9]]; this.chT -= dt; if (this.chT < 0) { this.chT = 14; const k = this.cur = CH[this.ch++ % 4]; this.osc.forEach((o, i) => { S(o.a.frequency, k[i], 1.8); S(o.b.frequency, k[i] * 2, 2.4); }); } const music=this.music&&!env.card;
+    S(this.padG.gain, music ? (.14 + env.finale * .28)*out : 0, (city||env.card) ? .51 : 3); S(this.mus.gain, music?out:0, .5);
+    this.noteT -= dt; if (this.noteT < 0) { const f = env.finale > .3; this.noteT = f ? .7 + this.R() * 1.3 : 4 + this.R() * 7; if (music&&!city) { const k = this.cur, pick = () => k[1 + (this.R() * 3 | 0)] * (this.R() < .5 ? 2 : 1) * (f && this.R() < .4 ? 2 : 1); this.note(pick(), f ? .05 : .032); if (this.R() < .45) this.note(pick(), .022, .32 + this.R() * .3); } }
   }
 }

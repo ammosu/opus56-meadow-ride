@@ -29,6 +29,7 @@ export class Terrain {
 #ifdef NOPATCH
      {vec2 v=(p-uIh.xy)/uIh.z*.5+.5;if(uIh.w<.5||min(v.x,v.y)<.01||max(v.x,v.y)>.99||textureLod(tIH,v,0.).a>1.)discard;}
 #else
+     if(vW.y>640.&&southPort(p,.126))discard;
      if(uIh.w>.5&&max(abs(p.x-uIh.x),abs(p.y-uIh.y))<uIh.z+80.){vec4 it;float lm=isleP(p,it)?mix(9.,1.,smoothstep(.945,.965,it.a)):9.;if(abs(vW.y-macroH(p))>lm)discard;}
 #endif
      float pa,pb;{float a=length(dFdx(p)),b=length(dFdy(p));pa=min(a,b);pb=max(a,b);gF=log2(512.*max(min(a,b)*2.,max(a,b)*.3)+1e-6);}vec4 cv=cover(p);float wkp=gWk;vec3 N0=groundN(p);float dist=distance(vW,uCam);float dry;vec3 g=grassCol(p,cv,dry);
@@ -55,6 +56,18 @@ export class Terrain {
      vec3 L=uSunDir,V=normalize(uCam-vW);float gt=(1.-path)*(1.-rock)*(1.-bank);
      Surf s;s.alb=alb;s.n=normalize(mix(n,vec3(0,1,0),.25*gt*far));s.rough=mix(.95,mix(.52,.80,smoothstep(5.,40.,distance(vW,uCam))),wetK);/* 遠處的濕礫石不能像鏡面，逆光會整條死白 */s.rough=mix(s.rough,.30,wz*(1.-smoothstep(30.,120.,dist)));s.alb*=1.-uRn*mix(.12,.42,rock);s.rough=mix(s.rough,.38,uRn*rock*.8);s.metal=0.;s.ao=mix(.55+.35*b.g,1.,far);s.emi=vec3(0);s.trans=g*vec3(1.1,1.25,.5)*gt*far*.8*(.35+.65*pow(sat(dot(-V,L)),2.));
      vec4 trp=vec4(0);if(max(abs(p.x-uTramp.x),abs(p.y-uTramp.y))<44.)trp=texture(tTramp,p*uTramp.z);s.alb=mix(s.alb,soil*mix(.5,.8,b.g)*(1.-.25*sat(trp.w-1.)),min(1.,trp.w*.8)*(1.-far)*(1.-wetK));float fsh=farShade(vW);s.ao*=mix(.68,1.,fsh);/* 島與雲的影子裡，頭頂的天光也被擋掉一部分 */s.shade=fsh*csm(vW,N0,dist)*(far*gt>.01?mix(1.,relief(p),far*gt*smoothstep(.10,.30,cv.b)):1.);{/* 高草底下的地面曬不太到太陽。畫質低時草疏，露出來的地會一塊亮一塊暗，所以壓得更暗、更接近草色 */float th0=uTramp.w,dk=(1.-.7*trp.z*(1.-.8*th0))*tall*(1.-path)*(1.-bank)*(1.-far);s.alb=mix(s.alb,g*mix(.22,1.25,smoothstep(.40,.62,lt)),.66*th0*dk);/* 帶著草絲的紋理，不然是一塊綠氈 */s.ao*=mix(1.,mix(.60,.95,th0),dk);s.shade*=mix(1.,mix(.50,.30,th0),dk);/* 低畫質的草只長到 420 公尺，再過去只剩地表，要壓暗一點才接得上 */s.alb*=1.-.36*smoothstep(.7,1.,th0)*smoothstep(290.,430.,dist)*(1.-.7*smoothstep(900.,2600.,dist));}
+     // 輪印、砂礫間的積水只在緩坡上反光。水窪邊界跟土石和草根走。
+     if(uDew>0. && p.y>510. && dist<42.){
+       float damp=uDew*smoothstep(510.,870.,p.y)*(1.-smoothstep(19.,42.,dist))*(1.-smoothstep(.006,.046,slope))*(1.-rock);
+       float low=a.b*.64+m.b*.32+b.g*.12-.16*tall+.04*path;
+       float film=damp*smoothstep(.49,.67,low);
+       s.alb*=1.-.42*film;
+       s.rough=mix(s.rough,.19,smoothstep(.49,.96,film)*(.67+.33*lt));
+       s.n=normalize(mix(s.n,vec3(0,1,0),.91*film));
+     }
+     // 觀景台在山的背光側。壓平的草梗帶出暖色，連最細的那條也沿用玩家存下的車轍。
+     float lookout=(1.-smoothstep(32.,61.,distance(uCam,vec3(-695.,604.,-154.))))*smoothstep(405.,900.,dist);
+     s.alb+=vec3(.256,.172,.065)*smoothstep(.041,.439,wkp)*lookout*(.65+.471*b.g);
      vec3 c=light(s,vW)+bounce(rk,s.n,fsh)*rock*(1.-uRn*.3);
      // 逆光草尖的亮邊（遠坡）
      c+=g*vec3(1.2,1.15,.6)*uSunCol*s.shade*gt*far*pow(sat(dot(-V,L)),5.)*.30*(.5+tuft);
@@ -62,5 +75,5 @@ export class Terrain {
     for (let l = 0; l < LV; l++) { const mt = worldMat({ vs, fs, uniforms: { uLv: { value: new THREE.Vector3() } } }); const m = new THREE.Mesh(l ? this.rings[0] : this.full, mt); m.frustumCulled = false; m.renderOrder = 100 + l; this.levels.push(m); this.group.add(m); }
     /* 登島時島的範圍改畫島面，正下方的谷地另外鋪一張，從島緣往下看才不會是空的 */this.under = new THREE.Mesh(this.full, worldMat({ vs, fs, defines: { NOPATCH: 1 }, uniforms: { uLv: { value: new THREE.Vector3(U.uIh.value.x - 512, U.uIh.value.y - 512, 8) } } })); this.under.frustumCulled = false; this.under.renderOrder = 112; this.under.visible = false; this.group.add(this.under);
   }
-  update(cam) { const ih = U.uIh.value; this.under.visible = ih.w > .5; this.under.material.uniforms.uLv.value.set(ih.x - 512, ih.y - 512, 8); let px = 0, pz = 0; for (let l = 0; l < LV; l++) { const c = C0 * 2 ** l, m = this.levels[l], cx = Math.floor(cam.x / (2 * c)) * 2 * c, cz = Math.floor(cam.z / (2 * c)) * 2 * c; m.material.uniforms.uLv.value.set(cx - K / 2 * c, cz - K / 2 * c, c); if (l) m.geometry = this.rings[(px - cx >= c ? 1 : 0) + (pz - cz >= c ? 2 : 0)]; px = cx; pz = cz; } }
+  update(cam, rim = false) { const ih = U.uIh.value; this.under.visible = !rim && ih.w > .5; this.under.material.uniforms.uLv.value.set(ih.x - 512, ih.y - 512, 8); let px = 0, pz = 0; for (let l = 0; l < LV; l++) { const c = C0 * 2 ** l, m = this.levels[l], cx = Math.floor(cam.x / (2 * c)) * 2 * c, cz = Math.floor(cam.z / (2 * c)) * 2 * c; m.visible = !rim || l <= 4; m.material.uniforms.uLv.value.set(cx - K / 2 * c, cz - K / 2 * c, c); if (l) m.geometry = this.rings[(px - cx >= c ? 1 : 0) + (pz - cz >= c ? 2 : 0)]; px = cx; pz = cz; } }
 }

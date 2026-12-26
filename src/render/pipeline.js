@@ -10,7 +10,7 @@ export const QUALITY = {
 export class Pipeline {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, reversedDepthBuffer: true, powerPreference: 'high-performance', stencil: false }); r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.info.autoReset = false;
-    setRevZ(r.capabilities.reversedDepthBuffer); this.sky = new Sky(r); this.q = QUALITY.high; this.casters = []; this.shScene = new THREE.Scene(); this.timers = {}; this.look = { sat: 1.04, vig: .22, bloom: .055, grain: .012, blur: 0, sharp: .35 }; this.frame = 0;
+    setRevZ(r.capabilities.reversedDepthBuffer); this.sky = new Sky(r); this.q = QUALITY.high; this.casters = []; this.shScene = new THREE.Scene(); this.landShadows = new THREE.Group(); this.shScene.add(this.landShadows); this.timers = {}; this.look = { sat: 1.04, vig: .22, bloom: .055, grain: .012, blur: 0, sharp: .35 }; this.frame = 0;
     // 可循環雜訊
     const nt = this.nt = rt(512, 512, { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 16 });
     const NLIB = /* glsl */`uint P(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return (w>>22u)^w;}

@@ -18,8 +18,26 @@ export class Worn {
   at(x, z) { const s = this.sum(x, z); return s ? wearOf(s) : 0; }
   // 存檔：起點用 0.25 公尺的整數，之後每點差值一個位元組，一趟約 3 KB
   static pack(R) { return R.map(p => { const o = [Math.round(p[0][0] * Q), Math.round(p[0][1] * Q)], b = []; let [x, z] = o; for (const q of p.slice(1)) { const dx = Math.max(-127, Math.min(127, Math.round(q[0] * Q) - x)), dz = Math.max(-127, Math.min(127, Math.round(q[1] * Q) - z)); x += dx; z += dz; b.push(dx + 128, dz + 128); } return [...o, btoa(String.fromCharCode(...b))]; }); }
-  static unpack(R) { return R.map(([x, z, s]) => { const b = atob(s), p = [[x / Q, z / Q]]; for (let i = 0; i + 1 < b.length; i += 2) { x += b.charCodeAt(i) - 128; z += b.charCodeAt(i + 1) - 128; p.push([x / Q, z / Q]); } return p; }); }
+  static unpack(R) {
+    const line=[];
+    if (!Array.isArray(R)) return line;
+    for (const a of R) {
+      if (!Array.isArray(a) || a.length!==3) continue;
+      let [x,z,s]=a;
+      // 起點是整數，不能讓相加變成字串串接。只有損壞的這一段捨棄，保留其餘路線。
+      if (!Number.isSafeInteger(x) || !Number.isSafeInteger(z) || typeof s!=='string') continue;
+      let b; try { b=atob(s); } catch { continue; }
+      if(b.length%2)continue;
+      const p=[[x/Q,z/Q]];
+      for (let i=0;i<b.length;i+=2) {
+        x+=b.charCodeAt(i)-128; z+=b.charCodeAt(i+1)-128;
+        p.push([x/Q,z/Q]);
+      }
+      line.push(p);
+    }
+    return line;
+  }
   // part：連騎到一半的這一趟也存進去，重開才不會少掉
   save(part) { const c = part ? this.cur.filter(p => p.length > 3) : []; return (c.length ? [...this.rides, c] : this.rides).slice(-MAX).map(Worn.pack); }
-  load(o) { try { this.rides = Array.isArray(o) ? o.slice(-MAX).map(Worn.unpack) : []; } catch { this.rides = []; } this.build(); }
+  load(o) { try { this.rides = Array.isArray(o) ? o.slice(-MAX).map(Worn.unpack).filter(a=>a.length) : []; } catch { this.rides = []; } this.build(); }
 }

@@ -8,13 +8,11 @@ export function buildHeart(W) {
   for (let i = 0; i < 40; i++) { const a = (i + .5) / 40 * TAU; if (off(a) < .16) continue; const g = .004 + .003 * R(), o = C.clone().add(V(0, (R() - .5) * .10, 0)); b.arc(o, 25.3, a - TAU / 80 + g, a + TAU / 80 - g, [[-2.2, -2.4], [2.4, -2.4], [2.1, .10], [1.75, .34], [1.75, .72], [1.5, .95], [-1.8, .95], [-2.2, .7]], ST, 0, 3); if (i % 5 === 2) { /* 矮燈柱 */ b.arc(o, 25.6, a - .022, a + .022, [[-.5, .9], [.5, .9], [.36, 1.95], [-.36, 1.95]], LT, 0, 1); b.arc(o, 25.6, a - .014, a + .014, [[.40, 1.35], [.47, 1.35], [.44, 1.72], [.36, 1.72]], GL, 9, 1); } }
   // 井壁：一圈圈退縮的環節、直管、光環
   b.lathe(C, [[23.1, 1.16], [22.5, 1.16], [22.5, -.8], [23, -1.2]], DK, 0, 72); b.lathe(C, [[22.47, .30], [22.47, .62]], GL, 9, 72);
-  b.lathe(C, [[23, -1.2], [23.2, -7]], ST, 0, 72); b.lathe(C, [[23.2, -7], [21.6, -8], [21.6, -10.4], [23.3, -11.4]], LT, 0, 72); b.lathe(C, [[23.3, -11.4], [23.4, -27]], ST, 0, 72); b.lathe(C, [[23.4, -27], [21.2, -28.4], [21.2, -31.6], [23.0, -33]], LT, 0, 72); b.lathe(C, [[23, -33], [22.6, -50]], DK, 0, 72); b.lathe(C, [[22.6, -50], [19.6, -53], [19.6, -57], [21, -59]], LT, 0, 72); b.lathe(C, [[21, -59], [20, -74], [14, -82], [0, -84]], DK, 0, 60); for (const [r, y] of [[21.56, -9.2], [21.16, -30], [19.56, -55]]) b.lathe(C, [[r, y - .30], [r, y + .30]], GL, 9, 72);
-  for (let i = 0; i < 30; i++) { const a = (i + .5 * R()) / 30 * TAU, X = rad(a), at = (r, y) => C.clone().addScaledVector(X, r).add(V(0, y, 0)), r0 = 22.6 - .3 * (i % 3); b.tube([at(r0, -1.6), at(r0, -14), at(r0, -30), at(r0 - .3, -50)], i % 4 ? .24 : .52, i % 4 === 2 ? CU : i % 4 ? DK : LT, 0, 7); if (i % 5 === 0) { b.beam([at(22.7, -.9), at(22.2, -28)], tan(a), 1.0, .5, LT, 0, 6); b.beam([at(22.1, -3), at(21.6, -26)], tan(a), .12, .06, GL, 9, 4); } }
-  /* 維修走道：真人尺度的欄杆，看得出井有多大 */ for (const y of [-7.6, -28]) { const r = y > -10 ? 20.9 : 20.4; b.lathe(C, [[r + 1.6, y], [r, y], [r, y - .22], [r + 1.6, y - .22]], DK, 0, 72); b.lathe(C, [[r + .04, y + 1.02], [r + .10, y + 1.08], [r + .04, y + 1.10]], LT, 0, 72); for (let i = 0; i < 72; i++) { const X = rad(i / 72 * TAU); b.box(C.clone().addScaledVector(X, r + .06).add(V(0, y + .52, 0)), X.clone().multiplyScalar(.025), V(0, .53, 0), tan(i / 72 * TAU).multiplyScalar(.025), LT); } }
+  b.lathe(C, [[23, -1.2], [23.2, -7]], ST, 0, 72); b.lathe(C, [[23.2, -7], [22.91, -8], [22.91, -10.4], [23.3, -11.4]], LT, 0, 72); b.lathe(C, [[23.3, -11.4], [23.4, -27]], ST, 0, 72); b.lathe(C, [[23.4, -27], [21.2, -28.4], [21.2, -31.6], [23.0, -33]], LT, 0, 72); b.lathe(C, [[23, -33], [22.6, -50]], DK, 0, 72); b.lathe(C, [[22.6, -50], [19.6, -53], [19.6, -57], [21, -59]], LT, 0, 72); b.lathe(C, [[21, -59], [20, -74], [14, -82], [0, -84]], DK, 0, 60); for (const [r, y] of [[22.87, -9.2], [21.16, -30], [19.56, -55]]) b.lathe(C, [[r, y - .30], [r, y + .30]], GL, 9, 72);
+  for (let i = 0; i < 30; i++) { const a = (i + .5 * R()) / 30 * TAU, X = rad(a), at = (r, y) => C.clone().addScaledVector(X, r).add(V(0, y, 0)), r0 = 22.6 - .3 * (i % 3); b.tube([at(r0, -26.5), at(r0, -27), at(r0, -30), at(r0 - .3, -50)], i % 4 ? .24 : .52, i % 4 === 2 ? CU : i % 4 ? DK : LT, 0, 7); if (i % 5 === 0) { b.beam([at(22.94, -.9), at(22.94, -28)], tan(a), 1.0, .5, LT, 0, 6); b.beam([at(22.38, -3), at(22.38, -26)], tan(a), .12, .06, GL, 9, 4); } }
+  /* 維修走道：真人尺度的欄杆，看得出井有多大 */ for (const y of [-28]) { const r = 20.4; b.lathe(C, [[r + 1.6, y], [r, y], [r, y - .22], [r + 1.6, y - .22]], DK, 0, 72); b.lathe(C, [[r + .04, y + 1.02], [r + .10, y + 1.08], [r + .04, y + 1.10]], LT, 0, 72); for (let i = 0; i < 72; i++) { const X = rad(i / 72 * TAU); b.box(C.clone().addScaledVector(X, r + .06).add(V(0, y + .52, 0)), X.clone().multiplyScalar(.025), V(0, .53, 0), tan(i / 72 * TAU).multiplyScalar(.025), LT); } }
   // 吊軸：從頂座垂到井底，套著一節節的夾環
   b.tube([V(C.x, C.y + 44, C.z), V(C.x, C.y, C.z), V(C.x, C.y - 54, C.z)], 1.0, DK, 0, 16); for (let y = 40, i = 0; y > -52; y -= 4.6, i++) { const c = V(C.x, C.y + y, C.z); b.lathe(c, [[1.0, -.9], [1.5, -.72], [1.62, -.5], [1.62, .5], [1.5, .72], [1.0, .9]], i % 3 ? LT : DK, 0, 18); b.lathe(c, [[1.65, -.13], [1.65, .13]], GL, 9, 18); }
-  // 核心
-  b.lathe(V(C.x, C.y - 64, C.z), Array.from({ length: 13 }, (_, i) => { const t = -Math.PI / 2 + i / 12 * Math.PI; return [6.5 * Math.cos(t), 6.5 * Math.sin(t)]; }), GL, 9, 32); b.lathe(V(C.x, C.y - 56.6, C.z), [[1.2, 3.5], [3.6, 2.2], [4.4, .4], [4.0, -1.2], [2.6, -1.8]], LT, 0, 28);
   // 六根巨肋：石墨色骨架外包著一節節陶瓷殼，內側有副桁與斜撐，外側有爬梯
   for (const [k, a] of WELL.ribs.entries()) { const X = rad(a), Z = tan(a), g = W.isleH(C.x + X.x * WELL.rib, C.z + X.z * WELL.rib) - C.y, at = (r, y, t = 0) => C.clone().addScaledVector(X, r).addScaledVector(Z, t).add(V(0, y, 0)), cv = new THREE.CatmullRomCurve3([at(WELL.rib, g - 2.5), at(47.4, 9), at(45, 21), at(36.5, 33), at(22, 41.5), at(8.6, 44.5)]), pt = t => cv.getPointAt(clamp(t, 0, 1)), nr = t => { const T = cv.getTangentAt(clamp(t, 0, 1)); return Z.clone().cross(T).normalize(); }, wd = t => lerp(2.35, 1.0, t), dp = t => lerp(1.9, .85, t), seg = (u0, u1, n) => Array.from({ length: n + 1 }, (_, i) => pt(lerp(u0, u1, i / n))), sgn = Math.sign(nr(.3).dot(X)) || 1, out = (t, d) => pt(t).addScaledVector(nr(t), d * sgn);
     b.beam(seg(0, 1, 14), Z, t => wd(t) * .86, t => dp(t) * .86, DK, 0, 42);
@@ -23,7 +21,12 @@ export function buildHeart(W) {
     /* 內側副桁 */ const inn = t => out(t, -(dp(t) + .5 + 3.6 * Math.sin(Math.PI * smooth(.05, .97, t)))); b.beam(Array.from({ length: 16 }, (_, i) => inn(.07 + i / 15 * .88)), Z, .42, .42, DK, 0, 32); for (let i = 0; i < 15; i++) { const t0 = .09 + i / 15 * .85, t1 = t0 + .85 / 30, t2 = t0 + .85 / 15; for (const s of [-1, 1]) { b.beam([out(t0, -dp(t0) * .8).addScaledVector(Z, s * wd(t0) * .6), inn(t1).addScaledVector(Z, s * .25)], X, .13, .13, LT, 0, 1); b.beam([inn(t1).addScaledVector(Z, s * .25), out(t2, -dp(t2) * .8).addScaledVector(Z, s * wd(t2) * .6)], X, .13, .13, LT, 0, 1); } }
     /* 基座：兩階石台、錨栓、斜撐靴 */ b.beam([at(WELL.rib - .2, g - 3), at(WELL.rib - .2, g + .55)], Z, 5.0, 4.4, ST, 0, 1); b.beam([at(WELL.rib, g + .5), at(WELL.rib, g + 1.55)], Z, 4.1, 3.5, ST, 0, 1); b.beam([at(WELL.rib, g + 1.5), at(WELL.rib + .1, g + 2.9)], Z, 3.1, 2.7, DK, 0, 1); for (const s of [-1, 1]) for (const e of [-1, 1]) { b.beam([at(WELL.rib + e * 2.7, g + 1.5, s * 2.4), at(WELL.rib + .4 + e * 1.4, g + 7.2, s * 1.9)], Z, .34, .34, LT, 0, 1); b.lathe(at(WELL.rib + e * 2.9, g + 1.5, s * 3.3), [[.36, 0], [.36, .34], [.20, .42], [.20, .72], [0, .74]], CU, 0, 10); }
     /* 爬梯 */ for (const s of [-1, 1]) b.beam(Array.from({ length: 6 }, (_, i) => { const t = .05 + i * .085; return out(t, dp(t) + .42).addScaledVector(Z, 1.25 + s * .26); }), Z, .03, .03, LT, 0, 10); for (let i = 0; i < 74; i++) { const t = .05 + i / 74 * .42; b.box(out(t, dp(t) + .42).addScaledVector(Z, 1.25), Z.clone().multiplyScalar(.25), V(0, .018, 0), X.clone().multiplyScalar(.018), LT); }
-    /* 拉索：巨肋到井欄 */ for (const [t, s] of [[.58, -1], [.58, 1], [.74, 0]]) b.tube([inn(t), C.clone().addScaledVector(rad(a + s * .13), 26.2).add(V(0, .9, 0))], .065, DK, 0, 6); }
+    /* 北肋的拉索沿井欄西移兩塊石，三根都在進城橋的外側。 */
+    for (const [t, s] of [[.58, -1], [.58, 1], [.74, 0]]) {
+      const anchor = a + s * .13 - (k === 5 ? .31 : 0);
+      b.tube([inn(t), C.clone().addScaledVector(rad(anchor), 26.2).add(V(0, .9, 0))], .065, DK, 0, 6);
+    }
+  }
   // 頂座
   b.lathe(C, [[1.6, 41.6], [5.2, 41.2], [8.2, 42.4], [10.2, 42.8], [10.8, 43.6], [10.8, 45.4], [10.0, 46.4], [6.6, 46.8], [5.4, 48.2], [3.0, 48.8], [2.2, 52], [.5, 53], [.35, 66], [0, 66]], LT, 0, 48); b.lathe(C, [[10.84, 44.2], [10.84, 44.9]], GL, 9, 48); b.lathe(C, [[6.0, 41.15], [7.4, 41.9]], GL, 9, 48); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; b.box(C.clone().addScaledVector(rad(a), 10.9).add(V(0, 43.4, 0)), rad(a).multiplyScalar(.35), V(0, .5, 0), tan(a).multiplyScalar(.42), DK); }
   // 導水槽：井壁凝的水從這裡流出來
@@ -35,8 +38,40 @@ export function buildHeart(W) {
     for (const y of [-1, 1]) for (const s of [-1, 1]) b.beam(line(y * d * .72, s * w * .74), Z, .26, .26, DK, 0, 34); for (let i = 0; i < 40; i++) { const t = (i + .5) / 40, t1 = t + 1 / 40; for (const s of [-1, 1]) b.beam([off(t, (i & 1 ? 1 : -1) * d * .70, s * w * .74), off(t1, (i & 1 ? -1 : 1) * d * .70, s * w * .74)], Z, .10, .10, LT, 0, 1); b.beam([off(t, d * .70, -w * .74), off(t, d * .70, w * .74)], nr(t), .09, .09, LT, 0, 1); }
     b.tube(line(-.1, -.4), .30, CU, 0, 8); b.tube(line(.1, .45), .20, DK, 0, 8); b.beam(line(-.45, .1), Z, .12, .05, GL, 9, 26);
     for (let i = 0; i < N; i++) { const u0 = i / N + .005, u1 = (i + 1) / N - .005, um = (u0 + u1) / 2, gone = (i * 5 + k * 3) % 7 === 2 || (i * 3 + k) % 11 === 5; b.beam([pt(u0 - .006), pt(u0 + .008)], Z, w * 1.08, d * 1.10, DK, 0, 1); const sg = Array.from({ length: 4 }, (_, q) => pt(lerp(u0 + .008, u1, q / 3))); if (!gone) b.beam(sg, Z, w, d, (i + k) % 3 ? WH : LT, 0, 4); else { /* 殼掉了一半：只剩頂板 */ b.beam(sg.map((q, j) => q.clone().addScaledVector(nr(lerp(u0, u1, j / 3)), d * .86)), Z, w, .14, LT, 0, 4); } if (!gone) for (const s of [-1, 1]) { const T = cv.getTangentAt(um); b.box(off(um, 0, s * (w + .02)), T.clone().multiplyScalar(1.3), nr(um).multiplyScalar(d * .40), Z.clone().multiplyScalar(.09), DK); if (i % 2) b.box(off(um, 0, s * (w + .09)), T.clone().multiplyScalar(1.1), nr(um).multiplyScalar(.07), Z.clone().multiplyScalar(.05), GL, 9); } } }
-  return { geo: b.geo(), C };
+  return { geo: b.geo(), C, core: hangingCore() };
 }
+// 核心原來停在井口下 64 公尺，開門後整組沿吊軸升上來。襯圈與六個弧形籠架和球一同移動。
+function hangingCore() {
+  const b=new Build(), O=V(0,0,0), G=[.058,.077,.089];
+  b.lathe(O,Array.from({length:41},(_,i)=>{
+    const t=-Math.PI/2+i/40*Math.PI;return [6.5*Math.cos(t),6.5*Math.sin(t)];
+  }),GL,9.25,72);
+  for(const k of [-1,1]){
+    const curve=P=>P.map(([r,h])=>[r,h*k]);
+    b.lathe(O,curve([[1.7,10.4],[1.95,10.4],[2.02,9.32],[3.58,8.23],[4.1,8.03],[4.42,7.44],[4.41,6.22],[4.07,5.52],[2.56,5.72]]),G,0,48);
+    for(let i=0;i<12;i++) {
+      const t=i*TAU/12;
+      b.arc(O,3.1,t+.012,t+TAU/12-.012,curve([[.58,8.4],[1.0,8.22],[1.5,7.61],[1.51,6.46],[1.37,6.31],[1.36,7.51],[.91,8.07],[.56,8.22]]),LT,0,4);
+    }
+    b.lathe(O,curve([[2.01,9.57],[2.14,9.51],[2.14,9.85],[2.01,9.85]]),CU,0,38);
+    b.lathe(O,curve([[4.39,6.28],[4.49,6.08],[4.38,5.88]]),GL,9,52);
+    for(let j=0;j<5;j++)b.lathe(O,curve([[3.51-j*.24,8.45+j*.167],[3.80-j*.24,8.51+j*.167],[3.73-j*.24,8.62+j*.167],[3.35-j*.24,8.56+j*.167]]),CU,0,38);
+    b.lathe(O,curve([[4.25,5.83],[4.74,5.58],[4.74,5.29],[3.4,5.11]]),LT,0,52);
+  }
+  for(const a of WELL.ribs) {
+    const at = (u,r,t=0)=>rad(a).multiplyScalar(r*Math.cos(u)).addScaledVector(tan(a), t).add(V(0,r*Math.sin(u),0));
+    const rail=(a0,a1,r,t=0)=>Array.from({length:15},(_,i)=>at(lerp(a0,a1,i/14),r,t));
+    b.beam(rail(-.884,.884,6.99),tan(a),t=>.17+Math.pow(Math.abs(t-.5)*2,2)*.25,.335,G,0,20);
+    for(let j=-2;j<=2;j++) {
+      const t=j*.346;
+      b.beam(rail(t-.152,t+.152,7.34),tan(a),.185+.052*Math.abs(j),.152,LT,0,7);
+      b.beam(rail(t-.119,t+.119,7.5),tan(a),.041,.024,j===0?GL:CU,j===0?9:0,5);
+    }
+    for(const k of [-1,1]) b.tube(rail(-.96,.96,6.88,k*.42),.048,CU,0,7);
+  }
+  return b.geo();
+}
+
 // 懸在井口上方、慢慢轉的配重環
 export function gimbal(r, w) { const b = new Build(), O = V(0, 0, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.arc(O, r, a + .03, a + TAU / 6 - .03, [[-.55 * w, -.8 * w], [.35 * w, -.95 * w], [.75 * w, -.4 * w], [.75 * w, .4 * w], [.35 * w, .95 * w], [-.55 * w, .8 * w]], i % 3 ? LT : WH, 0, 12); b.arc(O, r, a + .05, a + TAU / 6 - .05, [[-.62 * w, -.16 * w], [-.54 * w, -.16 * w], [-.54 * w, .16 * w], [-.62 * w, .16 * w]], GL, 9, 12); b.arc(O, r, a - .045, a + .045, [[-.8 * w, -1.05 * w], [.95 * w, -1.1 * w], [.95 * w, 1.1 * w], [-.8 * w, 1.05 * w]], DK, 0, 2); b.arc(O, r, a + TAU / 12 - .02, a + TAU / 12 + .02, [[-.7 * w, -1.0 * w], [.86 * w, -1.0 * w], [.86 * w, 1.0 * w], [-.7 * w, 1.0 * w]], CU, 0, 1); } return b.geo(); }
 // 翻出槽口的水：以「離開槽口幾秒」當貼圖座標，越往下流得越快、拉得越長

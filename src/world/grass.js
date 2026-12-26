@@ -1,6 +1,7 @@
 // 草：每個 instance 是「一格地面 × 一層 64 根」，層數隨距離連續遞減，根據排名縮短淡出，看不到分級邊界。
 import * as THREE from 'three';
 import { U, worldMat, pass, fsMat, rt } from '../render/glsl.js';
+import { smooth } from '../core/noise.js';
 import { SIZE, N } from './layout.js';
 const BL = 64, D0 = 1400;           // 每平方公尺最多幾根；幾公尺內維持滿密度由畫質決定（this.nr）
 export const TR_N = 1024, TR_S = 96; // 壓痕貼圖：環狀捲動 96 m
@@ -14,7 +15,7 @@ out vec3 vW,vN,vTan;out vec4 vC;out vec4 vA;out vec3 vAmb;flat out vec4 vR;out v
 float densAt(float d){return uDens*pow(min(1.,uNR/max(d,.01)),1.28);}
 void main(){
  int id=int(iT.z+.5)*${BL}+int(position.z+.5);vec4 r=h4(uvec2(ivec2(floor(iT.xy/uTile+.5))+ivec2(1<<18))*uvec2(3u,7u)+uvec2(id*131,id*17+int(uTile)));vec4 r2=h4(uvec2(uint(id)+uint(r.x*65535.),uint(r.y*65535.)));
- vec2 p=iT.xy+r.xy*uTile;float dist=distance(vec3(p.x,uCam.y,p.y),uCam);float D=densAt(dist)*smoothstep(uFade1,uFade0,dist)*smoothstep(uIn0,uIn1,dist);
+ vec2 p=iT.xy+r.xy*uTile;if(southPort(p,.39)){gl_Position=vec4(2,2,2,1);return;}float dist=distance(vec3(p.x,uCam.y,p.y),uCam);float D=densAt(dist)*smoothstep(uFade1,uFade0,dist)*smoothstep(uIn0,uIn1,dist);
  float rank=(float(id)+.5)/(uMaxL*${BL}.);float th=D*uTile*uTile/(uMaxL*${BL}.);float keep=smoothstep(0.,.22,(th-rank)/max(th,1e-5));
  // 排不上號、或整根在畫面外的，後面的幾十次貼圖取樣都省下來
  if(keep<=0.){gl_Position=vec4(2,2,2,1);return;}float gh=groundH(p);{vec4 q=projectionMatrix*viewMatrix*vec4(p.x,gh+.3,p.y,1.);vec2 e=q.ww+1.7*(vec2(projectionMatrix[0][0],projectionMatrix[1][1])+1.);if(any(greaterThan(abs(q.xy),e))){gl_Position=vec4(2,2,2,1);return;}}
@@ -23,6 +24,8 @@ void main(){
  vec2 cp=p/.62;ivec2 ci=ivec2(floor(cp));float bd=9.;vec4 ch=vec4(0);vec2 cc=vec2(0);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 q=ci+ivec2(x,y);vec4 h=h4i(q);vec2 e=vec2(q)+h.xy-cp;float d=dot(e,e);if(d<bd){bd=d;ch=h;cc=e;}}
  float pd=cv.r*12.+(nzL(p/37.,0.).r-.5)*.7;float path=1.-smoothstep(.35,1.35,pd);vec2 wq=warpQ(p);float r8=nzL(wq/8.3,0.).r,r21=nzL(wq/21.+.7,0.).r,tk=smoothstep(.34,.66,r8*.42+nzL(wq/2.7+.31,0.).g*.33+r21*.25);/* 同 tuftK */
  vec3 spc=species(p);float cs=smoothstep(.10,.42,cv.b);float H=cv.b*mix(.99,.62+.75*ch.z,cs)*mix(.26,1.24,pow(r2.x,.85))*mix(1.,.20,path)*(1.+.18*spc.y-.12*spc.x);H*=.62+.78*tk;H=max(H,.045);float bare=0.;if(cv.r<.135){/* 草徑：踩倒的短草，一叢一叢，露土處不長 */float pk=1.-smoothstep(.065,.135,cv.r);bare=bareK(p,cv.r*12.,0.);H=mix(H,(.040+.085*r2.x*r2.x)*(.65+1.25*smoothstep(.50,.68,nzL(p/2.3+.2,0.).r))*mix(1.,.55,smoothstep(8.,45.,dist)),pk);}float ru=rush(p,cv);if(ru>0.)ru*=1.-smoothstep(.05,.36,wkp);/* 騎過的地方莎草也倒了 */H=mix(H,max(H*1.1,.56+.46*r2.x),ru);if(ru>0.){vec4 rc=rushCol(p,cv);rc.rgb=mix(rc.rgb,mix(vec3(.125,.100,.050),vec3(.075,.105,.036),rc.w),step(.78,r2.y)*.8);col=mix(col,rc.rgb,ru*.90);dry=mix(dry,rc.w,ru);}
+ /* 前晚多下雨，山上草尖還有水，長得高一些。按實際山坡位置漸變，不影響島面。 */
+ H*=1.+.17*uDew*smoothstep(510.,900.,p.y)*(1.-path);
  float kind=r2.y;float stalk=step(.965-.05*spc.y,kind)*(1.-path)*step(.22,cv.b)*step(20.+14.*r2.w,dist);float weed=step(kind,.045)*(1.-path);H*=1.+stalk*.55;H*=1.-weed*.35;H*=1.+.45*smoothstep(320.,800.,dist);
  vec3 N0=groundN(p);keep*=smoothstep(.30,.85,dist);float wd=shoreD(p)+(tk-.5)*2.6+(r2.x-.5)*.7;if((wd<.60&&r2.y<.94)||shoreD(p)<.0)keep=0.;H*=mix(.40,1.,smoothstep(.7,3.4,wd));if(rockK(p,1.-N0.y-.2*(1.-smoothstep(3.,6.,shoreD(p))),dist)>.10+.55*r2.w*r2.w||bare>.12+.75*r2.w)keep=0.;
  if(keep<=0.){gl_Position=vec4(2,2,2,1);return;}
@@ -60,20 +63,31 @@ void main(){float t=vA.y,dist=vA.w;vec3 v=normalize(uCam-vW),l=uSunDir;float far
  float nl=dot(n,l);vec3 c=alb/PI*(max(nl,0.)*.85+.15)*uSunCol*sh;
  float vl=sat(dot(-v,l));vec3 tr=alb*vec3(.86,1.22,.46);c+=tr/PI*uSunCol*sh*(sat(-nl)*.55+.18+1.9*pow(vl,4.))*(1.-.80*uNight)*smoothstep(.05,.7,t)*.95;
  vec3 h=normalize(l+v);float sp=pow(sat(dot(n,h)),38.)*(.05+.95*pow(1.-sat(dot(v,h)),5.));/* 迎著低太陽時整片會亮成白的，像結霜：白天壓低、帶草色 */c+=uSunCol*mix(vec3(.80,1.,.52),vec3(1.),uNight)*sh*sp*mix(.20,1.7,uNight)*smoothstep(.2,.8,t)*(1.+vCol2.y+uWet*2.);
+ if(uDew>0. && vW.z>520.){
+   // 低處先變深，迎光面的草尖上留幾顆亮露珠。位置跟著每根草葉。
+   float dew=uDew*smoothstep(520.,870.,vW.z), bead=smoothstep(.7,.95,t)*smoothstep(.74,.96,vR.y)*smoothstep(.38,.92,vR.z)*(1.-far);
+   alb*=mix(vec3(1.),vec3(.71,1.03,1.36),dew);c*=mix(vec3(1.),vec3(.76,1.07,1.39),dew);
+   c+=dew*(uSunCol*sh*.54+vAmb*.25)*bead*(.10+.90*pow(sat(dot(n,h)),2.));
+ }
  c=glint(c);c+=alb*vAmb*ao*1.05*mix(.68,1.,vCol2.x);c+=pulse(vW.xz)*(dot(alb,vec3(.33))*vec3(.7)+alb*1.7)*t*t*t;oC=vec4(aerial(c,vW),1.);}`;
 const FVS = /* glsl */`
 in vec4 iT;in vec2 aF;uniform float uTile,uMaxL,uPxA;out vec3 vW,vN;out vec4 vA;flat out vec3 vFc,vFd;out vec2 vS;
 void main(){int id=int(iT.z+.5)*16+int(position.z+.01);vec4 r=h4(uvec2(ivec2(floor(iT.xy/uTile+.5))+ivec2(1<<18))*uvec2(11u,5u)+uvec2(id*77,id*31));vec4 r2=h4(uvec2(uint(r.x*65535.),uint(r.w*65535.)+uint(id)));
- vec2 p=iT.xy+r.xy*uTile;float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);float pd=cv.r*12.;
+ vec2 p=iT.xy+r.xy*uTile;if(southPort(p,.39)){gl_Position=vec4(2,2,2,1);return;}float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);float pd=cv.r*12.;
  float cl=nzL(p/5.7,0.).r;float yel=smoothstep(.3,.8,yellowF(p));float den=max(cv.a*cv.a*1.1,.95*yel)*smoothstep(.34,.62,cl+max(cv.a,.95*yel)*.35)+.012*step(.55,cl);
+ // 多收的水沿草坡累積。小白花集中長在草徑兩側，避開車轍。
+ float dew=uDew*smoothstep(520.,870.,p.y);
+ float fresh=dew*smoothstep(.37,.59,cl)*(.42+.58*(1.-smoothstep(2.,9.,pd)));
+ den+=fresh*1.35;
  int kd=int(position.z+.01)&3;/* 穗狀與球狀各自成片，不是均勻混在一起 */if(kd==2)den*=mix(2.1*smoothstep(.44,.60,nzL(p/47.+.3,0.).r*.6+nzL(p/11.,0.).g*.4)+.05,.06,yel);if(kd==3)den*=mix(1.8*smoothstep(.45,.60,nzL(p/39.+.7,0.).b*.6+nzL(p/9.+.4,0.).r*.4)+.10,.15,yel);float fall=1.;float keep=step(r.z,den*1.)*step(.55,pd)*step(.8,shoreD(p))*(1.-smoothstep(150.,190.,dist))*step(r2.w,fall);
  float zone=nzL(p/143.,0.).r,z2=nzL(p/61.,0.).g;float ty=r2.x+(zone-.5)*2.4;vec3 fc=ty<.33?vec3(.80,.72,.42):ty<.62?vec3(.72,.14,.30):ty<.85?vec3(.30,.22,.68):vec3(.86,.84,.80);if(yel>.3?r2.y>.1:cv.a<.45&&r2.y>.4)fc=mix(vec3(.84,.66,.10),vec3(1.05,.80,.06),yel);if(kd==2)fc=r2.x<.62?mix(vec3(.20,.17,.62),vec3(.36,.20,.66),r2.w):r2.x<.86?vec3(.66,.22,.44):vec3(.78,.74,.78);if(kd==3)fc=mix(vec3(.60,.12,.42),vec3(.72,.36,.60),r2.w);
- float H=(cv.b*.95+.20+.10*yel)*(.75+.5*r2.z)*(kd==3?.88:1.);float g=gust(p);vec2 b=vec2(cos(r.w*6.28),sin(r.w*6.28))*.12+uWind.xy*uWind.z*(.05+.5*g*g+.03*sin(uTime*3.+r.w*30.));
+ if(kd<2 && fresh>.16)fc=mix(vec3(1.,.74,.20),vec3(.99,.99,.91),smoothstep(.19,.34,r2.x));
+ float H=(cv.b*(.95+.31*fresh)+.20+.091*fresh+.10*yel)*(.75+.5*r2.z)*(kd==3?.88:1.);float g=gust(p);vec2 b=vec2(cos(r.w*6.28),sin(r.w*6.28))*.12+uWind.xy*uWind.z*(.05+.5*g*g+.03*sin(uTime*3.+r.w*30.));
  vec4 tr=vec4(0);vec2 tc=abs(p-uTramp.xy);if(max(tc.x,tc.y)<${TR_S / 2 - 2}.)tr=textureLod(tTramp,p*uTramp.z,0.);b=mix(b,tr.xy*2.,sat(tr.z));
  int part=int(fract(position.z)*8.+.5);float gh=groundH(p);vec3 up=normalize(vec3(b.x,1.,b.y));vec3 root=vec3(p.x,gh,p.y),uh=up;vec3 wp;vec3 n;vS=position.xy;vec2 q2=position.xy;
  vec3 tx=normalize(cross(up,vec3(.3,.1,.9))),tz=cross(tx,up);
  if(part==0){vec3 vd=normalize(uCam-root);vec3 sd=normalize(cross(up,vd));float t=position.y;wp=root+up*H*t*t+vec3(0,1,0)*H*(t-t*t)+sd*position.x*max(.0017,dist*uPxA*.5);n=vd;vFd=vec3(.07,.11,.03);}
- else{float R=(.015+.014*r2.y)*(1.+dist*.030)*mix(cv.a>.45?1.2:.9,1.45,yel)*(.72+.62*r.x*r.x);vec3 c=root+up*H;/* 每朵朝自己的方向歪 */{vec3 fn=normalize(up+vec3(cos(r.y*40.),0.,sin(r.y*40.))*(.15+.75*r2.w*r2.w));tx=normalize(cross(fn,vec3(.3,.1,.9)));tz=cross(tx,fn);up=fn;}vec2 q=position.xy;float rr=length(q);float cup=.35+.5*r2.z;wp=c+(tx*q.x+tz*q.y)*R+up*R*rr*cup;n=normalize(up-(tx*q.x+tz*q.y)*cup*.9);vFd=vec3(1.);}
+ else{float R=(.015+.014*r2.y)*(1.+.46*fresh)*(1.+dist*.030)*mix(cv.a>.45?1.2:.9,1.45,yel)*(.72+.62*r.x*r.x);vec3 c=root+up*H;/* 每朵朝自己的方向歪 */{vec3 fn=normalize(up+vec3(cos(r.y*40.),0.,sin(r.y*40.))*(.15+.75*r2.w*r2.w));tx=normalize(cross(fn,vec3(.3,.1,.9)));tz=cross(tx,fn);up=fn;}vec2 q=position.xy;float rr=length(q);float cup=.35+.5*r2.z;wp=c+(tx*q.x+tz*q.y)*R+up*R*rr*cup;n=normalize(up-(tx*q.x+tz*q.y)*cup*.9);vFd=vec3(1.);}
  if(part>=2){float ds=1.+dist*.030,sa=aF.y+r.x*6.28;vec3 rd=tx*cos(sa)+tz*sin(sa),sd=normalize(cross(up,rd)),c0=root+uh*H,dr;float S;if(part==2){/* 穗：由下往上變小，頂端是還沒開的花苞 */float L=(.10+.10*r2.y)*min(ds,2.5);c0+=up*L*(aF.x-.35)+rd*.004*ds;S=mix(.021,.007,aF.x*aF.x)*ds;dr=normalize(rd+up*mix(.25,1.6,aF.x));vFd=vec3(1.-.45*aF.x);}else{/* 球：半球面上三圈小花 */float e=mix(1.57,.10,aF.x);S=(.013+.008*r2.y)*ds;dr=normalize(rd*cos(e)+up*sin(e)+up*.12);vFd=vec3(1.15-.4*aF.x);}wp=c0+dr*S*q2.y+sd*S*.62*q2.x*(part==3?.75:1.);n=normalize(dr*.5+rd*.35+up*.55);}
  vFc=fc;vW=wp;vN=n;vA=vec4(float(part),position.y,H,dist);if(keep<.5)gl_Position=vec4(2,2,2,1);else gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
 const FFS = /* glsl */`in vec3 vW,vN;in vec4 vA;flat in vec3 vFc,vFd;in vec2 vS;void main(){vec3 v=normalize(uCam-vW),n=normalize(vN);if(dot(n,v)<0.)n=-n;vec3 a=vFd;float tr=.4;if(vA.x>1.5){a=vFc*vFd*mix(.55,1.12,vS.y);tr=.8;}else if(vA.x>.5){float r=length(vS);a=mix(vFc*.62,vFc,smoothstep(.2,.9,r));a=mix(vec3(.62,.42,.06),a,smoothstep(.22,.34,r));a*=a*.55+.45;tr=.9;}
@@ -82,7 +96,7 @@ const FFS = /* glsl */`in vec3 vW,vN;in vec4 vA;flat in vec3 vFc,vFd;in vec2 vS;
 const SVS = /* glsl */`
 in vec4 iT;in float aQ;uniform float uTile,uPxA;out vec3 vW,vN;out vec4 vA;flat out vec3 vCc;
 void main(){int id=int(iT.z+.5)*16+int(position.z+.01);vec4 r=h4(uvec2(ivec2(floor(iT.xy/uTile+.5))+ivec2(1<<18))*uvec2(13u,9u)+uvec2(id*57,id*23));vec4 r2=h4(uvec2(uint(r.x*65535.)+uint(id),uint(r.w*65535.)));
- vec2 p=iT.xy+r.xy*uTile;float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);vec3 sp=species(p);float pd=cv.r*12.;
+ vec2 p=iT.xy+r.xy*uTile;if(southPort(p,.39)){gl_Position=vec4(2,2,2,1);return;}float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);vec3 sp=species(p);float pd=cv.r*12.;
  float cl=nzL(p/6.1+.3,0.).g;float den=(.16+.84*sp.y+.25*smoothstep(.5,.62,cl))*smoothstep(.16,.34,cv.b)*(1.-.6*sp.x);
  float keep=step(r.z,den)*step(.9,pd)*step(1.9,shoreD(p))*step(dist,21.+13.*r2.w)*smoothstep(.75,1.7,dist)*smoothstep(.8,1.3,distance(p,uTramp.xy));/* 貼著車手的草穗會像印在衣服上的圖案 */
  float ty=r2.x+sp.y*.45;float H=cv.b*(1.12+.50*r2.y)+.10;float g=gust(p);float ang=r.w*6.28;vec2 b=vec2(cos(ang),sin(ang))*(.10+.16*r2.z)+uWind.xy*uWind.z*(.06+.62*g*g+.05*sin(uTime*(2.6+r.w)+r.w*30.)*(.4+g));
@@ -106,7 +120,7 @@ function flowerGeo() { const v = [], ix = []; const per = 16, F = []; /* 每四�
 const PVS = /* glsl */`
 in vec4 iT;in float aQ;uniform float uTile,uPxA;out vec3 vW,vN;out vec4 vA;out vec2 vS;flat out vec4 vR;
 void main(){int id=int(iT.z+.5)*4+int(position.z+.01);vec4 r=h4(uvec2(ivec2(floor(iT.xy/uTile+.5))+ivec2(1<<18))*uvec2(19u,23u)+uvec2(id*91,id*37));vec4 r2=h4(uvec2(uint(r.x*65535.)+uint(id)*7u,uint(r.w*65535.)));
- vec2 p=iT.xy+r.xy*uTile;float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);float pd=cv.r*12.;float c1=nzL(p/9.3+.1,0.).g,c2=nzL(p/21.+.6,0.).b;
+ vec2 p=iT.xy+r.xy*uTile;if(southPort(p,.39)){gl_Position=vec4(2,2,2,1);return;}float dist=distance(vec3(p.x,uCam.y,p.y),uCam);vec4 cv=cover(p);float pd=cv.r*12.;float c1=nzL(p/9.3+.1,0.).g,c2=nzL(p/21.+.6,0.).b;
  float ros=step(r2.x,.40);float den=ros>.5?.40+.9*smoothstep(.45,.62,c1):.10+smoothstep(.44,.60,c2)*(.55+.8*smoothstep(.42,.6,c1));
  float keep=step(r.z,den)*step(ros>.5?1.1:1.2,pd)*step(1.2,shoreD(p))*step(.10,cv.b)*(1.-smoothstep(ros>.5?12.:42.,ros>.5?17.:54.,dist))*smoothstep(.45,1.1,dist);
  float H=ros>.5?.05:(cv.b*(1.02+.42*r2.y)+.12);float g=gust(p);vec2 b=vec2(cos(r.w*6.28),sin(r.w*6.28))*.10+uWind.xy*uWind.z*(.04+.34*g*g+.03*sin(uTime*2.7+r.w*30.));
@@ -166,7 +180,7 @@ export class Grass {
     const R = 84; for (let z = Math.floor((cz - R) / 4) * 4; z < cz + R; z += 4) for (let x = Math.floor((cx - R) / 4) * 4; x < cx + R; x += 4) { const dx = Math.max(x - cx, 0, cx - x - 4), dz = Math.max(z - cz, 0, cz - z - 4), d2 = Math.hypot(dx, dz); if (d2 > 82 || !vis(x, z, 4)) continue; const dy = cy - this.hAt(x + 2, z + 2), d = Math.hypot(d2, Math.max(0, Math.abs(dy) - 1.5)); const n = Math.min(Math.ceil(this.L4 * k), Math.ceil(dens(d) * 16 / BL)); if (d > 40 && hid(x, z, 4, 1)) continue; push(d < 5 ? a : d < this.nearR ? a2 : d < 28 ? b : e, x, z, n); if (d < 54) push(fb, x, z, d < 17 ? 6 : 4); if (d < 34) push(sd, x, z, Math.ceil(20 * Math.sqrt(k) * Math.min(1, 14 / Math.max(d, 1)))); }
     const S = 16, R2 = 420, ml = Math.ceil(dens(58) * S * S / BL); c.m.material.uniforms.uMaxL.value = ml; for (let z = Math.floor((cz - R2) / S) * S; z < cz + R2; z += S) for (let x = Math.floor((cx - R2) / S) * S; x < cx + R2; x += S) { const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), d = Math.hypot(dx, dz), fx = Math.hypot(Math.max(Math.abs(x - cx), Math.abs(x + S - cx)), Math.max(Math.abs(z - cz), Math.abs(z + S - cz)), cy - this.hAt(x + S / 2, z + S / 2)); if (d > R2 || fx < 58 || !vis(x, z, S) || hid(x, z, S, 4)) continue; push(c, x, z, Math.min(ml, Math.ceil(dens(Math.max(58, d)) * S * S / BL))); }
     if (k > .4) { const S = 128, R = 1000, w = D0 * k * .4 * S * S / BL, q = d => Math.pow(Math.min(1, NR / d), 1.28) * w, ml = Math.ceil(q(260)); far.m.material.uniforms.uMaxL.value = ml; for (let z = Math.floor((cz - R) / S) * S; z < cz + R; z += S) for (let x = Math.floor((cx - R) / S) * S; x < cx + R; x += S) { const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), d = Math.hypot(dx, dz), fx = Math.hypot(Math.max(Math.abs(x - cx), Math.abs(x + S - cx)), Math.max(Math.abs(z - cz), Math.abs(z + S - cz))); if (d > R || fx < 260) continue; sp.center.set(x + S / 2, this.hAt(x + S / 2, z + S / 2), z + S / 2); sp.radius = S * .75 + 25; if (!fr.intersectsSphere(sp) || hid(x, z, S, 16)) continue; push(far, x, z, Math.min(ml, Math.ceil(q(Math.max(260, d))))); } }
-    const FT = 8; for (let z = Math.floor((cz - 184) / FT) * FT; z < cz + 184; z += FT) for (let x = Math.floor((cx - 184) / FT) * FT; x < cx + 184; x += FT) { const d = Math.hypot(x + 4 - cx, z + 4 - cz); if (d > 184 || !vis(x, z, FT)) continue; const M = this.data.coverN, i = (x + SIZE / 2) >> 2, j = (z + SIZE / 2) >> 2; if (i < 0 || j < 0 || i >= M || j >= M) continue; const fl = this.data.cover[(j * M + i) * 4 + 3] / 255; push(f, x, z, Math.ceil((fl > .45 ? 70 : fl > .1 ? 26 : 5) * Math.min(1, Math.pow(25 / Math.max(d, 1), 1.4)) * Math.sqrt(k))); }
+    const FT = 8; for (let z = Math.floor((cz - 184) / FT) * FT; z < cz + 184; z += FT) for (let x = Math.floor((cx - 184) / FT) * FT; x < cx + 184; x += FT) { const d = Math.hypot(x + 4 - cx, z + 4 - cz); if (d > 184 || !vis(x, z, FT)) continue; const M = this.data.coverN, i = (x + SIZE / 2) >> 2, j = (z + SIZE / 2) >> 2; if (i < 0 || j < 0 || i >= M || j >= M) continue; const fl = this.data.cover[(j * M + i) * 4 + 3] / 255; push(f, x, z, Math.ceil((fl > .45 ? 70 : fl > .1 ? 26 : 5 + 11*U.uDew.value*smooth(520,870,z)*smooth(73,35,d)) * Math.min(1, Math.pow(25 / Math.max(d, 1), 1.4)) * Math.sqrt(k))); }
     for (const g of ALL) { g.m.geometry.instanceCount = g.n; g.m.visible = g.n > 0; g.at.clearUpdateRanges(); g.at.addUpdateRange(0, g.n * 4); g.at.needsUpdate = true; }
   }
 }

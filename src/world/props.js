@@ -49,7 +49,7 @@ class Batch {
 const inst = (geo, mat, n, sc, ro = 0) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = ro; m.count = 0; m.visible = false; sc.add(m); return m; };
 export class Props {
   constructor(data, P) {
-    this.group = new THREE.Group(); this.data = data; this.P = P; this.batches = []; const add = o => { const b = new Batch(o); this.batches.push(b); P.casters.push(b); }; const T = data.world.trees, dm = new THREE.Object3D(); const shScene = P.shScene;
+    this.group = new THREE.Group(); this.data = data; this.P = P; this.batches = []; const add = o => { const b = new Batch(o); this.batches.push(b); P.casters.push(b); }; const T = data.world.trees, dm = new THREE.Object3D(); const shScene = P.landShadows;
     const bark = { vs: /* glsl */`${SWAY}in vec3 aT;out vec3 vW,vN,vP,vT;void main(){vT=aT;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);w.xyz=sway(w.xyz,max(position.y-1.,0.),instanceMatrix[3].x);vP=position;vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fs: /* glsl */`in vec3 vW,vN,vP,vT;void main(){/* 樹皮：繞著枝幹取整數次重複才沒有接縫；直向裂溝把表面分成長條厚片 */
 float N=max(1.,floor(vT.z*6.283/.62+.5));vec2 b=vec2(vT.x*N,vT.y/.62);vec4 w=nz(b*vec2(1.,.6)+vT.z*7.);vec2 c=b+vec2(w.r-.5,w.g-.5)*vec2(.16,.10);float px=max(fwidth(b.y),length(dFdx(vW))/.8);
 float h1=nz(c*vec2(1.,.24)+.37).r,h2=nz(c*vec2(2.,.55)+.11).g,h3=nz(b*vec2(3.,2.)).r,h4=nz(c*vec2(4.,1.15)+.53).r;float near=smoothstep(.05,.006,px);float f1=smoothstep(.0,.075,abs(h1-.5)),f2=smoothstep(.0,.10,abs(h2-.5));float H=f1*.50+f2*.24+smoothstep(.0,.14,abs(h4-.5))*.20+h3*.24;H=mix(.80,H,mix(.45,1.,near));

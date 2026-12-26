@@ -1,6 +1,7 @@
 // 程式建模工具：合併幾何＋頂點材質屬性（顏色、粗糙度、金屬度）
 import * as THREE from 'three';
 import { worldMat } from '../render/glsl.js';
+import { roomUniforms, roomLight } from '../render/room-light.js';
 import { WR } from './physics.js';
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Builder {
@@ -14,7 +15,8 @@ export class Builder {
   rbox(c, s, r, o = {}, q) { const g = new THREE.BoxGeometry(1, 1, 1, 8, 8, 8), P = g.attributes.position, N = g.attributes.normal, h = V(s.x / 2 - r, s.y / 2 - r, s.z / 2 - r), v = V(0, 0, 0), w = V(0, 0, 0); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); v.set(v.x * s.x, v.y * s.y, v.z * s.z); w.set(Math.max(-h.x, Math.min(h.x, v.x)), Math.max(-h.y, Math.min(h.y, v.y)), Math.max(-h.z, Math.min(h.z, v.z))); v.sub(w).normalize(); N.setXYZ(i, v.x, v.y, v.z); w.addScaledVector(v, r); P.setXYZ(i, w.x, w.y, w.z); } return this.add(g, { ...o, m: new THREE.Matrix4().compose(c, q || new THREE.Quaternion(), V(1, 1, 1)) }); }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(this.m, 2)); g.setIndex(this.i); return g; }
 }
-const FS = /* glsl */`in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uCloth,uClear,uDeco;
+const FS = /* glsl */`${roomLight}
+in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uCloth,uClear,uDeco;
  /* 布料起伏（xyz）與深淺（w）；k 是布面座標 */
  vec4 cl(vec2 k,vec3 n,vec3 t){vec2 S=vec2(3.1,4.6),e=vec2(.006,0.);float w=nz(k*S).r;return vec4(t*(w-nz((k+e.xy)*S).r)+cross(n,t)*(w-nz((k+e.yx)*S).r),(.90+.20*nz(k*1.9).g)*(.94+.12*nz(k*46.).a));}
  void main(){vec3 n=normalize(vN),v=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;vec3 Ng=n;vec3 a=vC;float r=vM.x,me=vM.y;
@@ -53,7 +55,10 @@ const FS = /* glsl */`in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uClot
   float dist=distance(vW,uCam);Surf s;s.alb=a;s.n=n;s.rough=r;s.metal=me;s.ao=.62+.38*smoothstep(-.9,.6,n.y+.25);s.emi=vec3(0);s.trans=vec3(0);s.shade=farShade(vW)*csm(vW+Ng*.006,Ng,dist)*smoothstep(.0,.12,dot(Ng,uSunDir));
   vec3 c=light(s,vW);if(skin){float gl=dot(Ng,uSunDir);c+=a*vec3(.26,.085,.05)/PI*uSunCol*farShade(vW)*smoothstep(-.22,.10,gl)*(1.-smoothstep(.10,.50,gl))*.13;}float rim=pow(1.-max(dot(n,v),0.),3.);c+=rim*uCloth*a*ambient(-v)*.6;if(uCloth>0.&&!skin)c=min(c,a*6.+.006*uSunCol);
   if(uClear>0.){/* 珠光：斜看時偏冷偏亮 */float fr=pow(1.-sat(dot(n,v)),2.);c+=a*ambient(n)*vec3(.25,.50,.60)*fr*(1.-mud);vec3 h=normalize(v+uSunDir);float nh=sat(dot(n,h));float F=.04+.96*pow(1.-sat(dot(n,v)),5.);c+=envSpec(reflect(-v,n),.08)*F*uClear*(1.-mud)+uSunCol*s.shade*pow(nh,900.)*6.*sat(1.-va*8.)*uClear*sat(dot(n,uSunDir));}
-  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;oC=vec4(aerial(glint(c),vW),1.);}`;
+  if(uPorch.w>0.){vec3 lamp=uPorch.xyz-vW;float r=length(lamp);
+    float fill=(.12+.60*sat(dot(normalize(lamp),n)))*uPorch.w/(.69+.08*r*r);
+    c+=a*vec3(1.,.51,.22)*fill/uExposure;}
+  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;oC=vec4(indoors(aerial(glint(c),vW),s,v),1.);}`;
 let GH = false; export const ghostMode = v => { GH = v; }; export const ghostFS = () => GH ? GFS : null;
 // 幽靈車先只寫深度，再畫顏色：否則衣服、身體、背包一層層透出來，會變成一團線框
 export function ghostPrepass(root) { const L = []; root.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { const s = o.material, m = new THREE.ShaderMaterial({ glslVersion: s.glslVersion, uniforms: s.uniforms, defines: s.defines, vertexShader: s.vertexShader, fragmentShader: s.fragmentShader, side: s.side, transparent: true, colorWrite: false, depthWrite: true }); const p = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, m, o.count) : new THREE.Mesh(o.geometry, m); if (o.isInstancedMesh) p.instanceMatrix = o.instanceMatrix; p.frustumCulled = false; p.renderOrder = 970; o.renderOrder = 971; o.add(p); } }
@@ -64,6 +69,6 @@ export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE
    p=(instanceMatrix*vec4(p,1.)).xyz;n=mat3(instanceMatrix)*n;
    #endif
    vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vC=color;vM=aM;gl_Position=projectionMatrix*viewMatrix*w;}`;
-  const u = { uMud: { value: mud }, uCloth: { value: cloth }, uClear: { value: clear }, uDeco: { value: deco } };
+  const u = { ...roomUniforms, uMud: { value: mud }, uCloth: { value: cloth }, uClear: { value: clear }, uDeco: { value: deco } };
   const m = worldMat({ vs: VSS(), fs: GH ? GFS : FS, uniforms: u, side, ...(GH ? { transparent: true, depthWrite: false } : {}) }); m.shadowMat = worldMat({ vs: VSS(), fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.DoubleSide }); return m;
 }

@@ -1,10 +1,13 @@
 // 主線的上半場：錨座、重力流（往上走的路）、錨島的可騎表面。純資料，不依賴 three，Node 測試也能用。
 // 工程邏輯：錨島靠核心浮著，靠錨索拴在谷底的錨座上。錨座的飛輪環轉起來後，沿錨索放出一條「重力流」——
 // 在流裡「下」永遠朝著路面，所以再陡也像騎在平地；離開路面就回到一般重力，但錨座會把人接住送回來。
+import { markLawn } from './lawn-plan.js';
+import { yardBlocks } from './yard.js';
+import { CityRoute } from './city.js';
 import { DOCK, SUMMIT, spline } from './layout.js'; import { sampleBS } from './terrain-data.js'; import { fbm, gnoise, ridged, smooth, lerp, clamp, sat } from '../core/noise.js';
 const TAU = Math.PI * 2, G = 9.81;
 const seed = 97, ol = th => { const x = Math.cos(th), z = Math.sin(th); let r = 1 / Math.pow(Math.pow(Math.abs(x), 2.4) + Math.pow(Math.abs(z), 2.4), 1 / 2.4); return r * (1 + .12 * gnoise(x * 1.7 + seed, z * 1.7, 1) + .07 * gnoise(x * 4.5, z * 4.5 + seed, 2) + .03 * gnoise(x * 13, z * 13 + seed, 3)); };
-export const ANCHOR = { id: 'anchor', x: -600, y: 640, z: -350, A: 370, B: 270, D: 250, yaw: .25, seed, mt: 80, falls: 1, moored: true, plates: [[0, 0, 0, 1, 1, 1]], secs: [[-.45, 0, .18, .46, .55], [-.05, 0, .20, .56, 1.0], [.36, 0, .16, .46, .62], [.64, 0, .09, .30, .34]], rings: [[-.47, 1.26, 1.45, .52, .8, 1, .04]], boom: [1.0, 1.4, -.25], teth: 3, outline: () => ol,
+export const ANCHOR = { id: 'anchor', x: -600, y: 640, z: -350, A: 370, B: 270, D: 250, yaw: .25, seed, mt: 80, falls: 1, moored: true, plates: [[0, 0, 0, 1, 1, 1]], secs: [[-.45, 0, .18, .46, .55], [-.05, 0, .20, .56, 1.0], [.36, 0, .16, .46, .62], [.64, 0, .09, .30, .34]], rings: [[-.616, 1.26, 1.45, .52, .8, 1, .143]], boom: [1.0, 1.4, -.25], teth: 3, outline: () => ol,
   H: (u, v) => { const r = Math.hypot(u, v), ed = smooth(1, .86, r), n = fbm(u * 2.2 + 9, v * 2.2, 4, 7), hill = Math.exp(-((u + .18) ** 2 + (v + .46) ** 2) / .055); return (9 + 17 * (1 - r ** 3) * (.75 + 1.1 * n) + hill * (34 + 40 * ridged(u * 3 + 4, v * 3, 5, 11))) * (.45 + .55 * ed); } };
 /* 跳板在繞圈路線的外側三公尺：升起來時不會擋到正在繞的人，要上去得自己切出去 */
 export const RAMP = { x: DOCK.x + DOCK.r + 3.4, z0: DOCK.z - 6, z1: DOCK.z - 18, h: 2.7, w: 2.6 }, GATE = { z: RAMP.z1 - 10, r: 6.6 };
@@ -13,7 +16,7 @@ export const WELL = { x: -604, z: -338, r: 23, ro: 27.5, rib: 46, ribs: [0, 1, 2
 const HALFW = 512, IN = 512, WAY_W = 3.6;
 export class SkyWorld {
   constructor(t) {
-    this.t = t; this.world = t.world; this.lake = t.lake; this.y0 = t.height(DOCK.x + DOCK.r, DOCK.z); this.zone = 'ground'; this.open = 0; this.ramp = 0; this.s = 0;
+    this.yard = yardBlocks(); this.t = t; this.world = t.world; this.lake = t.lake; this.y0 = t.height(DOCK.x + DOCK.r, DOCK.z); this.zone = 'ground'; this.open = 0; this.ramp = 0; this.s = 0;
     // 錨座的石環與錨柱：撞得到
     this.dob = []; for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; this.dob.push({ x: DOCK.x + Math.cos(a) * (DOCK.r - 6.5), z: DOCK.z + Math.sin(a) * (DOCK.r - 6.5), r: 1.15, h: 1.3, kind: 'rock', why: '撞石環' }); } for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; this.dob.push({ x: DOCK.x + Math.cos(a) * 5.6, z: DOCK.z + Math.sin(a) * 5.6, r: .9, h: 5, kind: 'tree' }); } this.dob.push({ x: DOCK.x, z: DOCK.z, r: 7.2, h: 1.1, kind: 'rock' }); this.gob = [-1, 1].map(s => ({ x: RAMP.x + s * 6.3, z: GATE.z, r: 1.0, why: '撞門柱', h: 6, kind: 'tree' })); /* 門柱：完全升起、而且人不在旁邊，才算實體 */
     // 島面高度格：井邊整平、溪床下切（溪流從井的導水槽出來，順坡流到島緣）
@@ -33,8 +36,18 @@ export class SkyWorld {
     this.hoops = []; for (let s = 96; s < this.len - 190; s += 132) this.hoops.push(s);
     // 錨島上的草徑：登島點 → 瀑布源頭 → 露出的結構 → 回望台
     this.look = this.rim(1.575, .955); { /* 結局往山頂看的那條視線穿過承環的方位；登島後承環慢慢轉到節點不擋山的位置 */ const I = ANCHOR, L = this.look, a = Math.atan2(SUMMIT.x + 60 - L[0], -(SUMMIT.z - 330 - L[1])), R = I.A * I.rings[0][1]; let k = 0, x = 0, z = 0; do { k += 2; const dx = L[0] + Math.sin(a) * k - I.x, dz = L[1] - Math.cos(a) * k - I.z; x = dx * Math.cos(I.yaw) - dz * Math.sin(I.yaw); z = dx * Math.sin(I.yaw) + dz * Math.cos(I.yaw); } while (Math.hypot(x, z) < R && k < 900); this.ringAt = Math.atan2(z, x); } this.isle = spline([[this.way[this.len][0], this.way[this.len][2]], this.rim(.75, .62), this.rim(.2, .66), this.rim(-.35, .55), ...[-.80, -1.25, -1.75, -2.2, -2.6].map((a, i) => { const r = [46, 36, 34, 34, 37][i]; return [WELL.x + Math.cos(a) * r, WELL.z + Math.sin(a) * r]; }), /* 沿著溪的右岸往下游走，到溢流口前轉過去涉水 */ this.rim(2.9, .34), [-684, -262], [-682, -233], [-701, -203], [-707, -171], [-713, -142], [-735, -122], [-737, -103], [-720, -92], [-698, -88], this.look], 5);
+    this.city = new CityRoute(this, WELL);
+    // 升降台四周整地，草路與平台的交界仍用島面的連續高度圖。
+    for(let j=0;j<IN;j++){
+      const z=I.z+((j+.5)/IN*2-1)*HALFW;
+      if(Math.abs(z-this.city.port.z)>16)continue;
+      for(let i=0;i<IN;i++){
+        const x=I.x+((i+.5)/IN*2-1)*HALFW, d=this.city.portDist(x,z), k=j*IN+i;
+        if(d<7.5)a[k]=lerp(this.city.top-.061,a[k],smooth(1.31,7.5,d));
+      }
+    }
     // 岩盤主樑：把巨肋的力傳到島緣，大半埋在土裡，有三段拱出草皮，草徑從底下過
-    this.girders = [[0, 231, 33, 7.5], [3, 97, 34, 7], [2, 257, 31, 15]].map(([k, r, hs, H]) => { const a = WELL.ribs[k], c = Math.cos(a), s = Math.sin(a), at = q => [WELL.x + c * q, WELL.z + s * q], A = at(r - hs), B = at(r + hs), gA = this.isleH(A[0], A[1]), gB = this.isleH(B[0], B[1]), P = []; for (let i = 0; i <= 28; i++) { const u = i / 28, [x, z] = at(lerp(r - hs, r + hs, u)); P.push([x, lerp(gA, gB, u) - 3 + (H + 3) * Math.pow(Math.sin(Math.PI * u), .72), z]); } if (this.isleR(B[0], B[1]) > .97) { /* 外側的腳沒有土可埋：翻過崖邊往下，插進岩壁 */ const y = P[28][1]; for (const [dr, dy] of [[2.5, -8], [1.5, -17], [-5, -25], [-17, -30]]) { const [x, z] = at(r + hs + dr); P.push([x, y + dy, z]); } } return { a, P }; }); const gd = (x, z) => { let d = 1e9; for (const g of this.girders) for (const q of g.P) d = Math.min(d, Math.hypot(q[0] - x, q[2] - z)); return d; };
+    this.girders = [[0, 231, 33, 7.5], [3, 97, 34, 7], [2, 257, 31, 15]].map(([k, r, hs, H]) => { const a = WELL.ribs[k], c = Math.cos(a), s = Math.sin(a), at = q => [WELL.x + c * q, WELL.z + s * q], A = at(r - hs), B = at(r + hs), gA = this.isleH(A[0], A[1]), gB = this.isleH(B[0], B[1]), P = []; for (let i = 0; i <= 28; i++) { const u = i / 28, [x, z] = at(lerp(r - hs, r + hs, u)); P.push([x, lerp(gA, gB, u) - 3 + (H + 3) * Math.pow(Math.sin(Math.PI * u), .72), z]); } if (this.isleR(B[0], B[1]) > .97) { /* 翻進岩壁。南側的腳改接觀景台頂樑，留出看山頂的角度。 */ const y = P[28][1]; for (const [dr, dy] of k===2 ? [[1.4,-5],[0,-10],[-7,-13],[-23,-13]] : [[2.5, -8], [1.5, -17], [-5, -25], [-17, -30]]) { const [x, z] = at(r + hs + dr); P.push([x, y + dy, z]); } } return { a, P }; }); const gd = (x, z) => { let d = 1e9; for (const g of this.girders) for (const q of g.P) d = Math.min(d, Math.hypot(q[0] - x, q[2] - z)); return d; };
     // 島上的樹與石頭：跟谷底用同一套模型，第六個數是高度
     if (!t.world.isle) { let sd = 9157; const R = () => { sd = sd + 0x6D2B79F5 | 0; let q = Math.imul(sd ^ sd >>> 15, 1 | sd); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }, T = [], K = [], far = (x, z) => { let d = 1e9; for (const q of this.isle) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z)); return d; }, sl = (x, z) => Math.hypot(this.isleH(x + 3, z) - this.isleH(x - 3, z), this.isleH(x, z + 3) - this.isleH(x, z - 3)) / 6, LK = this.look, LD = this.landing;
       for (let k = 0; k < 9000 && T.length < 95; k++) { const [x, z] = this.rim(R() * TAU, Math.sqrt(R()) * .93), g = gnoise(x / 75, z / 75, 77); if (R() > sat(g * 2.2) + .02 || sl(x, z) > .5 || far(x, z) < 6 || wd(x, z) < 60 || gd(x, z) < 7 || this.brookAt(x, z, 7) || Math.hypot(x - LK[0], z - LK[1]) < 48 || Math.hypot(x - LD[0], z - LD[1]) < 40 || T.some(q => Math.hypot(q[0] - x, q[1] - z) < 5)) continue; T.push([x, z, .65 + .8 * R(), R() < .5 ? 1 : 0, R(), this.isleH(x, z)]); }
@@ -42,6 +55,8 @@ export class SkyWorld {
       /* 溪邊的石頭：靠水的兩岸與水裡都有，草徑過溪的地方留空 */ for (let k = 0; k < 90; k++) { const q = this.brook[4 + Math.floor(R() * (this.brook.length - 16))], n = this.brook[this.brook.indexOf(q) + 1], l = Math.hypot(n[0] - q[0], n[1] - q[1]) || 1, r = .22 + 1.1 * R() ** 3, o = (q[3] * (.55 + .75 * R()) + r * .3) * (R() < .5 ? -1 : 1), x = q[0] - (n[1] - q[1]) / l * o, z = q[1] + (n[0] - q[0]) / l * o; if (far(x, z) < r + 2.4 || K.some(e => Math.hypot(e[0] - x, e[1] - z) < (e[2] + r) * .7)) continue; K.push([x, z, r, R(), R(), this.isleH(x, z)]); }
       t.world.isle = { T, K }; t.world.trees.push(...T); t.world.rocks.push(...K); }
     { const { T, K } = t.world.isle; this.iob = [...T.map(q => ({ x: q[0], z: q[1], r: .26 * q[2] + .05, h: 5, kind: 'tree' })), ...K.filter(q => q[2] > .42).map(q => ({ x: q[0], z: q[1], r: q[2] * .8, h: q[2] * 1.1, kind: 'rock' }))]; /* 井欄與巨肋的基座 */ for (let i = 0; i < 44; i++) { const a = i / 44 * TAU; this.iob.push({ x: WELL.x + Math.cos(a) * 25.6, z: WELL.z + Math.sin(a) * 25.6, r: 2.0, h: 1.5, kind: 'rock', why: '撞井欄' }); } for (const a of WELL.ribs) this.iob.push({ x: WELL.x + Math.cos(a) * WELL.rib, z: WELL.z + Math.sin(a) * WELL.rib, r: 3.5, h: 40, kind: 'tree', why: '撞巨肋' }); for (const g of this.girders) for (const q of g.P) { const e = q[1] - this.isleH(q[0], q[2]); if (e > -1.2 && e < 3.6) this.iob.push({ x: q[0], z: q[2], r: 1.75, h: 3, kind: 'tree', why: '撞主樑' }); } /* 收流門的兩支腳 */ const e = this.way[this.len - 13], d = this.way[this.len - 11], l = Math.hypot(d[0] - e[0], d[2] - e[2]) || 1; for (const s of [-1, 1]) this.iob.push({ x: e[0] - (d[2] - e[2]) / l * 6.5 * s, z: e[2] + (d[0] - e[0]) / l * 6.5 * s, r: 1.2, h: 6, kind: 'tree' }); }
+    this.city.jambs(this.iob);
+    this.lawnAt=markLawn(this);
   }
   rim(th, k) { const I = ANCHOR, q = ol(th) * k, x = Math.cos(th) * q * I.A, z = Math.sin(th) * q * I.B, c = Math.cos(I.yaw), s = Math.sin(I.yaw); return [I.x + x * c + z * s, I.z - x * s + z * c]; }
   local(x, z) { const I = ANCHOR, dx = x - I.x, dz = z - I.z, c = Math.cos(I.yaw), s = Math.sin(I.yaw), u = (dx * c - dz * s) / I.A, v = (dx * s + dz * c) / I.B, q = ol(Math.atan2(v, u)); return { u: u / q, v: v / q, r: Math.hypot(u, v) / q }; }
@@ -57,21 +72,25 @@ export class SkyWorld {
   lane(s) { const b = this.bankAt(clamp(s, 0, this.len - 1)) / .46; return (1.9 * b + 1.3 * Math.sin(s / 37) * (1 - Math.min(1, Math.abs(b) * 1.3))) * smooth(50, 130, s) * smooth(this.len - 90, this.len - 170, s); }
   rampH(x, z) { const R = RAMP; if (!this.ramp || Math.abs(x - R.x) > R.w || z > R.z0 || z < R.z1) return -1e9; const u = (R.z0 - z) / (R.z0 - R.z1); return this.y0 + R.h * this.ramp * Math.pow(u, 1.55); }
   height(x, z) {
+    if (this.zone === 'city') return this.city.near(x, z).y;
     if (this.zone === 'ground') { const h = this.t.height(x, z); return this.ramp ? Math.max(h, this.rampH(x, z)) : h; }
     if (this.zone === 'way') { const q = this.near(x, z); if (Math.abs(q.lat) < WAY_W && !q.out) return q.y; }
-    if (this.isleR(x, z) < .985) return this.isleH(x, z) + this.t.det(x, z); return this.t.height(x, z);
+    if (this.isleR(x, z) < .985) return this.city.bridge(x, z, this.isleH(x, z) + this.t.det(x, z)); return this.t.height(x, z);
   }
   normal(x, z, o = { x: 0, y: 1, z: 0 }, e = .5) {
-    if (this.zone === 'way') { const q = this.near(x, z); if (Math.abs(q.lat) < WAY_W && !q.out) { const l = 1 / Math.hypot(1, q.sl); o.x = -q.sl * q.dx * l; o.y = l; o.z = -q.sl * q.dz * l; return o; } }
+    if (this.zone === 'city' || this.zone === 'way') { const q = this.zone === 'city' ? this.city.near(x, z) : this.near(x, z); if (this.zone === 'city' || Math.abs(q.lat) < WAY_W && !q.out) { const l = 1 / Math.hypot(1, q.sl); o.x = -q.sl * q.dx * l; o.y = l; o.z = -q.sl * q.dz * l; return o; } }
     if (this.zone === 'ground' && !(this.ramp && this.rampH(x, z) > -1e8)) return this.t.normal(x, z, o, e);
     const a = (this.height(x - e, z) - this.height(x + e, z)) / (2 * e), b = (this.height(x, z - e) - this.height(x, z + e)) / (2 * e), l = 1 / Math.hypot(a, 1, b); o.x = a * l; o.y = l; o.z = b * l; return o;
   }
-  coverAt(x, z, o = {}) { if (this.zone === 'ground') { this.t.coverAt(x, z, o); if (this.ramp && this.rampH(x, z) > -1e8) { o.pathDist = 0; o.grass = 0; } return o; } o.moist = .45; o.flower = 0; o.loose = o.wet = 0; if (this.zone === 'way') { const q = this.near(x, z); if (Math.abs(q.lat) < WAY_W && !q.out) { o.pathDist = 0; o.grass = 0; return o; } } let d = 12; for (const q of this.isle) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z)); o.pathDist = Math.max(0, d - 1.5); o.grass = .5; const q = this.brookAt(x, z, 5); if (q) { o.grass *= smooth(q.w + .3, q.w + 1.6, q.d); o.moist = lerp(1, .45, smooth(q.w, q.w + 5, q.d)); } const e = Math.hypot(x - WELL.x, z - WELL.z); if (e < 34) o.grass *= smooth(27, 33, e); return o; }
+  coverAt(x, z, o = {}) { if (this.zone === 'city') return this.city.cover(x, z, o); if (this.zone === 'ground') { this.t.coverAt(x, z, o); if (this.ramp && this.rampH(x, z) > -1e8) { o.pathDist = 0; o.grass = 0; } return o; } o.moist = .45; o.flower = 0; o.loose = o.wet = 0; if (this.zone === 'way') { const q = this.near(x, z); if (Math.abs(q.lat) < WAY_W && !q.out) { o.pathDist = 0; o.grass = 0; return o; } } let d = 12; for (const q of this.isle) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z)); o.pathDist = Math.max(0, d - 1.5); o.grass = .5; const q = this.brookAt(x, z, 5); if (q) { o.grass *= smooth(q.w + .3, q.w + 1.6, q.d); o.moist = lerp(1, .45, smooth(q.w, q.w + 5, q.d)); } const e = Math.hypot(x - WELL.x, z - WELL.z); if (e < 34) o.grass *= smooth(27, 33, e);
+    const k=smooth(.33,2.43,this.city.portDist(x,z));
+    o.grass*=k; o.pathDist*=k; return o; }
   water(x, z) { if (this.zone === 'ground') return this.t.water(x, z); if (this.zone === 'isle') { const q = this.brookAt(x, z, 0); if (q) return q.y; } return -Infinity; }
-  obstacles(x, z, r, cb) { if (this.zone === 'ground') { this.t.obstacles(x, z, r, cb); if (Math.abs(x - DOCK.x) < 30 && Math.abs(z - DOCK.z) < 30) for (const o of this.dob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); if (this.gobOn) for (const o of this.gob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); } else if (this.zone === 'isle') for (const o of this.iob) if ((!o.story || this.story) && Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); }
+  obstacles(x, z, r, cb, p) { if (this.zone === 'city') return this.city.obstacles(x, z, r, cb, p); if (this.zone === 'ground') { this.t.obstacles(x, z, r, cb); if (this.story && Math.abs(x - SUMMIT.x) < 26 && Math.abs(z - SUMMIT.z) < 26) for (const o of this.yard) if (Math.hypot(o.x-x, o.z-z) < r + o.r) cb(o); if (Math.abs(x - DOCK.x) < 30 && Math.abs(z - DOCK.z) < 30) for (const o of this.dob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); if (this.gobOn) for (const o of this.gob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); } else if (this.zone === 'isle') for (const o of this.iob) if ((!o.story || this.story) && Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); }
   macro(x, z) { return this.height(x, z); } det() { return 0; }
   // 每步更新：現在在哪一層。回傳需要的重力（null = 一般重力）
   track(p) {
+    if (this.zone === 'city') return this.city.track(p);
     const w = p.y - .79; if (this.zone === 'ground') { if (this.open >= 1) { const q = this.near(p.x, p.z, 4, 14); if (!q.out && q.s < 16 && Math.abs(q.lat) < WAY_W + .4 && w > q.y - .35) { this.zone = 'way'; this.s = q.s; } } }
     else if (this.zone === 'way') { const q = this.near(p.x, p.z); this.s = clamp(q.s, 0, this.len); if (this.s > this.len - 70 && this.isleR(p.x, p.z) < .985 && (q.out || Math.abs(q.lat) > WAY_W || w - this.isleH(p.x, p.z) < 1.2 && q.s > this.len - 6)) this.zone = 'isle'; }
     if (this.zone === 'way') { const q = this.near(p.x, p.z); if (Math.abs(q.lat) < WAY_W + 1.5 && !q.out && w > q.y - 2) { const l = 1 / Math.hypot(1, q.sl), on = this.flowK = sat(1.75 - Math.abs(q.lat - this.lane(q.s)) * 1.05), push = G * (.060 + .075 * on); return { x: q.sl * q.dx * l * G + q.dx * l * push, y: -l * G + q.sl * l * push, z: q.sl * q.dz * l * G + q.dz * l * push }; } return { x: 0, y: -G * .30, z: 0 }; }

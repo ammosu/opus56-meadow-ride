@@ -7,6 +7,7 @@ export const MAX_ISL = 9;
 const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), f = v => ({ value: v });
 export const U = {
   uTime: f(0), uCam: v3(), uSunDir: v3(0, 1, 0), uSunCol: v3(), uTrueSun: v3(0, 1, 0), uMoonDir: v3(0, -1, 0), uNight: f(0), uAmbK: f(1), uAmbT: v3(1, 1, 1), uTwK: f(0), uFarK: f(0), uExposure: f(1),
+  uSouth: { value: new THREE.Vector4() },
   tH: f(null), tF: f(null), tC: f(null), tW: f(null), tD: f(null), tN: f(null), tN2: f(null), tSlope: f(null), tSky: f(null), tTrans: f(null), tAmb: f(null), tIH: f(null), tIC: f(null), tTr: f(null), uTr: { value: new THREE.Vector4(0, 0, 0, 0) }, uDt: { value: new THREE.Vector4(0, 0, -1, -1) }, uIh: { value: new THREE.Vector4(0, 0, 512, 0) }, // 島面補丁：中心 xz、半寬、開關
   uHaze: f(3e-5), uMist: f(0), uMistH: f(40), uFogTint: v3(1, 1, 1),
   tShadow: f(null), uShM: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, uShR: { value: new THREE.Vector4(8, 32, 120, 420) }, uShOn: f(1),
@@ -14,7 +15,7 @@ export const U = {
   tIslS: f(null), uIslX: v3(1, 0, 0), uIslY: v3(0, 1, 0), uIslS: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 0, 1)) },
   uCloud: { value: new THREE.Vector4(.42, 0, 0, 1900) }, // 覆蓋率、位移 x z、雲底高
   uWind: { value: new THREE.Vector4(.8, .6, 1, 0) },      // 方向 xz、強度、相位
-  tWn: f(null), uWn: { value: new THREE.Vector4(0, 0, 0, 0) }, uTk: f(1), uLu: f(0), uRn: f(0), uBell: { value: new THREE.Vector4(0, 0, 0, 0) }, uBw: f(1), uDm: f(0),
+  tWn: f(null), uWn: { value: new THREE.Vector4(0, 0, 0, 0) }, uTk: f(1), uLu: f(0), uDew: f(0), uRn: f(0), uBell: { value: new THREE.Vector4(0, 0, 0, 0) }, uBw: f(1), uDm: f(0),
   tTramp: f(null), uTramp: { value: new THREE.Vector4(0, 0, 1 / 96, 0) },
   uCoreGlow: v3(), uWet: f(0), uPulse: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
@@ -22,7 +23,7 @@ export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 #define PI 3.14159265
 uniform vec3 uAmbT;uniform float uTwK;uniform float uTime,uNight,uAmbK,uFarK,uHaze,uMist,uMistH,uShOn,uWet; uniform vec3 uCam,uSunDir,uSunCol,uTrueSun,uMoonDir,uFogTint,uCoreGlow;
-uniform sampler2D tH,tF,tC,tW,tD,tN,tN2,tSlope,tSky,tAmb,tTramp,tIslS,tIH,tIC,tTr,tWn;uniform vec4 uIh,uTr,uDt,uWn,uBell;uniform float uTk,uLu,uRn,uBw,uDm; uniform sampler2DShadow tShadow;
+uniform sampler2D tH,tF,tC,tW,tD,tN,tN2,tSlope,tSky,tAmb,tTramp,tIslS,tIH,tIC,tTr,tWn;uniform vec4 uIh,uTr,uDt,uWn,uBell,uSouth;uniform float uTk,uLu,uDew,uRn,uBw,uDm; uniform sampler2DShadow tShadow;
 uniform mat4 uShM[4]; uniform vec4 uShR,uCloud,uWind,uTramp,uPulse; uniform vec4 uIslP[${MAX_ISL}],uIslR[${MAX_ISL}],uIslS[${MAX_ISL}]; uniform vec3 uIslX,uIslY;
 float sat(float x){return clamp(x,0.,1.);} vec3 sat3(vec3 x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
@@ -35,6 +36,7 @@ vec4 bspl(sampler2D t,vec2 uv,float n){vec2 p=uv*n-.5,i=floor(p),f=p-i,f2=f*f,f3
  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3;
  vec2 a=(i-.5+w1/g0)/n,b=(i+1.5+w3/g1)/n; // 四次雙線性
  return g0.y*(g0.x*textureLod(t,a,0.)+g1.x*textureLod(t,vec2(b.x,a.y),0.))+g1.y*(g0.x*textureLod(t,vec2(a.x,b.y),0.)+g1.x*textureLod(t,b,0.));}
+bool southPort(vec2 p,float rim){vec2 q=abs(p-uSouth.xy)-uSouth.zw;return uIh.w>.5 && max(q.x,q.y)<rim;}
 /* 登島後，島的範圍內改用島面的高度、坡度、覆蓋 */bool isleP(vec2 p,out vec4 t){
 #ifdef NOPATCH
  return false;
@@ -149,7 +151,7 @@ float bareK(vec2 p,float pd,float l){if(pd>1.6)return 0.;float b=bareK0(p,pd,l)*
 vec3 grassCol(vec2 p,vec4 cv,out float dry){vec4 a=nzS(p/420.,420.),b=nzS(p/83.+.13,83.),c=nzS(p/17.+.7,17.);
  dry=sat(.19+(a.r-.5)*2.3+(b.g-.5)*1.3+(c.r-.5)*.45-(cv.g-.45)*1.05-1.5*uLu*smoothstep(430.,640.,p.y));/* uLu：天上國付的雨，山坡變綠或變黃 */
  vec3 lush=vec3(.060,.104,.022),mid=vec3(.112,.138,.036),str=vec3(.232,.198,.086);
- vec3 g=mix(lush,mid,smoothstep(.0,.5,dry));g=mix(g,str,smoothstep(.42,1.,dry)*.85);vec3 sp=species(p);g=mix(g,vec3(.128,.172,.040),sp.z*.55*(1.-dry));g=mix(g,vec3(.058,.112,.046),sp.x*.55);g=mix(g,vec3(.200,.132,.080),sp.y*.40);/* 被踩低的草徑：一整條偏黃、偏淡，遠看才認得出路往哪裡去 */{float t=1.-smoothstep(.050,.125,cv.r+(c.r-.5)*.035);g=mix(g,mix(g*vec3(1.75,1.45,1.55),vec3(.375,.322,.168),.80),t*.92);}{/* 天上國付的雨：付得少，整片坡枯成稻草色；付得多，綠得發亮 */float k=smoothstep(430.,640.,p.y)*uLu,y=sat(-k*3.)*(.62+.38*smoothstep(.30,.62,b.a*.5+c.b*.5)),w=sat(k*2.2);g=mix(g,mix(vec3(.265,.182,.070),vec3(.400,.300,.135),c.r),y*.88);g=mix(g,vec3(.050,.128,.022)*(.80+.55*c.r),w*.55);}return g*(.86+.28*b.r)*(1.-.22*uRn);}
+ vec3 g=mix(lush,mid,smoothstep(.0,.5,dry));g=mix(g,str,smoothstep(.42,1.,dry)*.85);vec3 sp=species(p);g=mix(g,vec3(.128,.172,.040),sp.z*.55*(1.-dry));g=mix(g,vec3(.058,.112,.046),sp.x*.55);g=mix(g,vec3(.200,.132,.080),sp.y*.40);/* 被踩低的草徑：一整條偏黃、偏淡，遠看才認得出路往哪裡去 */{float t=1.-smoothstep(.050,.125,cv.r+(c.r-.5)*.035);g=mix(g,mix(g*vec3(1.75,1.45,1.55),vec3(.375,.322,.168),.80),t*.92);}{/* 天上國付的雨：付得少，整片坡枯成稻草色；付得多，綠得發亮 */float k=smoothstep(430.,640.,p.y)*uLu,y=sat(-k*3.)*(.62+.38*smoothstep(.30,.62,b.a*.5+c.b*.5)),w=sat(k*2.2);g=mix(g,mix(vec3(.265,.182,.070),vec3(.400,.300,.135),c.r),y*.88);g=mix(g,vec3(.050,.128,.022)*(.80+.55*c.r),w*.55);g*=mix(vec3(1.),vec3(.50,1.01,1.70),uDew*smoothstep(500.,850.,p.y)*(.75+.25*smoothstep(.28,.67,b.a)));}return g*(.86+.28*b.r)*(1.-.22*uRn);}
 `;
 export const FULL_VS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 let REVZ = false; export const setRevZ = v => { REVZ = v; };

@@ -1,35 +1,61 @@
-// 主線流程：山頂 → 草徑下山 → 錨座充能 → 衝上重力流 → 錨島 → 回望。不依賴畫面，Node 模擬用同一份。
+// 主線流程：山頂 → 草徑下山 → 錨座充能 → 衝上重力流 → 錨島 → 城內 → 南崖回望。不依賴畫面，Node 模擬用同一份。
+import { CityRide } from './city-ride.js';
+import { GATE_I, EXIT_I } from '../world/city.js';
 import { SUMMIT, DOCK, TRAIL_SECS, SIZE } from '../world/layout.js'; import { RAMP, GATE } from '../world/skyway.js'; import { PAD } from './delivery.js'; import { clamp, damp, sat, smooth, lerp } from '../core/noise.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), TAU = Math.PI * 2;
 export class Journey {
-  constructor(W, phys, on = () => { }) { this.pad = false; /* true＝這一趟停在交割台，不進錨座 */ this.W = W; this.p = phys; this.on = on; this.T = W.world.trail; this.start(); }
+  constructor(W, phys, on = () => { }) { this.pad = false; /* true＝這一趟停在交割台，不進錨座 */ this.W = W; this.p = phys; this.on = on; this.T = W.world.trail; this.city = new CityRide(this); this.start(); }
   // 換一條下山的路（TerrainData.routes）
   setRoute(id = 'A') { const t = this.W.t; if (!t.routes) return; t.setRoute(id); if (this.T !== t.routes[t.route]) { this.T = t.routes[t.route]; this.line = null; } }
-  start() { const W = this.W; W.zone = 'ground'; W.open = W.ramp = 0; W.gobOn = false; W.s = 0; Object.assign(this, { st: 'down', t: 0, falls: 0, i: 0, sec: -1, ch: 0, spin: 0, gone: false, catchT: 0, k: 0, catches: 0, endT: 0, done: false, log: [], lap: 0, rs: null, last: null, lost: 0, off: 0, near: 0, resp: 0, hk: 0 }); this.p.gv = null; const T = this.T, y = T === W.world.trail ? SUMMIT.yaw : Math.atan2(T[3][0] - T[0][0], -(T[3][1] - T[0][1])); this.p.reset(SUMMIT.x, SUMMIT.z, y); }
+  start() { const W = this.W; this.city.reset(); this.ii = 0; this.isleSafe = null; W.zone = 'ground'; W.open = W.ramp = 0; W.gobOn = false; W.s = 0; Object.assign(this, { st: 'down', t: 0, falls: 0, i: 0, sec: -1, ch: 0, spin: 0, gone: false, catchT: 0, k: 0, catches: 0, endT: 0, done: false, log: [], lap: 0, rs: null, last: null, lost: 0, off: 0, near: 0, resp: 0, hk: 0 }); this.p.gv = null; const T = this.T, y = T === W.world.trail ? SUMMIT.yaw : Math.atan2(T[3][0] - T[0][0], -(T[3][1] - T[0][1])); this.p.reset(SUMMIT.x, SUMMIT.z, y); }
   // 地面存實際位置。入水還沒被救起時存入水的岸，舊檔仍用 i 接續。
   save() {
     const p = this.p, W = this.W, q = W.zone === 'ground' && W.water(p.x, p.z) >= W.height(p.x, p.z) ? p.safe : p;
-    return { st: this.st, i: this.i, t: +this.t.toFixed(1), falls: this.falls, catches: this.catches, down: this.tDown || 0, s: Math.round(W.s), q: this.isleSafe || null, pos: W.zone === 'ground' ? [q.x, q.z, wrap(q.yaw)] : undefined };
+    return { st: this.st, i: this.i, t: +this.t.toFixed(1), falls: this.falls, catches: this.catches, down: this.tDown || 0,
+      s: Math.round(W.s), q: this.isleSafe || null, visited: this.city.exited, door: W.city.door || undefined,
+      city: W.zone === 'city' ? this.city.save() : undefined, pos: W.zone === 'ground' ? [q.x, q.z, wrap(q.yaw)] : undefined };
   }
   resume(o) {
-    const N = Number.isFinite, S = ['down', 'dock', 'launch', 'cross', 'isle'], k = S.indexOf(o?.st);
-    if (k < 0 || !N(o.i) || !N(o.t) || !N(o.s)) return false;
+    // 回望開頭自動存的舊檔會有 end。仍從崖邊起身，交過貨才會再進回望。
+    if (o?.st === 'end') o = { ...o, st:'isle' };
+    const N = Number.isFinite, S = ['down', 'dock', 'launch', 'cross', 'isle', 'city'], k = S.indexOf(o?.st);
+    if (k < 0 || k > 0 && this.pad || !N(o.i) || !N(o.t) || !N(o.s)) return false;
     this.start(); const W = this.W, T = this.T, p = this.p, valid = q => Array.isArray(q) && q.length === 3 && q.every(N) && Math.max(Math.abs(q[0]), Math.abs(q[1])) < SIZE / 2;
-    this.isleSafe = valid(o.q) && W.isleR(o.q[0], o.q[1]) < .93 ? o.q : null;
-    Object.assign(this, { st: o.st, t: Math.max(0, o.t), falls: o.falls | 0, catches: o.catches | 0, tDown: N(o.down) ? o.down : 0, i: clamp(Math.round(o.i), 0, T.length - 2) });
+    const face = a => [a[0],a[1],wrap(a[2])];
+    this.isleSafe = valid(o.q) && W.isleR(o.q[0], o.q[1]) < .982 ? face(o.q) : null;
+    Object.assign(this, { st: o.st, t: Math.max(0, o.t), falls: Math.max(0,o.falls | 0), catches: Math.max(0,o.catches | 0), tDown: N(o.down) ? Math.max(0,o.down) : 0, i: clamp(Math.round(o.i), 0, T.length - 2) });
     if (k > 1) { W.ramp = W.open = 1; W.gobOn = true; this.ch = 1; }
     if (k < 3) {
       const i = k ? T.length - 3 : this.i, a = T[i], b = T[i + (k ? 2 : 1)];
-      const [x, z, yaw] = valid(o.pos) ? o.pos : [a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1]))];
+      const [x, z, yaw] = valid(o.pos) ? face(o.pos) : [a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1]))];
       const q = this.clear(x, z) ? { x, z, yaw } : this.spot(x, z);
       p.reset(q.x, q.z, q.yaw); this.locate();
     } else {
       if (k === 3) { W.zone = 'way'; W.s = clamp(o.s, 12, W.len - 80); this.hk = W.hoops.filter(h => h < W.s).length; }
-      else W.zone = 'isle';
-      this.respawn();
+      else if (k === 5) this.city.load(o.city);
+      else {
+        W.zone = 'isle'; this.city.exited = o.visited === true;
+        this.city.received = !!W.story && this.city.exited;
+        if (this.city.exited && !this.isleSafe) this.isleSafe = [...W.isle[EXIT_I],W.city.at(W.city.len).yaw];
+        this.ii = this.isleNearest(this.isleSafe || W.isle[1]);
+        if (W.story && !this.city.exited && this.ii>GATE_I+1) this.city.returning=true;
+      }
+      if (k !== 5) this.respawn();
+      if (k >= 4 && W.story) {
+        const c = W.city, q = c.entry(p.x,p.z);
+        if (N(o.door)) c.door = clamp(o.door,0,1);
+        if (this.city.exited || k === 5 && c.s >= 5.8) c.door = 1;
+        else if (Math.abs(q.lat) < 13 && q.s < 13) this.city.slide(0,q.s);
+      }
     }
     this.sec = T[this.i][4]; return true;
   }
+  isleNearest([x, z]) {
+    let best = Infinity, b = 0;
+    this.W.isle.forEach(([X, Z], i) => { const d = (x - X) ** 2 + (z - Z) ** 2; if (d < best) { best = d; b = i; } });
+    return b;
+  }
+  input(o) { return this.st === 'city' ? this.city.input(o) : o; }
   // 物理每一步都呼叫；ev 是這一步新增的事件
   pre() { const p = this.p; p.hard = true; p.gv = this.W.track(p); if (this.catchT) p.gv = { x: 0, y: 0, z: 0 }; }
   update(dt, ev = []) {
@@ -70,10 +96,12 @@ export class Journey {
     // 穿過導流環：流束在環裡最快，推一把
     if (W.zone === 'way' && !this.catchT) { while (this.hk < W.hoops.length && W.hoops[this.hk] < W.s) { this.hk++; if (W.s - W.hoops[this.hk - 1] < 12) { if (p.speed > 1 && p.speed < 14.5) { const f = 1 + 1.6 / Math.max(p.speed, 4); p.vx *= f; p.vy *= f; p.vz *= f; } this.on('hoop', this.hk); } } }
     if (this.st === 'cross' && W.zone === 'isle') { this.st = 'isle'; this.on('isle'); }
-    if (this.st === 'isle') { const L = W.look; if (Math.hypot(p.x - L[0], p.z - L[1]) < 11 && Math.abs(p.y - W.isleH(L[0], L[1])) < 5) { this.st = 'end'; this.done = true; this.endT = 0; this.on('end'); } }
+    if (this.st === 'isle' || this.st === 'end' && !W.story) this.city.approach(dt);
+    if (this.st === 'city') { this.city.update(dt, ev); return; }
+    if (this.st === 'isle' && (!W.story || this.city.exited)) { const L = W.look; if (Math.hypot(p.x - L[0], p.z - L[1]) < 11 && Math.abs(p.y - W.isleH(L[0], L[1])) < 5) { this.st = 'end'; this.done = true; this.endT = 0; this.on('end'); } }
     if (this.st === 'end') this.endT += dt;
     // 接住：離開重力流或島緣往下掉時，光把人托回不遠處
-    if (!this.catchT && !p.crash || p.crash) { let fall = false; if (W.zone === 'way') { const q = W.near(p.x, p.z); fall = p.y - .79 < q.y - 2.4 || Math.abs(q.lat) > 7; } else if (W.zone === 'isle') { const r = W.isleR(p.x, p.z); fall = r > 1.0 && p.y - .79 < W.isleH(p.x, p.z) - 1 || r > 1.12; if (r < .93 && p.onF && p.onR) this.isleSafe = [p.x, p.z, p.yaw]; } if (fall && !this.catchT) { this.catchT = 1e-3; this.catches++; const s = Math.max(4, W.s - 14); let to; if (W.zone === 'way') { const q = W.way[Math.round(s)], n = W.way[Math.min(W.len, Math.round(s) + 3)]; W.s = s; to = [q[0], q[1] + .8, q[2], Math.atan2(n[0] - q[0], -(n[2] - q[2]))]; } else { const q = this.isleSafe || [...W.isle[2], 0]; to = [q[0], W.isleH(q[0], q[1]) + .8, q[1], q[2]]; } this.cf = { a: [p.x, p.y, p.z], v: [p.vx, p.vy, p.vz], b: to, yaw: p.yaw, zone: W.zone, s }; this.on('catch'); } }
+    if (!this.catchT && !p.crash || p.crash) { let fall = false; if (W.zone === 'way') { const q = W.near(p.x, p.z); fall = p.y - .79 < q.y - 2.4 || Math.abs(q.lat) > 7; } else if (W.zone === 'isle') { const r = W.isleR(p.x, p.z); fall = r > 1.0 && p.y - .79 < W.isleH(p.x, p.z) - 1 || r > 1.12; if (r < .982 && p.onF && p.onR && !p.crash) this.isleSafe = [p.x, p.z, p.yaw]; } if (fall && !this.catchT) { this.catchT = 1e-3; this.catches++; const s = Math.max(4, W.s - 14); let to; if (W.zone === 'way') { const q = W.way[Math.round(s)], n = W.way[Math.min(W.len, Math.round(s) + 3)]; W.s = s; to = [q[0], q[1] + .8, q[2], Math.atan2(n[0] - q[0], -(n[2] - q[2]))]; } else { const q = this.isleSafe || [...W.isle[2], 0]; to = [q[0], W.isleH(q[0], q[1]) + .8, q[1], q[2]]; } this.cf = { a: [p.x, p.y, p.z], v: [p.vx, p.vy, p.vz], b: to, yaw: p.yaw, zone: W.zone, s }; this.on('catch'); } }
     if (this.catchT) { const c = this.cf, T = 1.9; this.catchT += dt; const u = this.catchT / T, k = smooth(.15, 1, u), t = Math.min(this.catchT, .9), d = t - t * t / 1.8, sag = Math.sin(Math.min(1, u) * Math.PI) * 1.5; p.crash = 0; [p.x, p.y, p.z] = [0, 1, 2].map(i => lerp(c.a[i] + c.v[i] * d, c.b[i], k) + (i === 1 ? sag : 0)); p.vx = p.vy = p.vz = 0; p.yaw = c.yaw + wrap(c.b[3] - c.yaw) * k; p.lean *= .9; W.zone = c.zone; if (c.zone === 'way') W.s = c.s; if (u >= 1) { this.catchT = 0; if (c.zone === 'way') W.s = c.s; p.gv = null; p.reset(c.b[0], c.b[2], c.b[3], 5); this.on('caught'); } }
   }
   blocked(x, z, r) { let hit = false; this.W.obstacles(x, z, r, o => { if (o.kind !== 'bush') hit = true; }); return hit; }
@@ -131,7 +159,8 @@ export class Journey {
   // 就近站好或回到路上（按 R 或踩不動）；road＝指定要回草徑
   respawn(road = false) {
     const p = this.p, W = this.W, { x, z } = p, face = (a, b, i = 0, k = 1) => Math.atan2(b[i] - a[i], -(b[k] - a[k]));
-    if (W.zone === 'way') { const i = Math.round(clamp(W.s - 8, 3, W.len - 4)), a = W.way[i], b = W.way[i + 3]; W.s = i; p.gv = null; p.reset(a[0], a[2], face(a, b, 0, 2)); }
+    if (W.zone === 'city') this.city.stand();
+    else if (W.zone === 'way') { const i = Math.round(clamp(W.s - 8, 3, W.len - 4)), a = W.way[i], b = W.way[i + 3]; W.s = i; p.gv = null; p.reset(a[0], a[2], face(a, b, 0, 2)); }
     else if (W.zone === 'isle') { const q = this.isleSafe || [...W.isle[1], 0]; p.reset(q[0], q[1], q[2]); }
     else if (this.st === 'down') {
       // 40 m 內有高度相當的草徑就回去；沒有就地站好，不把人丟到山的另一側。
@@ -163,7 +192,23 @@ export class Journey {
     else if (this.st === 'dock') { const a = Math.atan2(p.z - DOCK.z, p.x - DOCK.x) - .34, R = DOCK.r - .5; go(DOCK.x + Math.cos(a) * R, DOCK.z + Math.sin(a) * R); cap(9); }
     else if (this.st === 'launch') { /* 繼續繞，繞到東側時車頭正好朝北，直接切上跳板 */ const X = RAMP.x, a0 = Math.atan2(p.z - DOCK.z, p.x - DOCK.x), D = Math.hypot(p.x - DOCK.x, p.z - DOCK.z); if (W.open >= 1 && Math.abs(wrap(p.yaw)) < .75 && p.x > X - 3.5 && p.x < X + 5 && p.z > RAMP.z1 - 14 && p.z < DOCK.z + 16) { go(X, p.z - 8, 3); o.sprint = true; } else if (D < DOCK.r + 14 && Math.sin(p.yaw) * Math.sin(a0) + Math.cos(p.yaw) * Math.cos(a0) < -.15) { /* 反方向繞的要掉頭：往外側轉，往內會撞石環；正好在門旁邊就先騎過去再掉頭 */ if (Math.hypot(p.x - X, p.z - GATE.z) < 24) go(DOCK.x + Math.cos(a0 + .34) * (DOCK.r + 1), DOCK.z + Math.sin(a0 + .34) * (DOCK.r + 1)); else go(DOCK.x + Math.cos(a0) * (D + 20), DOCK.z + Math.sin(a0) * (D + 20)); cap(6); } else { const a = a0 - (D > DOCK.r + 9 ? .9 : .34), R = DOCK.r + 1; go(DOCK.x + Math.cos(a) * R, DOCK.z + Math.sin(a) * R); cap(8.5); } }
     else if (this.st === 'cross') { const i = Math.min(W.len, Math.round(W.s + 5 + p.speed * .5)), q = W.way[i], a = W.way[i - 2], l = Math.hypot(q[0] - a[0], q[2] - a[2]) || 1, o = W.lane(i); go(q[0] - (q[2] - a[2]) / l * o, q[2] + (q[0] - a[0]) / l * o, 2.6); cap(14); }
-    else if (this.st === 'isle') { let b = this.ii || 0, bd = 1e9; const L = W.isle; for (let i = Math.max(0, b - 3); i < Math.min(L.length, b + 8); i++) { const d = Math.hypot(L[i][0] - p.x, L[i][1] - p.z); if (d < bd) { bd = d; b = i; } } this.ii = b; const q = L[Math.min(L.length - 1, b + 2)]; go(q[0], q[1]); cap(8); }
+    else if (this.st === 'city') return this.city.auto(style, go, cap, o);
+    else if (this.st === 'isle') { let b = this.ii || 0, bd = 1e9; const L = W.isle; for (let i = Math.max(0, b - 3); i < Math.min(L.length, b + 8); i++) { const d = Math.hypot(L[i][0] - p.x, L[i][1] - p.z); if (d < bd) { bd = d; b = i; } } this.ii = b;
+      if (W.story && !this.city.exited && this.city.returning) {
+        // 舊檔可能已經騎過門口。沿草徑回來，留出轉身空間，不能隔著井直接對準門柱。
+        const c=W.city, q=c.entry(p.x,p.z), a=c.at(-3.8,2.4);
+        const aim=b>GATE_I+5 ? L[Math.max(GATE_I+3,b-2)] : [a.x,a.z];
+        const e=go(...aim);
+        if (e>2.22) {
+          // 在島緣向內迴轉，在井邊向外迴轉。
+          const r=W.isleR(p.x,p.z), x=Math.cos(p.yaw)*3.2, z=Math.sin(p.yaw)*3.2;
+          if (r>.86 || r<.2) o.steer=(W.isleR(p.x+x,p.z+z)<W.isleR(p.x-x,p.z-z)?1:-1)*(r>.86?1:-1);
+        }
+        cap(e>1 ? 2.3 : b<GATE_I+9 ? 4.1 : 6.2);
+        if(b<=GATE_I+4 && q.s<-.8) this.city.returning=false;
+      } else if (W.story && !this.city.exited && b >= GATE_I - 3) {
+        const a = W.city.at(7), e=go(a.x, a.z); cap(e>1 ? 2.5 : 6.6);
+      } else { const q = L[Math.min(L.length - 1, b + 2)]; go(q[0], q[1]); cap(8); } }
     else { o.pedal = 0; o.brake = 1; }
     return o;
   }
