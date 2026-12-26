@@ -12,11 +12,11 @@ export class Story {
   // ---- 存檔 ----
   loadPaths() { try { this.worn.load(JSON.parse(localStorage.getItem(KP))); } catch { } }
   savePaths(part) { if (!this.keep || this.g.auto && !this.g.q.has('keep')) return; try { localStorage.setItem(KP, JSON.stringify(this.worn.save(part))); } catch { } }
-  peek() { if (!this.keep) return null; try { const o = JSON.parse(localStorage.getItem(KS)); return o && o.v === 1 && o.n >= 0 && o.n < 5 && (o.n > 0 || o.st !== 'order') && !o.over ? o : null; } catch { return null; } }
+  peek() { if (!this.keep) return null; try { const o = JSON.parse(localStorage.getItem(KS)); return o && o.v === 1 && Number.isInteger(o.n) && o.n >= 0 && o.n < 5 && (o.n > 0 || o.st !== 'order') && !o.over ? o : null; } catch { return null; } }
   save() { /* 還在開場時不能存：會把上次的進度蓋掉 */ if (!this.on || !this.keep || this.g.state === 'title' || this.g.trip0 || this.sc?.kind === 'rain' || this.g.auto && !this.g.q.has('keep')) return; try { localStorage.setItem(KS, JSON.stringify(this.dl.save(this.g.hour))); } catch { } if (document.hidden || (this.sv = (this.sv || 0) + 1) % 6 === 0) this.savePaths(true); }
   name() { const o = this.peek(); return o ? `第${NUM[o.n]}趟` : ''; }
   // ---- 開始與接續 ----
-  enter(o) { const g = this.g, d = this.dl; this.on = true; this.sc = null; d.fresh(); if (!o || !d.load(o)) d.fresh(); this.lu = d.lush; if (d.j && g.jn.resume({ ...d.j })) { g.jn.pad = d.n < 4; g.jn.gone = d.st === 'leave'; g.hour = o.h; d.j = null; } else { if (d.st !== 'order') d.setup(); this.stand(); } this.near(); this.sync(true); g.cam.snap(); g.phys.ev.length = 0; this.show(); }
+  enter(o) { const g = this.g, d = this.dl; this.on = true; this.sc = null; d.fresh(); if (!o || !d.load(o)) d.fresh(); this.lu = d.lush; if (d.j && g.jn.resume({ ...d.j })) { g.jn.pad = d.n < 4; g.jn.gone = d.st === 'leave'; g.hour = Number.isFinite(o.h) && o.h >= 0 && o.h < 24 ? o.h : d.trip.hour; d.j = null; } else { if (d.st !== 'order') d.setup(); this.stand(); } this.near(); this.sync(true); g.cam.snap(); g.phys.ev.length = 0; this.show(); }
   leave() { this.on = false; this.sc = null; this.wx.rain = this.wx.dim = U.uRn.value = 0; this.world.uR.value = 0; this.g.sound.rain = 0; this.g.jn.pad = false; this.g.jn.setRoute('A'); this.dl.p.load = null; this.g.ui.slip(null); this.flush(); this.sync(true); }
   stand() { const g = this.g, d = this.dl; g.jn.pad = d.n < 4; g.jn.start(); g.W3.zone = 'ground'; g.hour = d.trip.hour; g.look = null; g.cam.mode = 'chase'; g.cam.snap(); g.phys.crank = .9; this.old = 0; }
   // 一趟結束：車轍收進長期紀錄

@@ -33,7 +33,7 @@ export class Delivery {
   get picks() { const o = [0]; if (this.canMore) o.push(1); if (this.canFelt) o.push(2); return o; }
   get pick() { return this.felt ? 2 : this.more ? 1 : 0; }
   setPick(v) { if (this.st !== 'order' || !this.picks.includes(v)) return; this.more = v === 1 ? 1 : 0; this.felt = v === 2 ? 1 : 0; this.apply(); }
-  setup() { this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
+  setup() { this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
   setMore(v) { if (this.canMore) this.setPick(v ? 1 : 0); }
   apply() { const g = this.good, on = this.st === 'order' || this.st === 'ride'; this.p.load = on ? { m: g.m + (g.xm || 0) * this.more, sway: Math.min(1.5, g.sway + .5 * this.more) } : null; }
   // 站在山頂；按下踩踏才算出發
@@ -57,5 +57,5 @@ export class Delivery {
   // 下一趟：雨讓山坡變綠，旱就變黃
   next() { this.lush = sat(lerp(this.lush, Math.min(1, this.res?.rain ?? .4), .62)); this.n = Math.min(4, this.n + 1); this.sent = 0; this.setup(); }
   save(h) { return { v: 1, n: this.n, lush: +this.lush.toFixed(3), log: this.log, st: this.st, dmg: +this.dmg.toFixed(3), more: this.more, felt: this.felt, t: +this.t.toFixed(1), sh: this.sh, j: this.st === 'order' ? null : { ...this.jn.save(), st: this.jn.st === 'pad' ? 'down' : this.jn.st }, h: +h.toFixed(2), over: this.over }; }
-  load(o) { const N = Number.isFinite; if (!o || o.v !== 1 || !N(o.n) || o.n < 0 || o.n > 4 || !N(o.lush)) return false; this.n = o.n | 0; this.lush = sat(o.lush); this.log = Array.isArray(o.log) ? o.log : []; this.setup(); if (o.st !== 'order' && o.j) { this.st = o.st === 'ride' ? 'ride' : 'leave'; this.dmg = sat(o.dmg || 0); this.more = o.more ? 1 : 0; this.felt = o.felt ? 1 : 0; this.t = N(o.t) ? o.t : 0; if (o.sh && N(o.sh.r)) this.sh = { x: o.sh.x || 0, z: 0, r: o.sh.r }; if (this.st === 'leave') this.settle(); this.apply(); this.j = o.j; } return true; }
+  load(o) { const N = Number.isFinite; if (!o || o.v !== 1 || !Number.isInteger(o.n) || o.n < 0 || o.n > 4 || !N(o.lush)) return false; this.n = o.n | 0; this.lush = sat(o.lush); this.log = Array.isArray(o.log) ? o.log : []; this.setup(); if (o.st !== 'order' && o.j) { this.st = o.st === 'ride' ? 'ride' : 'leave'; this.dmg = N(o.dmg) ? sat(o.dmg) : 0; this.more = o.more ? 1 : 0; this.felt = o.felt ? 1 : 0; this.t = N(o.t) ? o.t : 0; if (o.sh && N(o.sh.r)) this.sh = { x: N(o.sh.x) ? o.sh.x : 0, z: 0, r: o.sh.r }; if (this.st === 'leave') this.settle(); this.apply(); this.j = o.j; } return true; }
 }
