@@ -24,8 +24,14 @@ console.log(bounds);
 assert(bounds.min-bounds.max>140);
 assert.equal(bounds.mode,'journey');
 await p.waitForTimeout(1000);
-await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={t:36,s1:1,s2:1,s3:1,pawl:1};g.story.ending(.016)});
+await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
+ for(const [t,line] of [[2,'燈罩'],[7,'一箱'],[12,'寄來的信'],[26,'長鳴'],[31,'第一章'],[36,'']]){
+   g.look.t=t;
+   g.story.ending(.016);
+   if(!g.ui.ln.textContent.includes(line))throw Error('Missing '+line);
+ }});
 await p.waitForURL(url+'chapter2.html');await ready();
+assert.match(await p.locator('.last-order').innerText(),/把天空還給我們/);
 const result=await p.evaluate(()=>{
  const g=__game.game, q=g.quest;
  g.manual=true;
@@ -34,6 +40,8 @@ const result=await p.evaluate(()=>{
  g.toggleMenu(false);
  const phases=[];
  const step=n=>{for(let i=0;i<n*60;i++)g.update(1/60)};
+ step(1);
+ if(!g.ui.dialogue.textContent.includes('老闆'))throw Error('Missing order');
  for(const name of ['負丘','長渠']){
    const c=q.col;
    if(q.site.name!==name)throw Error(q.site.name);
@@ -50,6 +58,14 @@ const result=await p.evaluate(()=>{
    step(38);
    phases.push(q.phase);
  }
+ const until=t=>{while(g.finT<t && g.state==='finale')g.update(1/60)};
+ until(22);
+ if(!g.ui.dialogue.textContent.includes('順風行') || g.islands.landing!==1)throw Error('Missing reunion');
+ until(27);
+ if(!g.ui.dialogue.textContent.includes('一封信') || !g.reunion.group.visible)throw Error('Missing letter');
+ g.draw(1/60);
+ until(40);
+ if(!g.finaleDone || g.reunion.group.visible || g.fade!==1)throw Error('Finale did not clear');
  return [phases,JSON.parse(localStorage.getItem('ride.book')).completed];
 });
 console.log(result);

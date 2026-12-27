@@ -41,3 +41,29 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0c1116;touch-action:n
 .pads{position:absolute;inset:0;opacity:0;transition:opacity .5s;pointer-events:none}.pads button{position:absolute;border:0;border-radius:50%;color:inherit;font:inherit;font-size:17px;letter-spacing:0;background:#0a141e3d;box-shadow:inset 0 0 0 1.5px #fff9;text-shadow:0 0 4px #0a141ee0;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .2s,background .15s;visibility:hidden}.pads.show{opacity:.86}.pads.show button{pointer-events:auto;visibility:visible}.pads .no,.pads.show .no{opacity:0;pointer-events:none;visibility:hidden}.pads .dn{background:#ffffff59}.pads .hot{box-shadow:inset 0 0 0 2.5px #ffe2a8,0 0 16px #ffd48a90}
 .pads .grab{width:86px;height:86px;font-size:22px;right:max(20px,env(safe-area-inset-right));bottom:max(84px,calc(env(safe-area-inset-bottom) + 64px))}.pads .jump{width:62px;height:62px;right:max(118px,calc(env(safe-area-inset-right) + 98px));bottom:max(64px,calc(env(safe-area-inset-bottom) + 44px))}.pads .use{width:62px;height:62px;right:max(32px,calc(env(safe-area-inset-right) + 12px));bottom:max(184px,calc(env(safe-area-inset-bottom) + 164px))}.pads .bell{width:50px;height:50px;font-size:16px;right:max(16px,env(safe-area-inset-right));top:max(66px,calc(env(safe-area-inset-top) + 54px))}
 @media (pointer:coarse) and (orientation:portrait){.hint{bottom:252px}}
+
+/* 車鈴下的最後一張單 */
+.title .last-order {
+  margin:1.2rem 0;padding:1em 1.4em;box-sizing:border-box;width:min(86vw,23em);
+  color:#302e22;background:linear-gradient(110deg,#fff4d8,#e4d5ae);
+  box-shadow:0 8px 24px #0b191941;transform:rotate(-1deg);text-shadow:none;
+  font:clamp(14px,1.6vw,18px)/1.8 "PMingLiU",serif;letter-spacing:.08em
+}
+.last-order strong {display:block;color:#954432;border-bottom:3px double #98483180;margin-bottom:.45em}
+.last-order blockquote {border-top:1px dashed #332b244d;margin:.55em 0 0;padding-top:.55em}
+.letter-line:not(:empty) {
+  position:absolute;left:50%;transform:translateX(-50%);bottom:12%;
+  box-sizing:border-box;width:max-content;max-width:91vw;text-align:center;
+  font-size:clamp(16px,1.65vw,24px);line-height:1.7;letter-spacing:.09em;
+  padding:.55em 1em;background:linear-gradient(90deg,transparent,#081715bd 10% 90%,transparent);
+  text-shadow:0 1px 4px #000,0 0 8px #000;color:#fff7e5
+}
+.letter-line.awakening:not(:empty) {top:9%;bottom:auto}
+.menu-on .letter-line {display:none}
+.toast.low {font-size:clamp(20px,7vw,58px);letter-spacing:.14em}
+@media(max-height:540px) {
+  .title {bottom:6%}
+  .title .last-order {margin:.4em 0;font-size:13px;line-height:1.45;padding:.6em 1em}
+  .title h1 {font-size:28px}
+  .title p {margin-top:.35em}
+}

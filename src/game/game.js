@@ -125,7 +125,7 @@ export class Game {
     const frozen = this.state === 'photo';
     if (!frozen) {
       this.time += dt;
-      this.watcher.update(dt, this.phys);
+      this.watcher.update(dt, this.phys, this);
     }
     const t = this.time;
     if (this.simInput) o = this.simInput; if (this.auto && this.state === 'ride') o = this.autoInput(); o = this.story.input(o); if (this.mode === 'journey') o = this.jn.input(o);

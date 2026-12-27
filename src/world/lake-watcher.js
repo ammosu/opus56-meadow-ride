@@ -45,8 +45,23 @@ export class LakeWatcher {
     }
   }
 
-  update(dt, rider) {
+  update(dt, rider, game) {
     const distance = Math.hypot(rider.x - this.lake.x, rider.z - this.lake.z);
+    this.near = distance < 600;
+    if (game?.state === 'ride' && game.W3.zone !== 'city') {
+      if (this.echo > 0 && (this.echo -= dt) <= 0) {
+        game.sound.event({ type: 'watcherCall' });
+        game.input.rumble(.24, 300);
+        game.ui.say('湖心傳來回音', 3.5, '低低的，像有人跟著車鈴哼了一聲。');
+      }
+      if (game.story.on && game.story.dl.st === 'ride' && game.jn.st === 'down') {
+        this.stepsIn = (this.stepsIn ?? 23) - dt;
+        if (this.stepsIn <= 0) {
+          this.stepsIn = 67;
+          game.sound.event({ type: 'watcherSteps', near: this.near });
+        }
+      }
+    } else this.echo = 0;
     this.group.visible = distance < 1800;
     if (!this.group.visible) return;
     if (!this.hill) this.build();

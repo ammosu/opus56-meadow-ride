@@ -119,6 +119,16 @@ export class Sound {
     }
     if (this.samples?.event(e, p)) return;
     const R = this.R, soft = p?.surf === 'grass' || !p?.surf, ground = p?.surf === 'water' ? 'water' : soft ? 'rustle' : 'crunch', B = o => this.burst(o); switch (e.type) {
+      case 'watcherSteps':
+        for (const at of [0, 1.65, 3.4]) {
+          B({ f: 155, f2: 52, q: .9, d: 1.1, g: e.near ? 1 : .48, type: 'lowpass', buf: 'brown', at });
+          B({ f: 370, f2: 105, q: .6, d: .48, g: .22, buf: 'crunch', at });
+        }
+        break;
+      case 'watcherCall':
+        B({ f: 134, f2: 62, q: 2, d: 3.6, g: .77, type: 'lowpass', buf: 'brown' });
+        for (const f of [124, 186, 249]) this.glass(f, .12, 3.8, .12);
+        break;
       case 'land': { const k = sat(e.imp / 8); B({ f: 130, f2: 55, q: .7, d: .22, g: .5 + k, type: 'lowpass', buf: 'brown' }); /* 避震油壓的一口氣 */ B({ f: 620, f2: 260, q: .7, d: .16, g: .10 + .22 * k, at: .02 }); B({ f: soft ? 2600 : 1700, q: .4, d: .20 + .14 * k, g: .35 + .8 * k, buf: ground }); /* 鏈條拍在後叉上 */ for (let i = 0; i < 2 + 2 * k; i++) B({ f: 2300 + 900 * R(), q: 1.6, d: .03, g: (.10 + .16 * k) / (1 + i), at: .05 + i * .055 + R() * .015 }); break; }
       case 'hop': B({ f: 420, f2: 900, q: .6, d: .12, g: .16 }); B({ f: 2200, q: .5, d: .14, g: .30, buf: ground }); break;
       case 'shift': B({ f: 3100, q: 2, d: .035, g: .55 }); B({ f: 1500, q: 1.6, d: .05, g: .50, at: .035 + R() * .02 }); B({ f: 2600, q: 1.2, d: .05, g: .22, at: .08 }); break;

@@ -73,10 +73,14 @@ export class Quest {
   clear(a, c) { const D = this.g.data, y0 = D.height(a.x, a.z) + 2, y1 = c.y0() + (c.topH || 20); for (let i = 1; i < 14; i++) { const k = i / 14; if (D.height(lerp(a.x, c.x, k), lerp(a.z, c.z, k)) > lerp(y0, y1, k)) return false; } return true; }
   flow(dt, c, a) {
     const g = this.g; if (!c || g.state !== 'ride') return; const d = Math.hypot(c.x - a.x, c.z - a.z);
-    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name, 5); this.hearCol('answer', c.x, c.z, .8); }
+    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name, 5, this.ch === 0
+        ? '牠背上那圈銅環，托著整座浮游城。'
+        : '長渠每跑一步，就把水送上天空，推動城裡的輪機。'); this.hearCol('answer', c.x, c.z, .8); }
     if (this.phase === 'intro') { this.pt += dt; if (this.pt > 5) { this.phase = 'fight'; this.pt = 0; } }
     if (this.phase === 'fight') { this.pt += dt; this.firstUp(dt, c); this.hintUpd(dt, c, a); if (c.dead) { this.phase = 'fall'; this.pt = 0; } else if (d > 520) { this.phase = 'travel'; c.st = 'patrol'; } }
-    if (this.phase === 'fall') { this.pt += dt; this.fallT = c.dieT; if (c.dieT > 13.4 && !c.freed) { c.freed = 1; this.light = 1.15; } /* 最後一點光離開牠，往島上去；光到了，島才歪下去 */ if (c.dieT > 15 && this.sinkT !== this.ch + 1) { this.sinkT = this.ch + 1; this.bikeOut(c); this.later(1.4, () => g.sound.event({ type: 'isle' })); } if (c.dieT > 18.5) { c.gone = false; this.phase = 'after'; this.pt = 0; c.settled = true; g.setStage(Math.max(0, 6 - 2 * (this.ch + 1))); } }
+    if (this.phase === 'fall') { this.pt += dt; this.fallT = c.dieT; if (c.dieT > 13.4 && !c.freed) { c.freed = 1; this.light = 1.15; } /* 最後一點光離開牠，往島上去；光到了，島才歪下去 */ if (c.dieT > 15 && this.sinkT !== this.ch + 1) { this.sinkT = this.ch + 1; this.bikeOut(c); this.later(1.4, () => g.sound.event({ type: 'isle' })); } if (c.dieT > 18.5) { c.gone = false; this.phase = 'after'; this.pt = 0;
+        if (this.ch === 0) g.ui.say('銅環鬆開了', 7, '城在往下降。負丘終於能歇一歇了。');
+        else g.ui.say('最後一道閥門開了', 8, '幾百年來，牠們一直在等人換班。'); c.settled = true; g.setStage(Math.max(0, 6 - 2 * (this.ch + 1))); } }
     if (this.phase === 'after') { this.pt += dt; if (this.pt > 9 && !this.next) { if (SITES[this.ch + 1]) { this.ch++; this.load(this.ch); this.phase = 'travel'; /* 安靜一會兒之後，遠處有另一個聲音與一道光 */ this.later(5, () => { const q = this.col, b = this.actor(this.g.phys); if (this.phase !== 'travel') return; q.answer = 1; this.light = Math.max(this.light, 1.1); this.later(Math.min(3, Math.hypot(q.x - b.x, q.z - b.z) / SOUND), () => this.hearCol('answer', q.x, q.z, 1)); }); } else if (!this.off && this.pt > 14) { this.next = 1; this.phase = 'end'; g.ending(); } /* 最後一座：等騎士回到車上 */ } }
     if (this.cine) { this.cine.t += dt; if (this.cine.t > this.cine.T) this.cine = null; }
   }

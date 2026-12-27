@@ -168,6 +168,7 @@ export class Story {
   // 按鈴：停下或慢行時傳得遠，騎快了只照得到眼前
   ring() { const g = this.g, p = g.phys; if (g.state !== 'ride' || p.crash || (g.W3.zone === 'city' ? g.jn.city.bell > 4.45 : this.cool > 0)) return;
     if (g.W3.zone === 'city') { const r = g.jn.city; r.ring(); if (r.across) g.ui.turn(); g.sound.event({ type: 'bell',city:r }); g.rig.ring(); g.input.rumble(.2, 50); return; }
+    if (g.watcher.near) g.watcher.echo = 1.4;
     this.cool = 5; if (g.extras.rides.active) g.extras.rides.ring(); const slow = 1 - smooth(2.5, 9, p.speed); this.B = { x: p.x, z: p.z, t: 0, R: lerp(13, 52, slow) }; g.sound.event({ type: 'bell' }); g.rig.ring(); g.input.rumble(.2, 50); if (this.on && this.dl.n === 4) { this.answer = 3.1; this.B.f = 2.2; } /* 第四趟之後，島會回應 */ }
   // ---- 過場：雨 ----
   scene(res) { const g = this.g; this.flush(); g.state = 'scene'; const d = this.dl, lush = d.harvest; this.sc = { kind: 'rain', words: home(res), t: 0, res, lush: d.lush, to: lush, h0: [18.82, 19.26, 19.46, 21.6][d.n], h1: [19.44, 19.76, 20.3, 23.2][d.n] }; g.input.pressed.clear(); }
@@ -187,8 +188,27 @@ export class Story {
   weather(wx) { wx.dim = 0; if (!this.on) return; const t = this.dl.trip.wx, r = this.wx.rain; wx.dim = this.wx.dim || 0; wx.cloud = clamp(wx.cloud + (t.cloud || 0) + .60 * r, 0, .97) + .22 * wx.dim; wx.haze += (t.haze || 0) + 2.2e-5 * r; wx.mist += (t.mist || 0) + .003 * r; }
   hourAt(j) { const d = this.dl, t = d.trip; if (j.st === 'down' || j.st === 'pad') return t.hour + t.span * j.i / j.T.length; return null; }
   // ---- 結局 ----
-  ending(dt) { const g = this.g, L = g.look, f = L.t; if (f > 11 && !L.s1) { L.s1 = 1; g.ui.line(LAST, 7.5); this.flush(); }
-    if (f > 20.5) { /* 最後一格：主角按下車鈴 */ const p = g.phys, c = g.camera, R = g.rig, k = smooth(20.5, 30, f); /* 從騎士胸前往前看：拇指、車鈴，後面是山和那條線。機位跟著鈴算，停車的角度不同也對得上 */ R.root.updateMatrixWorld(true); const B = R.fork.localToWorld(R.bellAt.clone()).add(new THREE.Vector3(0, .03, 0)), q = R.root.localToWorld(new THREE.Vector3(-.19, .772 - .007 * k, lerp(-.048, -.078, k))), d = B.sub(q), y = Math.atan2(d.x, -d.z), e = Math.atan2(d.y, Math.hypot(d.x, d.z)) + .27; R.thumb.reach = f > 22.1 && f < 24.4 ? 1 : 0; c.position.copy(q); c.up.set(0, 1, 0); c.lookAt(q.x + Math.sin(y) * Math.cos(e), q.y + Math.sin(e), q.z - Math.cos(y) * Math.cos(e)); c.fov = c.aspect < 1 ? 66 : 56; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.fade = f < 21 ? smooth(20.5, 21, f) : 1 - smooth(28.5, 30, f); if (f > 23.2 && !L.s2) { L.s2 = 1; g.rig.ring(); g.sound.event({ type: 'bell' }); this.B = { x: p.x, z: p.z, t: 0, R: 60, k: .55 }; } if (f > 24.9 && !L.s3) { L.s3 = 1; g.sound.event({ type: 'bellFar' }); } if (f > 30 && !L.card) { L.card = 1; g.ui.line('第一章　順風行　完', 4.6, true);
+  ending(dt) { const g = this.g, L = g.look, f = L.t; if (f > 1 && !L.cargo) {
+      L.cargo = true;
+      g.ui.line('天上人說，我送的燈罩照亮了街，種子和土養活了菜園。', 4.6);
+    }
+    if (f > 6 && !L.city) {
+      L.city = true;
+      g.ui.line('原來，我每天送的那一箱，讓這座城又多撐了一天。', 4.4);
+    }
+    if (f > 11 && !L.s1) { L.s1 = 1; g.ui.line(LAST, 7.5); this.flush(); }
+    if (f > 20.5) { /* 最後一格：主角按下車鈴 */ const p = g.phys, c = g.camera, R = g.rig, k = smooth(20.5, 30, f); /* 從騎士胸前往前看：拇指、車鈴，後面是山和那條線。機位跟著鈴算，停車的角度不同也對得上 */ R.root.updateMatrixWorld(true); const B = R.fork.localToWorld(R.bellAt.clone()).add(new THREE.Vector3(0, .03, 0)), q = R.root.localToWorld(new THREE.Vector3(-.19, .772 - .007 * k, lerp(-.048, -.078, k))), d = B.sub(q), y = Math.atan2(d.x, -d.z), e = Math.atan2(d.y, Math.hypot(d.x, d.z)) + .27; R.thumb.reach = f > 22.1 && f < 24.4 ? 1 : 0; c.position.copy(q); c.up.set(0, 1, 0); c.lookAt(q.x + Math.sin(y) * Math.cos(e), q.y + Math.sin(e), q.z - Math.cos(y) * Math.cos(e)); c.fov = c.aspect < 1 ? 66 : 56; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.fade = f < 21 ? smooth(20.5, 21, f) : 1 - smooth(28.5, 30, f); if (f > 23.2 && !L.s2) { L.s2 = 1; g.rig.ring(); g.sound.event({ type: 'bell' }); this.B = { x: p.x, z: p.z, t: 0, R: 60, k: .55 }; } if (f > 24.9 && !L.s3) { L.s3 = 1; g.sound.event({ type: 'bellFar' });
+        g.sound.event({ type: 'watcherCall' });
+        g.input.rumble(.65, 680);
+        g.ui.line('湖心傳來一聲長鳴。腳下的城，動了。', 3.6);
+      }
+      if (f > 25 && f < 28.5 && !g.cam.reduced) {
+        const shake = smooth(25,25.5,f) * (1-smooth(26,28.5,f));
+        c.position.y += .009 * Math.sin(f*27) * shake;
+        c.rotateZ(.012 * Math.sin(f*13) * shake);
+        c.updateMatrixWorld();
+      }
+      if (f > 30 && !L.card) { L.card = 1; g.ui.line('第一章　順風行　完', 4.6, true);
         this.dl.over = true; try { if (this.keep) localStorage.removeItem(KS); } catch { }
         this.g.extras.records.finish();
       }
