@@ -1,10 +1,18 @@
-# 草原騎行 · 順風行
+# 草原騎行 · 順風行與島影之下
 
 [![草原騎行](public/og.jpg)](https://ammosu.github.io/opus56-meadow-ride/)
 
 你是個地上人，住在山上，替順風行騎車送貨。老闆交代，不能跟人說客人是誰。其實你送了這麼久，自己也沒見過。
 
-**線上玩：<https://ammosu.github.io/opus56-meadow-ride/>**，可以玩完第一章。第一章的開場、對白和城內由 Codex（gpt-6.3-astra 持續模式，約 6 小時）寫成，之前的部分由 Claude Opus 5.6 寫成。遊戲用 three.js 和自寫單車物理，模型、材質與天空由程式產生，單車與草原音效混用 OpenAI Sound 素材和程式合成，九首配樂也由 OpenAI Sound 製作（見 [ASSETS.md](ASSETS.md)）。原始規格見 [PROMPT.md](PROMPT.md)。
+**線上玩：<https://ammosu.github.io/opus56-meadow-ride/>**。第一章的開場、對白和城內由 Codex（gpt-6.3-astra 持續模式，約 6 小時）寫成，之前的部分由 Claude Opus 5.6 寫成。遊戲用 three.js 和自寫單車物理，模型、材質與天空由程式產生，單車與草原音效混用 OpenAI Sound 素材和程式合成，九首配樂也由 OpenAI Sound 製作（見 [ASSETS.md](ASSETS.md)）。原始規格見 [PROMPT.md](PROMPT.md)。
+
+## 第二章　島影之下
+
+第一章可在湖邊遠望負丘，深水會把單車送回岸上。送完最後一趟，等第一章片尾結束，會自動進入第二章。通關過的玩家也可在標題點「第二章　島影之下」或按數字 2。第二章選單可回第一章標題，離開後再進第二章會從負丘重新開始。
+
+搖鈴（F）找守望者。靠近負丘後按 E 下車，按住 Shift 或滑鼠右鍵抓住草、藤和金屬環，用 WASD 攀爬，空白鍵跳躍。在發光的縫旁按住 E 蓄力，放開擊打。負丘倒下後再去找長渠，最後回到單車上看結局。
+
+第二章移植自 [島影之下 d4e073e](https://github.com/ammosu/opus56-island-shadow/tree/d4e073e8f5fa06a780239d060617d2b1f3c14cd9)，沿用其地形、單車物理、操作與聲音。兩章分別以 index.html 與 chapter2.html 建置。啟動 npm run preview 後，設定 CHROME 為 Chromium 執行檔路徑，執行 node tools/chapters.mjs 測試章節轉場。
 
 ## 跑起來
 

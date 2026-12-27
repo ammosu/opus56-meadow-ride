@@ -193,6 +193,15 @@ export class Story {
         this.g.extras.records.finish();
       }
       if (f > 31.74 && !L.pawl) { L.pawl = true; g.sound.event({ type: 'freewheel' }); }
-      if (f > 35.4) { this.done = true; this.leave(); g.look = null; g.setMode('roam'); g.reset(5.3); g.setMode('story', true); g.state = 'title'; g.ui.slip(null); g.fade = 1; } return true; }
+      if (f > 35.4) {
+        if (!g.manual && !g.auto) {
+          if (this.done) return true;
+          this.done = true;
+          // 即使瀏覽器禁止寫入送貨簿，這次通關仍能接著玩。
+          history.pushState({ fromMeadow: true }, '', './chapter2.html');
+          location.reload();
+          return true;
+        }
+        this.done = true; this.leave(); g.look = null; g.setMode('roam'); g.reset(5.3); g.setMode('story', true); g.state = 'title'; g.ui.slip(null); g.fade = 1; } return true; }
     if (f > 20) g.fade = 1 - smooth(20, 20.5, f); return false; }
 }

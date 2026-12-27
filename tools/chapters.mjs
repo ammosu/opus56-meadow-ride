@@ -1,0 +1,59 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const b=await chromium.launch({executablePath:process.env.CHROME, args:['--enable-unsafe-swiftshader','--mute-audio']});
+try {
+const p=await b.newPage({viewport:{width:800,height:450}});
+const errors=[];
+p.on('pageerror',e=>{console.log(e); errors.push(e.message)});
+p.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(-900));errors.push(m.text())}});
+const url='http://127.0.0.1:5199/';
+async function ready(){await p.waitForFunction(()=>window.__game?.ready,null,{timeout:90000});console.log(p.url())}
+await p.goto(url+'chapter2.html');await p.waitForURL(url);await ready();
+assert(await p.locator('.island-link').isHidden());
+const bounds=await p.evaluate(()=>{
+ const g=__game.game,w=g.watcher,{x,z,level}=g.data.lake;
+ let min=Infinity,max=0;
+ for(let dx=-230;dx<=230;dx+=2)for(let dz=-230;dz<=230;dz+=2)
+ if(level-g.data.height(x+dx,z+dz)<=1.25)min=Math.min(min,Math.hypot(dx,dz));
+ g.manual=true;
+ for(let i=0;i<6000;i++){w.update(.05,{x,z});max=Math.max(max,Math.hypot(w.hill.x-x,w.hill.z-z))}
+ g.camera.position.set(x+260,level+26,z+220);g.camera.lookAt(x,level+18,z);g.camera.updateMatrixWorld();g.fade=1;g.hideUI=true;g.draw(.016);
+ return {min,max,mode:g.mode,state:g.state}
+});
+console.log(bounds);
+assert(bounds.min-bounds.max>140);
+assert.equal(bounds.mode,'journey');
+await p.waitForTimeout(1000);
+await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={t:36,s1:1,s2:1,s3:1,pawl:1};g.story.ending(.016)});
+await p.waitForURL(url+'chapter2.html');await ready();
+const result=await p.evaluate(()=>{
+ const g=__game.game, q=g.quest;
+ g.manual=true;
+ g.begin();
+ g.toggleMenu(true);
+ g.toggleMenu(false);
+ const phases=[];
+ const step=n=>{for(let i=0;i<n*60;i++)g.update(1/60)};
+ for(const name of ['負丘','長渠']){
+   const c=q.col;
+   if(q.site.name!==name)throw Error(q.site.name);
+   g.phys.reset(c.x+30,c.z+26,.6,0);
+   step(1);
+   phases.push(q.phase);
+   step(6);
+   phases.push(q.phase);
+   // 直接打開最後一處，驗證倒下後下一場和片尾的觸發。
+   c.weak.forEach(w=>w.hp=0);
+   const w=c.weak.at(-1);
+   w.hp=.01;
+   c.hit(w,1);
+   step(38);
+   phases.push(q.phase);
+ }
+ return [phases,JSON.parse(localStorage.getItem('ride.book')).completed];
+});
+console.log(result);
+assert.deepEqual(result,[['intro','fight','travel','intro','fight','end'],true]);
+await p.goto(url);await ready();await p.locator('.island-link').click();await p.waitForURL(url+'chapter2.html');await ready();
+assert.equal(errors.length,0);
+}finally{await b.close()}

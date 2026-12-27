@@ -1,5 +1,7 @@
 import { Extras } from './extras/index.js';
-import { cueOf } from './music.js'; import * as THREE from 'three';
+import { cueOf } from './music.js';
+import { LakeWatcher } from '../world/lake-watcher.js';
+import * as THREE from 'three';
 import { roomView } from './city-camera.js';
 import { CityWorld } from '../world/city-world.js';
 import { Clouds } from '../render/clouds.js'; import { Pipeline, QUALITY } from '../render/pipeline.js'; import { U } from '../render/glsl.js'; import { loadTerrain } from '../world/terrain-data.js'; import { Terrain } from '../world/terrain.js'; import { Grass } from '../world/grass.js'; import { Islands } from '../world/islands.js'; import { Props } from '../world/props.js'; import { FX } from '../world/fx.js'; import { Life } from '../world/life.js'; import { START, SUMMIT, DOCK, PLACES, TRIALS, TRAIL_SECS } from '../world/layout.js'; import { SkyWorld, WELL } from '../world/skyway.js'; import { SkyProps } from '../world/skyprops.js'; import { Journey } from './journey.js'; import { Story } from './story.js';
@@ -15,6 +17,7 @@ export class Game {
     const paper = document.fonts?.load('16px "Ride Paper"', '順風行').catch(() => null);
     this.sound = new Sound(); const sounds = this.sound.prep();
     const q = this.q = new URLSearchParams(location.search), cv = document.getElementById('view'); this.manual = q.has('manual') || q.has('view'); const P = this.P = new Pipeline(cv); this.data = await loadTerrain(); const d = this.data; this.W3 = new SkyWorld(d); /* 要比樹石早：島上的樹石由它加進清單 */ P.post.push(this.clouds = new Clouds(P)); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 1, .05, 60000);
+    this.watcher = new LakeWatcher(d.lake, this.scene);
     this.terrain = new Terrain(P.r, d); this.grass = new Grass(P.r, d); this.islands = new Islands(); this.props = new Props(d, P); this.fx = new FX(d); this.life = new Life(d, P); this.clouds.after = this.fx.beamScene; this.clouds.afterU = this.fx.beamU; this.rig = new Rig(); this.jn = null; this.scene.add(this.terrain.group, this.grass.group, this.islands.group, this.props.group, this.fx.group, this.life.group, this.rig.root, P.sky.mesh);
     this.sky3 = new SkyProps(this.W3, P, this.fx); this.phys = new BikePhysics(this.W3); this.jn = new Journey(this.W3, this.phys, (k, a) => this.onJourney(k, a)); this.story = new Story(this); this.city = new CityWorld(this);
     this.shadowCopies = this.rig.meshes.filter(m => m.material.shadowMat && !m.isInstancedMesh && m !== this.rig.body.fp).map(m => { const s = new THREE.Mesh(m.geometry, m.material.shadowMat); s.matrixAutoUpdate = false; s.frustumCulled = false; P.shScene.add(s); return [m, s]; }); /* 車手的影子只送到用得到的那幾層 */ P.casters.push({ visible: true, onShadow: i => { const d = this.camera.position.distanceTo(this.rig.root.position), on = this.rig.root.visible && i <= (d < 22 ? 1 : d < 100 ? 2 : 3); for (const [m, s] of this.shadowCopies) s.visible = on && m.visible && m.parent.visible && (!m.parent.parent || m.parent.parent.visible) && (!m.parent.parent?.parent || m.parent.parent.parent.visible); } });
@@ -120,11 +123,16 @@ export class Game {
     if (this.ui.menuOn) return;
     if (this.upT > 0) { this.upT = Math.max(0, this.upT - dt); this.fade = 1 - .8 * smooth(0, 1, this.upT / .55); }
     const frozen = this.state === 'photo';
-    if (!frozen) this.time += dt;
+    if (!frozen) {
+      this.time += dt;
+      this.watcher.update(dt, this.phys);
+    }
     const t = this.time;
     if (this.simInput) o = this.simInput; if (this.auto && this.state === 'ride') o = this.autoInput(); o = this.story.input(o); if (this.mode === 'journey') o = this.jn.input(o);
     if (this.state === 'scene' && inp.any && this.story.sc && !this.simInput) this.story.sc.skip = true;
-    if (this.state === 'title') { if (inp.any && !this.manual) { this.sound.start(); if ((this.trip || this.trip0) && (inp.pressed.has('Enter') || inp.device === 'pad' && inp.pressed.has('KeyC'))) { inp.pressed.clear(); this.resumeTrip(); } else this.begin(); } o = NEUTRAL; } inp.any = false; if (this.state === 'finale' || this.state === 'look' || this.state === 'scene') o = { ...NEUTRAL, brake: 1 }; if (this.trial?.state === 'count') o = { ...NEUTRAL, brake: 1 };
+    if (this.state === 'title') { if (inp.any && !this.manual) {
+      if (!this.ui.island.hidden && inp.take('Digit2')) return this.ui.island.click();
+      this.sound.start(); if ((this.trip || this.trip0) && (inp.pressed.has('Enter') || inp.device === 'pad' && inp.pressed.has('KeyC'))) { inp.pressed.clear(); this.resumeTrip(); } else this.begin(); } o = NEUTRAL; } inp.any = false; if (this.state === 'finale' || this.state === 'look' || this.state === 'scene') o = { ...NEUTRAL, brake: 1 }; if (this.trial?.state === 'count') o = { ...NEUTRAL, brake: 1 };
     if (!frozen) { this.acc += dt; let n = 0; const J = this.mode === 'journey'; while (this.acc >= DT && n < 60) { p.hard = J; if (J) this.jn.pre(); p.step(o); this.acc -= DT; n++; } if (n >= 60) this.acc = 0; if (J && this.state !== 'title') { this.jn.update(dt, p.ev); this.story.update(dt, p.ev); if (this.look && this.state === 'ride') this.state = 'look'; if ((this.svT = (this.svT || 0) + dt) > 5) { this.svT = 0; this.saveTrip(); } } else this.story.update(dt, []); }
     const pv = this.pv ??= Object.create(p); Object.setPrototypeOf(pv, p); pv.x = p.x + p.vx * this.acc; pv.y = p.y + p.vy * this.acc; pv.z = p.z + p.vz * this.acc; pv.yaw = p.yaw + p.yawV * this.acc; pv.lean = p.lean + p.leanV * this.acc; pv.pitch = p.pitch + p.pitchV * this.acc; pv.crank = p.crank + p.cad / 60 * Math.PI * 2 * this.acc; { /* 光帶轉彎時整面側傾：物理照平路算，畫面上車與鏡頭跟著傾 */ const W = this.W3, on = W.zone === 'way'; if (on) { const q = W.near(p.x, p.z); this.bkr = W.bankAt(q.s); this.bkl = clamp(q.lat, -5, 5); } this.bkw = damp(this.bkw || 0, on ? 1 : 0, 5, dt); pv.roll = this.bkw * (this.bkr || 0); pv.dy = -Math.tan(pv.roll) * (this.bkl || 0); pv.y += pv.dy; } /* 不到一步的零頭也外推，影格不穩時才不會抖 */
     const ST = this.stats ??= {}; for (const e of p.ev) { ST[e.type] = (ST[e.type] || 0) + 1; this.sound.event(e, p); if (e.type === 'land') { inp.rumble(e.imp / 9, 90 + e.imp * 14); this.cam.kick(e.imp, e.clean); } if (e.type === 'clean' && (this.mode !== 'journey' || this.jn.st === 'down')) { if (e.turns) this.ui.tip('spun', e.turns > 1 ? '轉滿兩圈，落地更快' : '轉滿一圈，落地更快', '', 2.6); else this.ui.tip('clean', '落地乾淨，速度會留住', '落地乾淨，速度會留住', 2.6); if (!e.turns && e.T > .85 && this.ui.seen?.clean && inp.device !== 'touch' && !this.auto && !this.simInput) this.ui.tip('spin', inp.device === 'pad' ? '跳得夠高時，空中按住 A＋左右：轉一圈' : '跳得夠高時，空中按住 Space＋A D：轉一圈', '', 4); } if (e.type === 'bump') inp.rumble(.3, 70); if (e.type === 'thud') { inp.rumble(sat(e.v / 7), 140); this.cam.kick(e.v * .55); } if (e.type === 'slide') { inp.rumble(.25 + .5 * e.k, 60); } if (e.type === 'crash') { inp.rumble(1, 320); this.cam.shake = 1.1; this.cam.kick(5 + Math.min(3, e.v * .3)); } if (e.type === 'sink' && this.mode === 'journey') this.onJourney('up', e.far); else if (e.type === 'up' && e.far || e.type === 'sink') this.cam.snap(); /* 原地站起來就讓鏡頭自己跟上，不硬切 */ }

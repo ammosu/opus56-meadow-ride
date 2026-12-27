@@ -17,6 +17,9 @@ export class UI {
     const book = h('small', 'book', this.title);
     h('i', 'ridge', book); h('span', '', book, '第一章　順風行');
     h('h1', '', this.title, '草原騎行'); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
+    this.island = h('button', 'island-link', r, '第二章　島影之下　›');
+    this.island.hidden = true;
+    this.island.onclick = () => location.assign('./chapter2.html');
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
@@ -394,6 +397,7 @@ export class UI {
     }
   }
   titleInfo(g) {
+    this.island.hidden = g.hideUI || g.state !== 'title' || !g.extras.records.completed;
     this.title.classList.toggle('show', !g.hideUI && g.state === 'title');
     if (g.state !== 'title') return;
     const name = g.trip0 ? g.story.name() : '', device = g.input.device;
