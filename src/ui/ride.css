@@ -1,0 +1,133 @@
+/* 讀數排在邊角，提示獨佔一行。用局部深底保留黃草、雲和濕地上的對比。 */
+#ui {
+  --pad-x:clamp(14px,2vw,32px);--pad-y:clamp(12px,2.6vh,30px);
+  --hud-l:calc(var(--safe-l) + var(--pad-x));--hud-r:calc(var(--safe-r) + var(--pad-x));
+  --hud-t:calc(var(--safe-t) + var(--pad-y));--hud-b:calc(var(--safe-b) + var(--pad-y));
+  --panel:#0b211dd9;--rim:inset 0 0 0 1px #e8e1bd38,0 1px 4px #030b0a26
+}
+.hud,.dots,.time,.count,.hint,.ring,.toast,.notice,.left-time {
+  position:absolute;opacity:0;transition:opacity var(--ease) var(--settle)
+}
+.hud.show,.dots.show,.count.show,.hint.show,.toast.show,.notice.show,.left-time.show {opacity:1}
+.hud,.dots,.time,.hint,.notice,.left-time {
+  color:var(--cream);font-variant-numeric:tabular-nums;background:var(--panel);text-shadow:none;
+  box-shadow:var(--rim);border-radius:5px;line-height:1.45;letter-spacing:.05em
+}
+.hud {left:var(--hud-l);bottom:var(--hud-b);padding:4px 11px 6px;font-size:12px;line-height:1.24}
+.hud b {font-size:clamp(23px,2vw,32px);font-weight:490;margin-right:5px}
+.hud .flow {
+  position:absolute;left:6%;bottom:3px;width:88%;height:2px;border-radius:1px;
+  background:var(--brass);transform:scaleX(0);transform-origin:left;
+  transition:transform var(--slow) var(--settle),opacity var(--ease)
+}
+.dots {right:var(--hud-r);bottom:var(--hud-b);display:flex;gap:9px;padding:10px}
+.dots i {width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.2px #fff}
+.dots i.on {background:var(--brass);box-shadow:0 0 6px #ffcf8a80}
+.time {right:var(--hud-r);bottom:var(--hud-b);text-align:right;padding:6px 13px 8px}
+.time b {font-weight:440;font-size:clamp(26px,2.4vw,40px);line-height:1.2;letter-spacing:.02em}
+.time i,.time small {display:block;font-style:normal;font-size:15px}
+.time i {color:#ffd9b0}
+.time i.up {color:#bfe9ff}
+.time small {font-size:14px}
+.count {left:var(--hud-l);bottom:calc(var(--hud-b) + 140px);line-height:1;font-size:clamp(60px,10vw,92px);
+  font-weight:410;letter-spacing:.04em;text-shadow:0 1px 12px #000b,0 0 2px #000a}
+.load-info {position:absolute;left:var(--hud-l);top:var(--hud-t);max-width:calc(100% - var(--hud-l) - var(--hud-r) - 54px);
+  display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.notice,.left-time {display:flex;align-items:center;gap:.6em;position:relative;
+  font-size:clamp(15px,1.1vw,20px);font-weight:500;padding:7px 12px;white-space:nowrap}
+.notice {color:#ffe1aa}
+.notice.damage,.left-time.soon {color:#ffccb2;background:#381e17e0}
+.notice::before {content:"";width:.4em;height:.85em;border-inline:2px solid;transform:skew(-21deg)}
+.notice.damage::before {height:.63em;width:.84em;transform:none;border:1.6px solid;border-radius:1px;
+  background:linear-gradient(90deg,transparent 40%,currentColor 40% 60%,transparent 60%)}
+.left-time {order:-1}
+.left-time::before {content:"";height:.8em;width:.8em;border:1.6px solid;border-radius:100%;
+  background:linear-gradient(currentColor,currentColor) 50% 19%/1.5px 40% no-repeat,
+    linear-gradient(currentColor,currentColor) 79% 53%/36% 1.5px no-repeat}
+/* 訊息交接時直接撤掉上一則，不讓淡出和新提示疊字。 */
+#ui.with-info .hint:not(.show),#ui.with-info .load-info>div:not(.show),
+#ui .hint.show~.load-info>div:not(.show) {visibility:hidden;transition:none}
+#ui.with-info .toast:not(.low),#ui .hint.show+.toast {visibility:hidden;transition:none}
+.load-info>div:not(.show) {display:none;transition:opacity var(--fast) var(--away),display var(--fast) allow-discrete}
+@starting-style { .load-info>div.show {opacity:0} }
+:is(.hint,.toast).show~.load-info>div:not(.show) {transition:none}
+.hint {
+  box-sizing:border-box;bottom:var(--hud-b);left:var(--hud-l);right:var(--hud-r);margin:auto;
+  width:fit-content;max-width:calc(100% - var(--hud-l) - var(--hud-r) - 210px);
+  padding:.47em .95em;text-align:center;line-height:1.55;font-size:clamp(16px,1.15vw,21px);
+  font-weight:470;letter-spacing:.065em;text-wrap:balance
+}
+.hint.two {display:flex;gap:.8em}
+.hint.two span:not(:empty)+span:not(:empty) {padding-left:.9em;border-left:1px solid #eadfbd65}
+.hint.two span:empty {display:none}
+/* 立刻要按的動作優先。過場與上一段的地名也不能重疊。 */
+.hint.show+.toast:not(.low),.talking .toast,.paperOn .toast {visibility:hidden;transition:none}
+.hint:not(.show):has(+.toast.show) {visibility:hidden}
+.shipping .hint,.touchRide .hint {margin:0;right:auto}
+.touchRide .hint,.touchRide .toast:not(.low) {bottom:auto;top:var(--hud-t)}
+.touchRide .hint {max-width:calc(100% - var(--hud-l) - var(--hud-r) - 102px)}
+.touchRide.with-info .hint,.touchRide.with-info .toast:not(.low) {top:calc(var(--hud-t) + 50px)}
+/* 設定按鈕與車鈴以相同深底顯示。冷卻時只收掉外圈，仍能找到原來的位置。 */
+.bell {position:absolute;right:max(20px,calc(var(--safe-r) + 10px));bottom:max(96px,calc(var(--safe-b) + 60px));
+  width:58px;height:58px;display:none;pointer-events:auto;border-radius:50%;border:1.5px solid #fff2ce9e;
+  box-shadow:inset 0 0 0 3px #0a1b18, inset 0 0 0 4px #fff7df52,0 2px 5px #0003;
+  color:var(--cream);font-size:18px;font-weight:510;background:var(--panel);
+  transition:box-shadow var(--ease),border-color var(--ease),background-color var(--fast)}
+.bell.on {display:block}
+.touchRide.racing .bell {bottom:calc(var(--hud-b) + 116px)}
+.bell.cool {border-color:transparent;box-shadow:none;background:#101f1abf}
+.bell:active {background:#35564b;color:var(--brass)}
+/* 觸控回饋在所有文字和控制鍵下方。 */
+.ring {z-index:-1;width:88px;height:88px;margin:-44px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff9,0 0 0 1px #1222187a}
+.ring.on {opacity:.74}
+.ring.on.dim {opacity:.42}
+.ring.on.soft {opacity:.2}
+.ring i {position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;
+  background:#fffdeb6b;box-shadow:0 0 3px #0007,inset 0 0 0 1px #fff9}
+.ring.brake i {background:#ffc781b0}
+.ring.pedal i {background:#aff8df82}
+
+.toast {left:var(--hud-l);bottom:calc(var(--hud-b) + 66px);max-width:min(75vw,640px);
+  font-size:clamp(23px,2.1vw,34px);font-weight:460;letter-spacing:.12em;color:var(--cream);
+  text-shadow:0 1px 4px #000c,0 0 2px #0009;line-height:1.35}
+.toast:not(.low) {background:linear-gradient(90deg,#0a1d19d9,#0a1d19bf);padding:.45em .78em .54em;
+  border-radius:5px;box-sizing:border-box;box-shadow:var(--rim);text-shadow:none}
+.toast small {display:block;margin-top:.34em;font-size:clamp(15px,1.1vw,20px);letter-spacing:.06em;line-height:1.55;text-wrap:balance}
+.toast.low::before {content:"";position:absolute;z-index:-1;inset:-60px -160px -70px -120px;background:radial-gradient(closest-side,#0a1408cc,#0a140889 54%,transparent)}
+.toast.low {left:max(6.5%,var(--hud-l));bottom:max(11%,var(--hud-b));font-weight:360;font-size:clamp(34px,5vw,68px);letter-spacing:.24em}
+.toast.low small {margin:12px 0 0 4px;font-size:16px;font-weight:400;letter-spacing:.18em}
+@media(max-width:850px),(max-height:500px) {
+  .hint,.notice,.left-time {font-size:15px}
+  .toast {max-width:calc(100% - var(--hud-l) - var(--hud-r) - 54px);font-size:21px}
+  .toast small {font-size:14px}
+  .count {bottom:140px;font-size:68px}
+  .time b {font-size:24px}
+  .time i,.time small {font-size:13px}
+  .time {padding:5px 9px}
+}
+@media(max-width:660px) {
+  .hint,.touchRide .hint {top:var(--hud-t);left:var(--hud-l);right:auto;bottom:auto;
+    max-width:calc(100% - var(--hud-l) - var(--hud-r) - 54px);font-size:14.5px;padding:.61em .76em}
+  .with-info .hint,.touchRide.with-info .hint {top:calc(var(--hud-t) + 42px)}
+  .with-info:has(.notice.show+.left-time.show) .hint {top:calc(var(--hud-t) + 80px)}
+  .hint.two {gap:.56em}
+  .hint.two span:not(:empty)+span:not(:empty) {padding-left:.56em}
+  .load-info {gap:4px}
+  .notice,.left-time {font-size:14px;padding:6px 9px}
+  .toast.low {bottom:max(13%,var(--hud-b))}
+  .time {bottom:var(--hud-b)}
+  .touchRide:not(.paperOn):not(.talking) .bell {bottom:calc(var(--hud-b) + 100px)}
+}
+@media(max-width:368px) {
+  .hint,.touchRide .hint {font-size:13.5px;letter-spacing:.025em}
+  .touchRide:not(.paperOn):not(.talking) .bell {right:calc(var(--safe-r) + 10px);width:52px;height:52px}
+}
+@media(max-height:500px) {
+  .touchRide:not(.paperOn):not(.talking) .bell {bottom:calc(var(--hud-b) + 92px);width:52px;height:52px}
+  .ring {width:78px;height:78px;margin:-39px}
+}
+@media(orientation:landscape) and (max-width:660px) {
+  .touchRide:not(.paperOn):not(.talking) .bell {
+    top:calc(var(--safe-t) + 70px);bottom:auto;right:calc(var(--safe-r) + 8px);width:52px;height:52px
+  }
+}

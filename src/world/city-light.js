@@ -6,19 +6,20 @@ export function cityMat(u, glass = false) {
     uniforms: { ...u, uExposure: U.uExposure }, side: THREE.DoubleSide,
     transparent: glass, depthWrite: !glass,
     vs: /* glsl */`in vec3 aCol,aWalk;in float aE;
-      out vec3 vW,vN,vC,vP;flat out float vE;
+      out vec3 vW,vN,vC;out vec4 vP;flat out float vE;
       void main(){vec4 w=modelMatrix*vec4(position,1.);
-        vW=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;vP=aWalk;vE=aE;
+        vW=w.xyz;vN=mat3(modelMatrix)*normal;vC=aCol;vP=vec4(aWalk,aWalk.y);vE=aE;
         if(aE==39.){
           float t=uTime*5.816+position.x*.361-aWalk.y*6.155;
           w.x+=aWalk.y*.184*sin(t);
           w.y+=aWalk.y*(.053*sin(t*.743)+.03*cos(t+aWalk.z));
           vW=w.xyz;
         }
-        if(aE==11.)vP.y+=dot(modelMatrix[3].xz,vec2(-.426,-.905));
+        // 推門的燈照在實際位置。w 保留門扇原來的橫座標，磨痕和銅圈隨門一起退。
+        if(aWalk.x<9.)vP.y+=dot(modelMatrix[3].xz,vec2(-.425075,-.905158));
         gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fs: /* glsl */`in vec3 vW,vN,vC,vP;flat in float vE;
-      uniform float uExposure;uniform vec4 uRooms,uGuide,uLoad,uWheel,uShades[8];uniform vec3 uLightwell[4];uniform vec4 uHoist;uniform sampler2D tInk;
+    fs: /* glsl */`in vec3 vW,vN,vC;in vec4 vP;flat in float vE;
+      uniform float uExposure,uStill;uniform vec3 uHeart;uniform vec4 uRooms,uGuide,uLoad,uWheel,uShades[8];uniform vec3 uLightwell[4];uniform vec4 uHoist;uniform sampler2D tInk;
       float ridge(float x,float w){return (1.-smoothstep(w,w+fwidth(x)+.001,abs(x)))*sat(w*2./max(.001,fwidth(x)));}
       float rod(vec2 p,vec2 a,vec2 b,float r) {
         vec2 v=b-a; return length(p-a-v*sat(dot(p-a,v)/dot(v,v)))-r;
@@ -84,7 +85,7 @@ export function cityMat(u, glass = false) {
         float lamp=exp(-sq((mod(s+4.5,9.)-4.5)/2.42));
         bool freight=s>=uRooms.x-9. && s<uRooms.y;
         vec4 source=uShades[int(clamp(floor((s-uRooms.x+9.)*8./(uRooms.y-uRooms.x+9.)),0.,7.))];
-        vec3 toGlass=vP-source.xyz;
+        vec3 toGlass=vP.xyz-source.xyz;
         if(freight){
           // 燈罩破損時中央透出的散光、牆面、地面反光一起熄掉。
           lamp=source.w*exp(-sq(toGlass.x/3.86)-sq(toGlass.y/5.14))*(1.-smoothstep(3.1,4.74,h));
@@ -102,6 +103,8 @@ export function cityMat(u, glass = false) {
           +garden*(vec3(.86,1.,.77)*(.36+.86*lit)+vec3(.11,.16,.067))
           +deck*(vec3(.76,.86,.95)*(.42+.85*sat(-N.y))+.46*amber*(.30+lamp));
         vec2 uv=abs(N.y)>.64?vP.xy:abs(N.x)>.64?vW.zy:vW.xy;
+        bool leaf=s>7.59&&s<8.24&&abs(vP.w)<3.32&&h>.01&&h<7.79;
+        if(leaf)uv=vP.wz;
         vec4 m=nz(uv/3.1),w=nz(uv/.62),a=nz(uv/.094);
         vec3 al=vC*(.79+.27*m.r+.096*w.g+.066*a.a);
         float k=floor(vE+.001),metal=float(k==2.),floorK=float(k==1.||k==38.);
@@ -142,6 +145,12 @@ export function cityMat(u, glass = false) {
           // 彎道內側的遮蔭與跨梁影，越靠上層越窄。
           float bracket=abs(mod(s-35.8+4.502,9.006)-4.503);
           lightK*=1.-well*(.105+.19*upWell)*exp(-sq((bracket-L*.18)/.71));
+        }
+        if(well>.01&&s>22.){
+          vec3 toCore=uHeart-vW;
+          float attenuation=94./(71.+dot(toCore,toCore));
+          float bounce=.25+.75*sat(dot(N,normalize(toCore)));
+          lightK+=vec3(.33,.85,.96)*well*bounce*attenuation*(1.4+smoothstep(.4,3.1,-L));
         }
         if(freight){
           float angle=atan(toGlass.x,toGlass.y);
@@ -272,10 +281,27 @@ export function cityMat(u, glass = false) {
           gate.emi=vec3(0.);
           vec3 day=glint(light(gate,vW)+backRim(al,N,V,shade))*uExposure;
           vec3 spill=amber*al*(.105+.65*threshold+.16*uGuide.z)*entrance;
+          if(s<14.&&edge<4.){
+            float gap=uGuide.z*3.35, trim=edge-gap-.08, rail=s-7.86;
+            if(h<.15&&N.y>.55){
+              // 先是兩扇門壓住石面的窄影，再從縫裡透出井光，金屬邊只在旁邊留一小塊暖光。
+              float shut=smoothstep(-.18,.16,trim+.08);
+              float pool=exp(-sq(rail/1.98));
+              day*=1.-shut*(.48*exp(-sq(rail/.39))+.26*pool);
+              spill+=blue*al*.51*pool*(1.-shut)*smoothstep(.0,.62,gap);
+              spill+=amber*(.18+al)*exp(-sq(trim/(.21+.16*abs(rail)))-sq(rail/1.24))*
+                (.27+.51*fres)*(.77+.46*w.g)*(1.-.74*uGuide.z);
+            }else if(leaf){
+              float joint=exp(-sq(trim/.36)), ring=length(vec2(vP.w,h-3.21));
+              day*=1.-.38*exp(-sq((ring-1.40)/.25))*smoothstep(7.70,7.77,s)-.33*threshold;
+              spill+=amber*al*(.93*joint+.43*exp(-sq((ring-1.59)/.29)))*(1.-.55*uGuide.z);
+            }
+          }
           C=outsideRoof?day:hoist?mix(C,day,opening):mix(day+spill,C,smoothstep(14.,32.,s));
           if(k==11.&&h>4.42&&margin>3.54) discard;
         }
         if(k==3.||k==4.||k==5.) C=vC*((k==3.?2.45:k==4.?.78:.47)+2.6*bell);
+        if(leaf&&k==3.)C*=vec3(.81,.65,.48)*(.54+.42*smoothstep(.0,.76,h))*(1.-.68*uGuide.z);
         if(k==40.) {
           vec3 F=reflect(-V,N);
           float grout=exp(-sq((h-3.96)/1.44))+.282*exp(-sq((h-1.65)/.63));
@@ -474,7 +500,7 @@ export function cityMat(u, glass = false) {
           vec4 t=h4(uvec2(ivec2(ij)+ivec2(6000,100)));
           float turn=fract(uTime*(1.08+t.r*.75)+t.a);
           float cir=length(fract(drop)-.24-.52*t.gb)-.182*turn;
-          C+=vec3(.13,.15,.125)*water*garden*ridge(cir,.0056)*(1.-turn)*step(.38,t.a)*(1.-smoothstep(4.,13.,d));
+          C+=vec3(.13,.15,.125)*water*garden*ridge(cir,.0056)*(1.-turn)*step(.38,t.a)*(1.-smoothstep(4.,13.,d))*(1.-uStill);
           float sides=smoothstep(1.7,2.62,edge);
           float stain=smoothstep(.41,.7,nz(uv*vec2(.41,1.81)).g*.32+m.g*.45+.22*w.a);
           C*=1.-sides*garden*(.12+.49*stain);

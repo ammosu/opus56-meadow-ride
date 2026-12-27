@@ -76,7 +76,8 @@ export const lawnWindow = (w,h) => /* glsl */`
     g=mix(g,vec3(.77,.225,.049)*(.911-.289*yoke+.118*mist.r),co*.91);
     vec2 streak=vec2(p.x*11.,p.y*.8);float wet=smoothstep(.618,.867,nz(streak).b);
     g+=vec3(.071,.105,.141)*(.376+.68*wet+.328*mist.a);
-    s.emi=g*mix(.538/uEx,.623,uNight);
+    // 天黑時曝光提高十餘倍，窗內仍保留霧面和窗後人影。
+    s.emi=g*mix(vec3(.538),vec3(.77,.68,.52),uNight)/uEx;
     oC=vec4(aerial(light(s,vW),vW),1.);
   }
 `;

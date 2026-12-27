@@ -2,7 +2,7 @@
 import { benches, workbench } from './city-work.js';
 import { arbors } from './city-arbor.js';
 import { nursery, NURSERY } from './city-nurse.js';
-import { plantRain } from './city-weather.js';
+import { plantRain, nozzles } from './city-weather.js';
 import { specimens, sow, plantMat } from './city-leaves.js';
 import { rng, lerp } from '../core/noise.js';
 import { Kit, K, Y, WHITE, LIGHT, METAL, DARK, COPPER, GOLD, tint } from './city-kit.js';
@@ -87,7 +87,7 @@ function rib(b,s,i,R) {
       // 將水霧管的重量吊回主樑，沒有橫穿單車淨空。
       b.cable([[s,11.7*j,5.77],[s,9.26*j,6.74],[s,6.18*j,7.44],[s,4.37*j,7.12],[s,3.66*j,6.55]],.114,FRAME,K.trim);
       b.bar([s,8.72*j,11.52],[s,6.18*j,7.44],.052,COPPER);
-      for(const [x,h] of [[3.74,6.67],[6.32,7.43]]) {
+      for(const [x,h] of nozzles) {
         b.bar([s,x*j,h+.32],[s,x*j,h-.53],.042,COPPER);
         b.lathe(b.set(s).pt(s,x*j,h-.54),[[.039,.156],[.16,.04],[.196,0],[.164,-.045]],METAL,K.trim,8);
       }

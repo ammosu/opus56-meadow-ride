@@ -1,60 +1,340 @@
-// 介面：平常只有很小的速度與七個小點；提示只在需要時出現
+// 介面：騎乘時只在需要時顯示時間、車況和操作提示
 import { PLACES, TRIALS } from '../world/layout.js';
-const duration = t => Math.floor(t / 60) + ' 分 ' + String(Math.floor(t % 60)).padStart(2,'0') + ' 秒';
+import { NUM } from './delivery.js';
+import { RideInfo } from '../ui/ride.js';
+import { PhotoBar } from '../ui/photo.js';
+import { Paper } from '../ui/paper.js';
+import { duration } from '../ui/format.js';
 const h = (t, c, p, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; p?.append(e); return e; };
-export const fmt = s => s == null ? '—' : `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+export const fmt = s => {
+  if (s == null) return '—';
+  const t = Math.round(s * 100);
+  return `${Math.floor(t / 6000)}:${((t % 6000) / 100).toFixed(2).padStart(5, '0')}`;
+};
 export class UI {
   constructor(g) {
-    this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.flow = h('i', 'flow', this.hud); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r); h('h1', '', this.title, '草原騎行'); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.buildPhoto();
+    this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.flow = h('i', 'flow', this.hud); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r);
+    const book = h('small', 'book', this.title);
+    h('i', 'ridge', book); h('span', '', book, '第一章　順風行');
+    h('h1', '', this.title, '草原騎行'); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
+    this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
     this.where = h('div', 'where', r); h('small', '', this.where, '地上國　山頂村'); h('b', '', this.where, '送貨員的家');
     this.skip = h('div', 'skip', r);
-    this.paper = h('div', 'slip', r); this.ln = h('div', 'line', r); this.lT = 0; this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.build(); this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r, '≡'); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
+    this.paper = h('div', 'slip', r); this.ticket = new Paper(g, this.paper, h);
+    this.ln = h('div', 'line', r); this.lT = 0; this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
   }
-  row(label, items, cur, cb) { const d = h('div', items.length > 3 ? 'row wide' : 'row', this.menu); h('span', '', d, label); const w = h('div', 'opts', d); const bs = items.map(([v, t]) => { const b = h('button', '', w, t); b.onclick = e => { e.stopPropagation(); cb(v); this.sync(); }; b._v = v; return b; }); (this.rows ??= []).push({ bs, cur }); (this.nav ??= []).push(bs); }
-  // 手把與方向鍵在選單裡移動；cur 是目前框住的按鈕
-  move(dx, dy) { const N = this.nav; if (!this.at) { this.at = [N.length - 1, 0]; } else { const a = this.at; if (dy) { a[0] = (a[0] + dy + N.length) % N.length; const on = N[a[0]].findIndex(b => b.classList.contains('on')); a[1] = Math.max(0, on); } a[1] = (a[1] + dx + N[a[0]].length) % N[a[0]].length; } this.mark(); }
-  mark() { this.menu.querySelector('.cur')?.classList.remove('cur'); if (!this.at) return; const b = this.nav[this.at[0]][this.at[1]]; b.classList.add('cur'); b.scrollIntoView({ block: 'nearest' }); }
+  // 暫停時只有這一組按鈕能接收操作。鍵盤、手把與點選都以同一個位置移動焦點。
+  row(group, label, items, cur, cb) {
+    const d = h('div', 'row', group), title = h('span', '', d, label), w = h('div', 'opts', d);
+    title.id = 'menu-row-' + this.rows.length;
+    w.setAttribute('role', 'group'); w.setAttribute('aria-labelledby', title.id);
+    const bs = items.map(([v, t]) => {
+      const b = h('button', '', w, t); b._v = v;
+      b.onclick = () => { this.cancelRestart(); cb(v); if (this.menuOn) this.sync(); };
+      return b;
+    });
+    this.rows.push({ bs, cur }); this.nav.push(bs);
+    return d;
+  }
+  move(dx, dy) {
+    const rows = this.nav;
+    let [y, x] = this.at || [rows.length - 1, 0];
+    if (dy) {
+      y = (y + dy + rows.length) % rows.length;
+      x = Math.max(0, rows[y].findIndex(b => b.classList.contains('on')));
+    }
+    const row = rows[y];
+    if (dx) do x = (x + dx + row.length) % row.length; while (row[x].disabled);
+    this.at = [y, x]; this.mark();
+  }
+  mark() {
+    this.menu.querySelector('.cur')?.classList.remove('cur');
+    if (!this.at) return;
+    const b = this.nav[this.at[0]][this.at[1]];
+    if (b !== this.acts[3]) this.cancelRestart();
+    b.classList.add('cur');
+    if (b !== document.activeElement) b.focus({ preventScroll: true });
+    b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   press() { if (this.at) this.nav[this.at[0]][this.at[1]].click(); }
-  build() { const g = this.g; const go = v => { if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v); g.toggleMenu(false); }; this.row('騎法', [['story', '順風行'], ['journey', '自由騎'], ['roam', '漫遊']], () => g.story?.on ? 'story' : g.mode, go); this.row('計時', TRIALS.map(t => [t.id, t.name]), () => g.mode, go); this.tbs = this.rows[1].bs.map(b => h('small', '', b)); this.row('時刻', [['auto', '隨時間'], [5.2, '清晨'], [12, '正午'], [19.0, '黃昏'], [23.4, '星夜']], () => g.hourSel, v => g.setHour(v)); this.row('鏡頭', [['chase', '跟隨'], ['first', '第一人稱'], ['orbit', '環繞']], () => g.cam.mode, v => g.setCam(v)); this.row('畫質', [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); }); this.row('聲音', [[true, '開'], [false, '關']], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); }); this.row('配樂', [[true, '開'], [false, '關']], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); }); const d = h('div', 'row act', this.menu), D = []; for (const [t, f] of [['繼續騎', () => g.toggleMenu(false)], ['找下一道光', () => { g.toggleMenu(false); if (g.mode === 'journey') g.back(true); else { if (g.mode !== 'roam') g.setMode('roam'); g.guide(); } }], ['相片模式', () => { g.toggleMenu(false); g.togglePhoto(); }], ['從頭開始', () => { /* 會清掉亮過的光或這一趟的進度，要按兩次 */ const S = g.story.on && g.story.dl.n > 0, J = S || g.mode === 'journey' && !g.jn.done && g.jn.t > 25; if ((g.stage || J) && !this.sure) { this.sure = 1; D[3].textContent = S ? '再按一次，從第一趟重來' : J ? '再按一次，回山頂重來' : `再按一次，${g.stage} 道光會熄掉`; return; } g.toggleMenu(false); g.restart(); }]]) { const b = h('button', '', d, t); b.onclick = e => { e.stopPropagation(); f(); }; D.push(b); } this.nav.push(D); this.acts = D; }
-  // 相片列：每個功能都有按鈕，後面括號是鍵盤鍵
-  buildPhoto() { const g = this.g, P = this.photo, tip = this.phTip = h('p', '', P), bar = h('div', 'bar', P); const btn = (t, f) => { const b = h('button', '', bar, t); b.onclick = e => { e.stopPropagation(); f(); }; return b; }, hold = (t, code, lab) => { const b = h('button', 'hold', bar, t); b.setAttribute('aria-label', lab); b.onpointerdown = e => { e.preventDefault(); g.input.k.add(code); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => g.input.k.delete(code); }; const lab = t => h('span', '', bar, t);
-    hold('◂', 'BracketLeft', '時刻往前'); lab('時刻'); hold('▸', 'BracketRight', '時刻往後'); hold('◂', 'KeyZ', '往左傾'); lab('傾斜'); hold('▸', 'KeyX', '往右傾'); this.phB = { dof: btn('', () => g.photoSet('dof')), grid: btn('構圖線', () => g.photoSet('grid')), beams: btn('光柱', () => g.photoSet('beams')) }; btn('存圖', () => g.savePhoto()).className = 'main'; btn('離開', () => g.togglePhoto()); this.phTip = tip; }
-  setPhoto(on) { this.photo.classList.toggle('show', on); if (on) { this.toast.classList.remove('show'); this.hint.classList.remove('show'); this.tT = this.hT = 0; this.phTip.textContent = { touch: '單指轉向　雙指縮放與平移　點畫面對焦', pad: '搖桿移動與轉向　A 存圖　View 離開' }[this.g.input.device] || 'WASD QE 移動　拖曳轉向　滾輪變焦　點畫面對焦　[ ] 時刻　Z X 傾斜　V 景深　G 構圖線　B 光柱　Enter 存圖　P 離開'; this.syncPhoto(this.g.shot); } else { this.gridL.classList.remove('show'); this.g.fx.beams.forEach(b => { b.m.material.visible = true; }); } }
-  syncPhoto(s, mark) { this.phB.dof.textContent = '景深　' + ['關', '弱', '中', '強'][s.lv]; this.phB.dof.classList.toggle('on', s.lv > 0); this.phB.grid.classList.toggle('on', !!s.grid); this.phB.beams.classList.toggle('on', s.beams); this.gridL.classList.toggle('show', !!s.grid); if (mark) { const f = this.foc; f.style.left = s.x * 100 + '%'; f.style.top = (1 - s.y) * 100 + '%'; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); } }
-  sync() { for (const r of this.rows) { const c = r.cur(); r.bs.forEach(b => b.classList.toggle('on', b._v === c)); } TRIALS.forEach((t, i) => { const b = this.g.bestOf(t.id); this.tbs[i].textContent = b ? '最佳 ' + fmt(b.time) : '還沒騎過'; }); }
-  setMenu(on) { this.menuOn = on; this.menu.classList.toggle('show', on); this.root.classList.toggle('menu-on', on); if (on) { this.sync(); this.sure = 0; this.acts[3].textContent = '從頭開始'; this.acts[1].textContent = this.g.mode !== 'journey' ? '找下一道光' : this.g.jn.st === 'down' ? '回到草徑' : '回到路上'; this.menu.scrollTop = 0; this.at = null; if (this.g.input.device === 'pad') this.move(0, 0); else this.mark(); } }
-  // 交割、轉正等限時操作當下就要用。不要排在教學後面，也不能因為上次玩過就省略。
+  menuKey(e) {
+    if (!this.menuOn || this.g.extras.book.dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    // 瀏覽器也會替已聚焦的按鈕送 click。只派送一次，並隔開騎乘的快捷鍵。
+    const k = e.code;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Enter', 'NumpadEnter', 'Space', 'Escape'].includes(k)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat && !k.startsWith('Arrow')) return;
+    this.g.input.device = 'key';
+    this.navigate(k, e.shiftKey);
+  }
+  menuPad(i) {
+    for (const k of ['Escape', 'PadB', 'PadA', 'PadL', 'PadR', 'PadU', 'PadD']) {
+      if (i.take(k)) return this.navigate(k);
+    }
+  }
+  navigate(k, shift) {
+    if (k === 'Escape' || k === 'PadB') this.g.toggleMenu(false);
+    else if (k === 'Tab') {
+      const bs = this.nav.flat().filter(b => !b.disabled);
+      const i = bs.indexOf(document.activeElement);
+      bs[(i + (shift ? -1 : 1) + bs.length) % bs.length].focus({ preventScroll: true });
+    } else if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space' || k === 'PadA') this.press();
+    else this.move(+(k === 'ArrowRight' || k === 'PadR') - (k === 'ArrowLeft' || k === 'PadL'),
+      +(k === 'ArrowDown' || k === 'PadD') - (k === 'ArrowUp' || k === 'PadU'));
+  }
+  cancelRestart() {
+    if (!this.sure) return;
+    this.sure = false; this.acts[3].textContent = '從頭開始';
+    this.acts[3].classList.remove('armed'); this.menuHelp.classList.remove('warn');
+    this.menuHelp.textContent = this.controls;
+  }
+  restart() {
+    const g = this.g, S = g.story.on && g.story.dl.n > 0;
+    const J = S || g.mode === 'journey' && !g.jn.done && g.jn.t > 25;
+    if ((g.stage || J) && !this.sure) {
+      this.sure = true; this.acts[3].textContent = '再按一次'; this.acts[3].classList.add('armed');
+      this.menuHelp.classList.add('warn');
+      this.menuHelp.textContent = S ? '會從第一趟重來' : J ? '會回到山頂重來' : `${g.stage} 道光會熄掉`;
+      return;
+    }
+    g.toggleMenu(false); g.restart();
+  }
+  build() {
+    const g = this.g, menu = this.menu;
+    this.rows = []; this.nav = [];
+    menu.id = 'ride-menu'; menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-modal', 'true'); menu.setAttribute('aria-labelledby', 'pause-title');
+    this.menuBtn.setAttribute('aria-controls', menu.id); this.menuBtn.setAttribute('aria-expanded', 'false');
+    const panel = h('div', 'panel', menu), header = h('header', '', panel);
+    h('i', 'ridge', header); h('h2', '', header, '暫停').id = 'pause-title';
+    this.place = h('div', 'place', header);
+    const groups = this.groups = h('div', 'groups', panel);
+    // 手機隱藏系統捲軸。只在真的需要捲動時，於右緣留一小截位置記號。
+    const scroll = () => {
+      const height = groups.clientHeight, total = groups.scrollHeight;
+      groups.style.setProperty('--thumb', total > height ? (100 * height / total) + '%' : '0%');
+      groups.style.setProperty('--pos', 100 * groups.scrollTop / Math.max(1, total - height) + '%');
+    };
+    groups.onscroll = scroll;
+    // 轉向或收起網址列會改變可視列數。只在尺寸改變時帶回焦點，
+    // 手指自行捲動時不能把清單拉回去。
+    new ResizeObserver(() => {
+      const b = document.activeElement;
+      if (this.menuOn && groups.contains(b)) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      scroll();
+    }).observe(groups);
+    const group = (name, cls) => {
+      const e = h('section', cls, this.groups); e.setAttribute('aria-label', name); return e;
+    };
+    const rides = group('騎乘', 'rides'), settings = group('畫面', 'settings'), audio = group('聲音', 'audio');
+    const go = v => {
+      g.toggleMenu(false);
+      if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v);
+    };
+    this.row(rides, '騎法', [['story', '順風行'], ['journey', '自由騎'], ['roam', '漫遊']], () => g.story.on ? 'story' : g.mode, go);
+    this.row(rides, '計時', TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
+    this.tbs = this.rows[1].bs.map(b => h('small', '', b));
+    this.row(settings, '時刻', [['auto', '隨時間'], [5.2, '清晨'], [12, '正午'], [19, '黃昏'], [23.4, '星夜']], () => g.hourSel, v => g.setHour(v));
+    this.row(settings, '鏡頭', [['chase', '跟隨'], ['first', '第一人稱'], ['orbit', '環繞']], () => g.cam.mode, v => g.setCam(v));
+    this.row(settings, '畫質', [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); });
+    const auto = this.rows[4].bs[0]; auto.setAttribute('aria-label', '自動'); auto.setAttribute('aria-describedby', 'actual-quality');
+    this.quality = h('small', 'current', auto); this.quality.id = 'actual-quality';
+    this.row(audio, '聲音', [[true, '開'], [false, '關']], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); });
+    const track = this.row(audio, '配樂', [[true, '開'], [false, '關']], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); });
+    this.mute = h('small', 'mute', track, '聲音已關');
+    const actions = h('div', 'row act', panel);
+    const guide = () => {
+      g.toggleMenu(false);
+      if (g.mode === 'journey') g.back(true);
+      else { if (g.mode !== 'roam') g.setMode('roam'); g.guide(); }
+    };
+    this.acts = [['繼續騎', () => g.toggleMenu(false)], ['找下一道光', guide],
+      ['相片模式', () => { g.toggleMenu(false); g.togglePhoto(); }],
+      ['從頭開始', () => this.restart()],
+      ['送貨簿', () => g.extras.book.open()]].map(([t, f]) => {
+      const b = h('button', '', actions, t); b.onclick = f; return b;
+    });
+    this.acts[4].className = 'ex-entry';
+    this.nav.push(this.acts);
+    this.menuHelp = h('div', 'help', panel); this.menuHelp.setAttribute('role', 'status');
+    this.menuHelp.id = 'menu-note'; this.acts[3].setAttribute('aria-describedby', this.menuHelp.id);
+    this.nav.forEach((row, y) => row.forEach((b, x) => {
+      const select = () => {
+        if (this.at?.[0] === y && this.at[1] === x) return;
+        this.at = [y, x]; this.mark();
+      };
+      b.onfocus = select;
+      // 有些觸控瀏覽器不讓按鈕在點按後保有焦點。
+      b.addEventListener('click', select, true);
+    }));
+    this.root.addEventListener('pointerdown', e => { g.input.device = e.pointerType === 'touch' ? 'touch' : 'key'; }, true);
+    addEventListener('keydown', e => this.menuKey(e), true);
+  }
+  sync() {
+    const g = this.g;
+    for (const r of this.rows) {
+      const c = r.cur();
+      r.bs.forEach(b => {
+        b.classList.toggle('on', b._v === c); b.setAttribute('aria-pressed', String(b._v === c));
+      });
+    }
+    this.quality.textContent = g.qSel === 'auto' ? ({ high: '高', mid: '中', low: '低' })[g.qNow] : '';
+    this.mute.hidden = g.sound.on || !g.sound.music;
+    TRIALS.forEach((t, i) => {
+      const b = g.bestOf(t.id); this.tbs[i].textContent = b ? '最佳 ' + fmt(b.time) : '還沒騎過';
+    });
+  }
+  hide(hidden) {
+    // 隱藏時也移除鍵盤焦點，避免 Enter 又點一次看不見的選貨鈕。
+    if (this.root.inert !== hidden) {
+      if (hidden && this.root.contains(document.activeElement)) document.activeElement.blur();
+      this.root.inert = hidden;
+    }
+    this.root.classList.toggle('off', hidden);
+  }
+  setMenu(on) {
+    const g = this.g, mb = this.menuBtn, d = g.story.dl;
+    this.menuOn = on;
+    this.menu.classList.toggle('show', on); this.root.classList.toggle('menu-on', on);
+    this.hide(!!g.hideUI && !on);
+    mb.inert = !(on || g.state === 'ride' && !g.hideUI);
+    mb.classList.toggle('visible', !mb.inert);
+    mb.setAttribute('aria-expanded', String(on)); mb.setAttribute('aria-label', on ? '關閉選單' : '選單');
+    this.paper.inert = on || !this.paper.classList.contains('show');
+    this.cancelRestart(); this.at = null;
+    if (!on) { this.mark(); if (this.root.contains(document.activeElement)) document.activeElement.blur(); return; }
+    this.sync();
+    this.place.textContent = g.story.on ? `順風行　第${NUM[d.n]}趟　${d.good.name}`
+      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '自由騎　' + duration(g.jn.t)
+      : `漫遊　${g.stage} / ${PLACES.length}`;
+    this.acts[1].textContent = g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
+    this.acts[1].disabled = g.story.on && d.st === 'order';
+    this.groups.scrollTop = 0;
+    this.showControls();
+    this.move(0, 0);
+  }
+  showControls() {
+    const device = this.menuDevice = this.g.input.device;
+    this.controls = { touch: '左側滑動轉彎　右側按住踩踏、下拉煞車', pad: '十字鍵移動　A 選擇　B 返回' }[device] || '方向鍵移動　Enter 選擇　Esc 返回';
+    if (!this.sure) this.menuHelp.textContent = this.controls;
+  }
+  setPhoto(on) {
+    // 隱藏騎乘資訊後，仍要看得到相機操作。退出時回到原來的顯示狀態。
+    if (on) { this.rideHidden = this.g.hideUI; this.g.hideUI = false; }
+    else this.g.hideUI = this.rideHidden;
+    this.hide(!!this.g.hideUI);
+    this.root.classList.toggle('photo-on', on);
+    this.paper.inert = on || !this.paper.classList.contains('show');
+    this.photoBar.show(on);
+    if (!on) {
+      this.gridL.classList.remove('show'); this.foc.classList.remove('show');
+      this.g.fx.beams.forEach(b => { b.m.material.visible = true; });
+    }
+  }
+  syncPhoto(s, mark) {
+    this.photoBar.sync(s); this.gridL.classList.toggle('show', !!s.grid);
+    if (!mark) return;
+    const f = this.foc; f.style.left = s.x * 100 + '%'; f.style.top = (1 - s.y) * 100 + '%';
+    f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); this.focusTime = .68;
+  }
+  // 收據、對話及暫停時不花掉教學時間。限時動作與目前車況優先。
   action(text = '', t = 0) {
-    this.hq.length = 0; this.hT = t; this.turnTip = null;
-    this.hint.classList.remove('two'); this.hint.classList.toggle('show', !!text);
-    this.hint.textContent = text;
+    this.hq.length = 0; this.hT = t; this.turnTip = false; this.roadTip = null;
+    this.tutorial = null; this.prompt(text);
+  }
+  turnText() {
+    const k = this.g.input.device;
+    return k === 'touch' ? '選單裡按「回到路上」轉正' : '按 ' + (k === 'pad' ? 'B' : 'R') + ' 把車轉回去';
   }
   turn() {
-    const k = this.g.input.device;
-    this.action(k === 'touch' ? '選單裡按「回到路上」轉正' : '按 ' + (k === 'pad' ? 'B' : 'R') + ' 把車轉回去', 3.4);
-    this.turnTip = this.hint.textContent;
+    this.action(this.turnText(), 3.4);
+    this.turnTip = true;
   }
-  // 同一句話三種寫法：鍵盤、觸控、手把；這種裝置沒有的動作就留空，不會顯示
-  tip(id, key, touch, t = 3.6, pad = key) { const s = this.seen ??= {}, x = { touch, pad }[this.g.input.device] ?? key; if (s[id] || !x) return; s[id] = 1; this.hq.push([x, t]); }
-  say(t, sec = 3.4, sub = '', low = false) { this.toast.classList.toggle('low', low); this.toast.innerHTML = ''; h('div', '', this.toast, t); if (sub) h('small', '', this.toast, sub); this.toast.classList.add('show'); this.tT = sec; }
-  // 訂單：一張小紙條，夾在畫面左邊；出發就收起來
-  slip(o) { const P = this.paper; P.inert = !o; if (!o) { P.classList.remove('show'); return; } P.innerHTML = ''; P.className = 'slip show'; h('small', '', P, '順風行　' + o.head); h('b', o.main.length>6?'long':'', P, o.main); h('span', '', P, o.unit); if (o.note) for (const t of [].concat(o.note)) h('p', '', P, t); if (o.rules) { const r = h('ol', '', P); o.rules.forEach(t => h('li', '', r, t)); } if (o.par) h('div', 'term', P, '早到　' + duration(o.par) + '前送到\n貨要有七成完好');
-    if (o.requested) h('p','asked',P,'請同一個人送');
-    if (o.picks?.length > 1) { const w = h('div', 'pick', P); o.picks.forEach(i => { const b = h('button', o.pick === i ? 'on' : '', w, ['照單', '多載一袋', '鋪羊毛氈'][i]); b.onclick = e => { e.stopPropagation(); this.g.story.pick(i); }; }); } h('em', '', P, o.go); }
-  // 收據：蓋章、貨的狀況、付來的雨
-  receipt(o) {
-    const P = this.paper; P.inert = false; P.innerHTML = ''; P.className = 'slip show paid';
-    h('small', '', P, '順風行　' + o.head); h('b', '', P, o.main);
-    h('span', '', P, o.state + (o.late ? '，遲了' : ''));
-    if (o.t != null) h('div', 'term', P, duration(o.t) + '　完好 ' + Math.floor(o.q * 100 + 1e-8) + '%');
-    const d = h('div', 'drops', P);
-    for (let i = 0; i < 6; i++) h('i', i < o.drops ? 'on' : '', d);
-    h('div','pay',d,o.early ? '今晚多下雨' : '今晚的雨');
-    if (o.tip) h('p', 'tip', P, '小費　' + o.tip + '，下趟換上');
-    h('u', '', P, o.early ? '早到' : '已收');
+  lookUp(fly, left) {
+    // 越過白石線時手指可能還按在煞車上。依交割當下的狀態提示，不代替玩家放開。
+    // 看清窗口後才收掉，鏡頭回到石桌才再顯示。短按、改用別的裝置時仍能讀按法。
+    if (fly.look > (this.promptText ? .8 : .3) || (left < .75 && this.hT <= 0)) {
+      if (this.promptText) this.action();
+      return;
+    }
+    const key = { touch: '畫面', pad: ' A' }[this.g.input.device] || '空白鍵';
+    const text = (fly.ready ? '' : '放開再') + '按住' + key + '，抬頭看';
+    if (text !== this.promptText || this.hT <= 0) this.action(text, left);
   }
+  pedal() {
+    this.tip('go', 'W 踩踏　A D 轉彎　S 煞車', '左側滑動轉彎|右側按住踩踏', 3.6, 'RT 踩踏　左搖桿轉彎　LT 煞車');
+  }
+  tip(id, key, touch, t = 3.6, pad = key) {
+    const s = this.seen ??= {};
+    if (s[id] || !({ touch, pad }[this.g.input.device] ?? key)) return;
+    s[id] = 1;
+    this.hq.push([key, t, touch, pad]);
+  }
+  prompt(text) {
+    const e = this.hint;
+    e.classList.toggle('show', !!text);
+    if (this.promptText === text) return;
+    this.promptText = text;
+    if (!text) return;
+    const split = text.includes('|');
+    e.classList.toggle('two', split); e.textContent = split ? '' : text;
+    if (split) for (const t of text.split('|')) h('span', '', e, t);
+  }
+  hints(dt, g, active) {
+    if (this.turnTip) {
+      if (!g.jn.city.across || g.W3.zone !== 'city' || g.phys.crash) this.action();
+      else this.prompt(this.turnText());
+    }
+    if (this.hT > 0 && !this.tutorial) {
+      this.hT -= dt;
+      if (this.hT > 0) return;
+      this.turnTip = false;
+    }
+    if (!active) { this.prompt(''); return; }
+    if (g.story.on && g.story.dl.st === 'paid') { this.prompt(''); return; }
+    if (this.contextHelp) { this.prompt(this.contextHelp); return; }
+    if (this.info.msg || this.info.time || this.tT > 0) { this.prompt(''); return; }
+    // 第二次復位或騎離原地就不再提示。距離沿用 Journey.respawn 的 8 公尺。
+    const spot = this.roadTip;
+    if (spot) {
+      if (g.jn.last !== spot || g.jn.st !== 'down' || g.jn.t - spot.t >= 3.2 ||
+          Math.hypot(g.phys.x - spot.x, g.phys.z - spot.z) >= 8) this.roadTip = null;
+      else {
+        const k = g.input.device;
+        this.prompt(k === 'touch' ? '選單裡可以回到草徑' : '再按一次 ' + (k === 'pad' ? 'B' : 'R') + '，回到草徑');
+        return;
+      }
+    }
+    if (g.extras.rides.active) { this.prompt(''); return; }
+    if (this.hT <= 0) {
+      this.tutorial = this.hq.shift();
+      if (!this.tutorial) { this.prompt(''); return; }
+      this.hT = this.tutorial[1];
+    }
+    const [key, , touch, pad] = this.tutorial;
+    const text = ({ touch, pad }[g.input.device] ?? key);
+    this.prompt(text);
+    this.hT = text ? this.hT - dt : 0;
+  }
+  say(t, sec = 3.4, sub = '', low = false) {
+    this.toast.classList.toggle('low', low);
+    this.toast.replaceChildren(); h('div', '', this.toast, t);
+    this.toastDevice = this.g.input.device;
+    this.toastText = typeof sub === 'function' ? sub : null;
+    if (sub) this.subtitle = h('small', '', this.toast, this.toastText ? sub(this.toastDevice) : sub);
+    this.toast.classList.add('show'); this.tT = sec;
+  }
+  trialResult(time, best) {
+    const gap = time - best, diff = Math.abs(gap);
+    const result = best == null ? '第一筆紀錄' : !gap ? '追平最佳時間' :
+      (gap < 0 ? '新的最佳時間，快' : '慢') + (diff < .005 ? '不到 0.01 秒' : '了 ' + diff.toFixed(2) + ' 秒');
+    this.say(fmt(time), 9, device => result + '　' +
+      ({ touch: '從選單可以再騎一次', pad: 'B 再騎一次' }[device] || 'R 再騎一次　Esc 換路線'));
+  }
+  slip(o) { this.ticket.slip(o); }
+  receipt(o) { this.ticket.receipt(o); }
   speak(q) {
     const [, who, text, from] = q || [];
     if (this.lastWords === text) return;
@@ -74,23 +354,100 @@ export class UI {
     if (t >= 0 && this.skip.textContent !== skip) this.skip.textContent = skip;
   }
   line(t, sec, card = false) { this.ln.classList.toggle('chapter', card); this.ln.textContent = t; this.ln.classList.add('show'); this.lT = sec; }
-  drawRings(g, ride) { const F = { true: null, false: null }; if (ride && g.input.device === 'touch') for (const t of g.input.touch.ids.values()) F[t.left] ??= t; [F.true, F.false].forEach((t, i) => { const q = this.rings[i], on = !!t && !this.menuOn; if (q.on !== on) { q.on = on; q.e.classList.toggle('on', on); } if (!on) return; if (!q.dim && g.phys.dist > 260) { q.dim = 1; q.e.classList.add('dim'); } const X = Math.max(-34, Math.min(34, (t.x - t.x0) * .55)), Y = Math.max(-34, Math.min(34, (t.y - t.y0) * .55)); q.e.style.transform = `translate(${t.x0}px,${t.y0}px)`; q.i.style.transform = i ? `translate(0,${Y}px)` : `translate(${X}px,0)`; }); }
+  drawRings(g, ride) {
+    const touch = g.input.touch;
+    let left, right;
+    if (ride && g.input.device === 'touch') for (const t of touch.ids.values()) {
+      if (t.left) left ??= t;
+      else right ??= t;
+    }
+    for (let i = 0; i < this.rings.length; i++) {
+      const q = this.rings[i], t = i ? right : left;
+      if (q.on !== !!t) { q.on = !!t; q.e.classList.toggle('on', !!t); }
+      if (!t) continue;
+      q.e.classList.toggle('dim', g.phys.dist > 260);
+      // 手指落在車身附近時淡化回饋，原點和實際轉向、踩踏的手勢仍一致。
+      const middle = Math.abs(t.x0 - innerWidth / 2) < Math.min(100, innerWidth * .2);
+      q.e.classList.toggle('soft', middle && t.y0 > innerHeight * .4);
+      q.e.classList.toggle('brake', !!i && !!touch.brake);
+      q.e.classList.toggle('pedal', !!i && !!touch.pedal);
+      const delta = Math.max(-28, Math.min(28, (i ? t.y - t.y0 : t.x - t.x0) * .5));
+      q.e.style.transform = `translate(${t.x0}px,${t.y0}px)`;
+      q.i.style.transform = i ? `translate(0,${delta}px)` : `translate(${delta}px,0)`;
+    }
+  }
+  speed(dt, g, active) {
+    if (!active || g.story.on) { this.hud.classList.remove('show'); return; }
+    const p = g.phys;
+    const sv = p.onF || p.onR ? Math.abs(p.vf) : Math.hypot(p.vx, p.vz);
+    this.sv ??= sv;
+    this.sv = Math.abs(sv - this.sv) > 6 ? sv : this.sv + (sv - this.sv) * (1 - Math.exp(-9 * dt));
+    const v = Math.round(this.sv * 3.6);
+    const show = v > 2;
+    this.hud.classList.toggle('show', show);
+    if (!show) return;
+    if (v !== this.last) { this.spd.textContent = v; this.last = v; }
+    const f = Math.round((p.flow || 0) * 50) / 50;
+    if (f !== this.lastF) {
+      this.flow.style.transform = `scaleX(${f})`; this.flow.style.opacity = f > .04 ? .35 + .55 * f : 0; this.lastF = f;
+    }
+  }
+  titleInfo(g) {
+    this.title.classList.toggle('show', !g.hideUI && g.state === 'title');
+    if (g.state !== 'title') return;
+    const name = g.trip0 ? g.story.name() : '', device = g.input.device;
+    // 自由騎乘有舊進度時，Enter 和手把 Y 會接續，不能說任意鍵。
+    const s = name ? ({ touch: '點一下畫面，接續', pad: '按任意鈕，接續' }[device] || '按任意鍵，接續') + name
+      : g.trip ? ({ touch: '點空白處從山頂出發', pad: '按 A 從山頂出發' }[device] || '按 W 從山頂出發')
+      : { touch: '點一下畫面開始', pad: '按任意鈕開始' }[device] || '按任意鍵或點一下開始';
+    if (s !== this.sT) this.start.textContent = this.sT = s;
+    const r = g.trip ? `接續上次：${g.tripName()}` + ({ touch: '', pad: '　Y' }[device] ?? '　Enter') : '';
+    if (r !== this.rT) { this.res.textContent = this.rT = r; this.res.classList.toggle('on', !!r); }
+  }
   update(dt, g) {
-    // 車停在收貨窗時，手還在螢幕上也先收起觸控圈，不要蓋住箱子和客人的手。
-    const handoff = g.W3.zone === 'city' && !!g.jn.city.meet;
-    this.root.classList.toggle('touchRide', g.input.device === 'touch' && g.state === 'ride');
-    this.root.classList.toggle('paperOn', this.paper.classList.contains('show'));
-    if (this.lT > 0 && (this.lT -= dt) <= 0) this.ln.classList.remove('show'); this.root.classList.toggle('talking', this.caption.classList.contains('show')); this.bellB.classList.toggle('on', g.input.device === 'touch' && g.state === 'ride' && !this.menuOn); this.bellB.style.opacity = (g.W3.zone === 'city' ? g.jn.city.bell > 4.45 : g.story?.cool > 0) ? .3 : .8; const ph = g.phys, sv = ph.onF || ph.onR ? Math.abs(ph.vf) : Math.hypot(ph.vx, ph.vz); this.sv = Math.abs(sv - (this.sv ?? sv)) > 6 ? sv : (this.sv ?? sv) + (sv - (this.sv ?? sv)) * (1 - Math.exp(-9 * dt)); const v = Math.round(this.sv * 3.6), st = g.state; if (v !== this.last) { this.spd.textContent = v; this.last = v; } { const f = Math.round((ph.flow || 0) * 50) / 50; if (f !== this.lastF) { this.flow.style.transform = `scaleX(${f})`; this.flow.style.opacity = f > .04 ? .35 + .55 * f : 0; this.lastF = f; } } const ride = st === 'ride' && !g.hideUI; this.root.classList.toggle('off', !!g.hideUI); this.hud.style.opacity = ride && !handoff && !this.paper.classList.contains('show') ? (v > 1 ? .8 : .25) : 0; this.dots.style.opacity = ride && g.dotT > 0 && g.mode === 'roam' ? .9 : 0; this.dot.forEach((d, i) => d.classList.toggle('on', g.fx.beacons[i].done)); this.title.classList.toggle('show', st === 'title' && !g.hideUI); if (st === 'title') { const N = g.trip0 ? g.story.name() : '', s = N ? ({ touch: '點一下畫面，接續', pad: '按任意鈕，接續' }[g.input.device] || '按任意鍵，接續') + N : { touch: '點一下畫面開始', pad: '按任意鈕開始' }[g.input.device] || '按任意鍵開始'; if (s !== this.sT) this.start.textContent = this.sT = s; const r = g.trip ? `接續上次：${g.tripName()}` + ({ touch: '', pad: '　Y' }[g.input.device] ?? '　Enter') : ''; if (r !== this.rT) { this.res.textContent = this.rT = r; this.res.classList.toggle('on', !!r); } } this.drawRings(g, ride && !handoff);
-    // 開場、收據、回望不能開選單。隱藏的按鈕也不能攔下點一下略過或開始的手勢。
+    if (this.menuOn && this.menuDevice !== g.input.device) this.showControls();
+    if (this.focusTime > 0 && (this.focusTime -= dt) <= 0) this.foc.classList.remove('show');
+    if (this.menuOn || g.state === 'photo') return;
+    const touch = g.input.device === 'touch', ride = g.state === 'ride' && !g.hideUI;
+    const handoff = g.W3.zone === 'city' && g.jn.city.locked;
+    const paper = this.paper.classList.contains('show'), talking = this.caption.classList.contains('show');
+    const active = ride && !handoff && !paper && !talking && !g.jn.catchT;
+    const ready = active && !g.phys.crash;
+    this.hide(!!g.hideUI);
+    this.root.classList.toggle('touchRide', touch && ride);
+    this.root.classList.toggle('shipping', g.story.on);
+    this.root.classList.toggle('racing', !!g.trial);
+    this.root.classList.toggle('paperOn', paper);
+    if (paper) this.ticket.controls();
+    this.root.classList.toggle('talking', talking);
+    if (this.lT > 0 && (this.lT -= dt) <= 0) this.ln.classList.remove('show');
+    if (this.tT > 0 && (this.tT -= dt) <= 0) this.toast.classList.remove('show');
+    if (this.tT > 0 && this.toastText && this.toastDevice !== g.input.device) {
+      this.toastDevice = g.input.device;
+      this.subtitle.textContent = this.toastText(this.toastDevice);
+    }
+    this.bellB.classList.toggle('on', touch && ride && !handoff && !g.phys.crash);
+    this.bellB.classList.toggle('cool', g.W3.zone === 'city' ? g.jn.city.bell > 4.45 : g.story.cool > 0);
+    this.contextHelp = ready ? this.info.help(g, dt) : '';
+    this.immediate = this.contextHelp || (this.hT > 0 && !this.tutorial);
+    this.info.update(g, dt, active);
+    this.speed(dt, g, ready);
+    this.dots.classList.toggle('show', ride && g.dotT > 0 && g.mode === 'roam');
+    this.dot.forEach((d, i) => d.classList.toggle('on', g.fx.beacons[i].done));
+    this.titleInfo(g);
+    this.drawRings(g, ready && (!g.story.on || g.story.dl.st !== 'paid'));
+    // 畫面被藏起來時不攔截點一下略過、抬頭看或開始的手勢。
     if (this.menuBtn.inert === ride) this.menuBtn.inert = !ride;
-    this.menuBtn.style.opacity = !ride ? 0 : g.input.device === 'touch' ? .85 : .5;
-    if (this.turnTip) {
-      if (this.hint.textContent !== this.turnTip) this.turnTip = null;
-      else if (g.W3.zone !== 'city' || !g.jn.city.across || !this.hT) {
-        this.hT = 0; this.turnTip = null; this.hint.classList.remove('show');
+    this.menuBtn.classList.toggle('visible', ride);
+    this.hints(dt, g, ready);
+    if (g.extras.rides.active) {
+      const meter = g.extras.rides.hud;
+      const covered = !!(this.promptText || this.info.msg || this.tT > 0);
+      if (covered !== this.meterCovered) {
+        this.meterCovered = covered;
+        meter.classList.toggle('covered', covered);
       }
     }
-    if (this.hT > 0) { this.hT -= dt; if (this.hT <= 0) this.hint.classList.remove('show'); } else if (this.hq.length && ride && !this.menuOn) { const [t, s] = this.hq.shift(); const two = t.split('|'); this.hint.textContent = two[1] ? '' : t; this.hint.classList.toggle('two', !!two[1]); if (two[1]) two.forEach(x => h('span', '', this.hint, x)); this.hint.classList.add('show'); this.hT = s; } if (this.tT > 0) { this.tT -= dt; if (this.tT <= 0) this.toast.classList.remove('show'); }
     const tr = g.trial; this.time.style.opacity = g.trial && ride ? 1 : 0; const cn = tr?.state === 'count' ? Math.ceil(tr.c) + '' : tr?.state === 'run' && tr.t < .9 ? '出發' : ''; if (this.cs !== cn) { this.cs = cn; if (cn) this.cnt.textContent = cn; this.cnt.classList.toggle('show', !!cn && ride); } if (tr) { const s = fmt(tr.t); if (this.ts !== s) { this.tb.textContent = s; this.ts = s; } const run = tr.state === 'run', gp = run && tr.gap != null && tr.t > 2 ? tr.gap : null, gs = gp == null ? '' : Math.abs(gp) < .05 ? '並肩' : (gp < 0 ? '快 ' : '慢 ') + Math.abs(gp).toFixed(1) + ' 秒', s2 = (run ? '剩 ' + Math.round(tr.left / 5) * 5 + ' 公尺' : ''); if (this.t2 !== s2) { this.ts2.textContent = s2; this.t2 = s2; } if (this.t3 !== gs) { this.tgap.textContent = gs; this.t3 = gs; this.tgap.className = gp < 0 ? 'up' : ''; } this.time.classList.toggle('up', gp != null && gp < 0); }
   }
 }

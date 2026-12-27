@@ -54,6 +54,9 @@ export class CityWorld {
     g.scene.add(this.group);
     this.u = { uRooms: { value: new THREE.Vector4(c.hall, c.garden, c.south+30, c.deck) },
       uGuide: { value: new THREE.Vector4(0, -1, 0, 0) }, uLoad: { value: new THREE.Vector4() }, uWheel: { value: new THREE.Vector4() } };
+    this.u.uHeart=g.sky3.u.uHeart;
+    this.u.uStill=g.sky3.u.uStill;
+    this.u.uMistSize={value:new THREE.Vector2(1280,720)};
     this.u.uHoist={value:new THREE.Vector4(c.len,c.top,c.bottom,0)};
     this.u.uShades={value:c.shades.map(a=>new THREE.Vector4(a.s,a.l,a.h,1))};
     this.u.tInk={value:null};
@@ -170,6 +173,7 @@ export class CityWorld {
     U.uSouth.value.set(port.x,port.z,port.w,group.visible && this.lift?port.d:-100);
     if (group.visible) {
       const s = c.s, f = c.parts[0], d = W.story ? smooth(0, 1, c.door) : 1;
+      this.u.uMistSize.value.set(g.P.W,g.P.H);
       for(const a of c.shades)this.u.uShades.value[a.i].w=+(a.rank<lit);
       this.u.uLoad.value.set(log?.[1]?.q ?? 1, log?.[2]?.more ? 1:0, log?.[0]?.q ?? 1, log?.[3]?.q ?? 1);
       this.u.uWheel.value.set(p.x, p.z, Math.sin(p.yaw), -Math.cos(p.yaw));

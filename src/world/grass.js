@@ -27,7 +27,7 @@ void main(){
  /* 前晚多下雨，山上草尖還有水，長得高一些。按實際山坡位置漸變，不影響島面。 */
  H*=1.+.17*uDew*smoothstep(510.,900.,p.y)*(1.-path);
  float kind=r2.y;float stalk=step(.965-.05*spc.y,kind)*(1.-path)*step(.22,cv.b)*step(20.+14.*r2.w,dist);float weed=step(kind,.045)*(1.-path);H*=1.+stalk*.55;H*=1.-weed*.35;H*=1.+.45*smoothstep(320.,800.,dist);
- vec3 N0=groundN(p);keep*=smoothstep(.30,.85,dist);float wd=shoreD(p)+(tk-.5)*2.6+(r2.x-.5)*.7;if((wd<.60&&r2.y<.94)||shoreD(p)<.0)keep=0.;H*=mix(.40,1.,smoothstep(.7,3.4,wd));if(rockK(p,1.-N0.y-.2*(1.-smoothstep(3.,6.,shoreD(p))),dist)>.10+.55*r2.w*r2.w||bare>.12+.75*r2.w)keep=0.;
+ vec3 N0=groundN(p);keep*=smoothstep(.30,.85,dist);vec3 zone=groundZone(p);float wd=zone.x+(tk-.5)*2.6+(r2.x-.5)*.7;if((wd<.60&&r2.y<.94)||zone.x<.0)keep=0.;H*=mix(.40,1.,smoothstep(.7,3.4,wd));if(rockK(p,1.-N0.y-.2*(1.-smoothstep(3.,6.,zone.x)),dist)>.10+.55*r2.w*r2.w||bare>.12+.75*r2.w)keep=0.;
  if(keep<=0.){gl_Position=vec4(2,2,2,1);return;}
  vec4 tr=vec4(0);vec2 tc=abs(p-uTramp.xy);float inT=1.-smoothstep(${TR_S / 2 - 4}.,${TR_S / 2 - 1}.,max(tc.x,tc.y));if(inT>0.){tr=textureLod(tTramp,p*uTramp.z,0.);tr.z*=inT;}
  float fold=sat(tr.z)*mix(.25,1.,smoothstep(.10,.30,cv.b));/* 短草壓不出明顯的痕 */{/* 騎過的線：草順著下坡倒平，葉面朝上；騎多了才磨短、露土 */float wk=wkp,lay=smoothstep(.05,.32,wk)*(1.-.5*smoothstep(.62,.92,wk));if(lay>.01){vec2 ld=normalize(normalize(N0.xz+vec2(1e-3,2e-3))+(r2.xz-.5)*.9);tr.xy=mix(tr.xy,ld*.9,lay*(1.-sat(tr.z)));fold=max(fold,lay*.88);H=max(H,mix(H,.12+.15*r2.x,lay*smoothstep(.10,.30,cv.b+.20)));}}if(fold>.01){/* 倒伏的草：順著倒的方向看是亮的葉面，迎著看是暗的葉背 */vec2 lv=normalize(p-uCam.xz+1e-3);col=mix(col,dot(col,vec3(.35,.5,.15))*vec3(1.22,1.16,.80),fold*.45)*(1.+fold*(.14+.42*dot(tr.xy,lv)));}
@@ -36,7 +36,7 @@ void main(){
  float g=gust(p);float lean=.20+.62*r2.w*r2.w+.24*ch.y+weed*.5-stalk*.2+.45*(1.-r2.x)*r.x;lean*=1.-.55*ru;
  vec2 bend=fc*lean;float fl=sin(uTime*(3.2+2.*r.z)+r.w*40.+dot(p,uWind.xy)*1.7);
  bend+=uWind.xy*uWind.z*(.10+.95*g*g+.06*fl*(.4+g))*(1.-.5*weed)*(.55+H);
- bend=mix(bend,tr.xy*2.6+f*.25,fold);H*=(1.-.35*fold)*(1.-.82*sat(tr.w-1.));
+ bend=mix(bend,tr.xy*2.6+f*.25,fold);H*=(1.-.38*fold-.26*sat(tr.w))*(1.-.82*sat(tr.w-1.));
  float bl=length(bend);float a=atan(bl)*1.18;vec2 bd2=bend/max(bl,1e-4);
  float t=position.y;vec3 up=normalize(mix(vec3(0,1,0),N0,.45));
  // 二次曲線的草葉：下半挺、上半垂，長度大致不變；壓倒時整根貼地
@@ -47,7 +47,7 @@ void main(){
  vec3 vd=normalize(uCam-c);vec3 side=normalize(vec3(-f.y,0,f.x)+1e-4);vec3 sv=normalize(cross(tan_,vd));sv*=sign(dot(side,sv)+1e-4);side=normalize(mix(side,sv,.35+.55*smoothstep(8.,40.,dist)));vec3 off=side*w+sv*max(0.,mw-w*dot(side,sv));
  vec3 wp=c+off*position.x*keep;wp=mix(vec3(p.x,gh-.05,p.y),wp,keep);
  vec3 n=normalize(cross(side,tan_));if(dot(n,vd)<0.)n=-n;
- vW=wp;vN=n;vTan=side;float gfar=smoothstep(12.,70.,dist);col=mix(col,dot(col,vec3(.35,.5,.15))*vec3(1.16,1.18,.86),g*.30);col*=(1.+.66*(g-.42)*mix(.45,1.,gfar))*mix(1.,mix(.60,1.30,tk),mix(.45,1.,gfar));{/* 四十公尺外花就小到看不見了：先讓一部分草葉的上半帶花色，兩百公尺外再整片上色 */float fk=smoothstep(200.,420.,dist),fm=smoothstep(35.,95.,dist)*(1.-fk);if(fk+fm>0.&&cv.a>.2){vec4 fc=bloomC(p,cv.a);col=mix(col,fc.rgb*.62,fc.a*fk);float pick=step(fract(r2.w*13.7),fc.a*1.05);col=mix(col,fc.rgb*1.05,pick*fm*smoothstep(.30,.75,t));}}/* 花海的遠色，跟地表同一套 */vC=vec4(col,dry);vA=vec4(position.x,t,H,dist);vR=vec4(r2.xyz,stalk+weed*2.);
+ vW=wp;vN=n;vTan=side;float gfar=smoothstep(12.,70.,dist);col=mix(col,dot(col,vec3(.35,.5,.15))*vec3(1.16,1.18,.86),g*.30);col*=(1.+.66*(g-.42)*mix(.45,1.,gfar))*mix(1.,mix(.60,1.30,tk),mix(.45,1.,gfar));{/* 四十公尺外花就小到看不見了：先讓一部分草葉的上半帶花色，兩百公尺外再整片上色 */float fk=smoothstep(200.,420.,dist),fm=smoothstep(35.,95.,dist)*(1.-fk);if(fk+fm>0.&&cv.a>.2){vec4 fc=bloomC(p,cv.a);col=mix(col,fc.rgb*.62,fc.a*fk);float pick=step(fract(r2.w*13.7),fc.a*1.05);col=mix(col,fc.rgb*1.05,pick*fm*smoothstep(.30,.75,t));}}/* 花海的遠色，跟地表同一套 */vC=vec4(col,dry);vA=vec4(position.x,t,wetGrass(zone.z,wkp),dist);vR=vec4(r2.xyz,stalk+weed*2.);
  float near=1.-smoothstep(12.,55.,dist);vAmb=ambient(normalize(mix(vec3(0,1,0),n,.35)));vR.w+=0.;
  vCol2=vec3(farShade(wp)*mix(1.,relief(wq,r8,r21),smoothstep(3.,14.,dist)*smoothstep(.10,.30,cv.b)),g,fold);
  gl_Position=keep<=0.?vec4(2,2,2,1):projectionMatrix*viewMatrix*vec4(wp,1.);}`;
@@ -61,15 +61,37 @@ void main(){float t=vA.y,dist=vA.w;vec3 v=normalize(uCam-vW),l=uSunDir;float far
  float ao=mix(.11,1.,pow(sat(t*1.12+.02),.90+.75*(1.-far)));ao=mix(ao,1.,far*.35+.38*mid)*(1.-.3*vCol2.z);
  float sh=vCol2.x*csm(vW,vec3(0,1,0),dist);sh*=mix(ao,1.,.14);
  float nl=dot(n,l);vec3 c=alb/PI*(max(nl,0.)*.85+.15)*uSunCol*sh;
- float vl=sat(dot(-v,l));vec3 tr=alb*vec3(.86,1.22,.46);c+=tr/PI*uSunCol*sh*(sat(-nl)*.55+.18+1.9*pow(vl,4.))*(1.-.80*uNight)*smoothstep(.05,.7,t)*.95;
- vec3 h=normalize(l+v);float sp=pow(sat(dot(n,h)),38.)*(.05+.95*pow(1.-sat(dot(v,h)),5.));/* 迎著低太陽時整片會亮成白的，像結霜：白天壓低、帶草色 */c+=uSunCol*mix(vec3(.80,1.,.52),vec3(1.),uNight)*sh*sp*mix(.20,1.7,uNight)*smoothstep(.2,.8,t)*(1.+vCol2.y+uWet*2.);
+ // 低角度的日光穿過薄葉。尖端與葉緣偏琥珀色，葉脈及背向太陽處留暗。
+ float vl=sat(dot(-v,l)),forward=sq(sq(vl));
+ float ante=smoothstep(.36,.91,vl),gold=uLeafLight.x*ante;
+ float edge=smoothstep(.14,.89,abs(vA.x))*(1.-far);
+ float thin=.76+.23*edge+.20*sq(t)+.13*(vR.y-.5)+.10*sat(-nl);
+ float tint=uLeafLight.y*ante*(.39+.33*t+.26*edge+.10*sat(-nl));
+ vec3 tr=alb*mix(vec3(.86,1.22,.46),vec3(1.32,1.015,.36),tint);
+ float back=mix(1.,thin,gold)*(1.-.21*smoothstep(.20,.44,l.y)*gold*forward);
+ c+=tr/PI*uSunCol*sh*(sat(-nl)*.55+.18+1.9*forward*back)*(1.-.80*uNight)*smoothstep(.05,.7,t)*.95;
+ vec3 h=normalize(l+v);
+ float sp=pow(sat(dot(n,h)),38.)*(.05+.95*pow(1.-sat(dot(v,h)),5.));
+ // 控制露珠正對陽光時的峰值，和夜裡的月色分開。
+ float shine=(1.+vCol2.y+uWet*2.)*(1.-gold*forward*(.26+.26*uWet));
+ c+=uSunCol*mix(vec3(.80,1.,.52),vec3(1.),uNight)*sh*sp*mix(.20,1.7,uNight)*smoothstep(.2,.8,t)*shine;
  if(uDew>0. && vW.z>520.){
    // 低處先變深，迎光面的草尖上留幾顆亮露珠。位置跟著每根草葉。
    float dew=uDew*smoothstep(520.,870.,vW.z), bead=smoothstep(.7,.95,t)*smoothstep(.74,.96,vR.y)*smoothstep(.38,.92,vR.z)*(1.-far);
    alb*=mix(vec3(1.),vec3(.71,1.03,1.36),dew);c*=mix(vec3(1.),vec3(.76,1.07,1.39),dew);
    c+=dew*(uSunCol*sh*.54+vAmb*.25)*bead*(.10+.90*pow(sat(dot(n,h)),2.));
  }
- c=glint(c);c+=alb*vAmb*ao*1.05*mix(.68,1.,vCol2.x);c+=pulse(vW.xz)*(dot(alb,vec3(.33))*vec3(.7)+alb*1.7)*t*t*t;oC=vec4(aerial(c,vW),1.);}`;
+ c=glint(c);c+=alb*vAmb*ao*1.05*mix(.68,1.,vCol2.x);
+ // 濕區的葉背深綠，幾根迎天光的葉緣有斷續的水光。一般陣雨只帶出較弱的反射。
+ if(vA.z+uRn>.015 && dist<72.){
+   float damp=smoothstep(.03,.82,vA.z);
+   float film=max(damp,.41*sqrt(uRn))*(1.-smoothstep(28.,72.,dist));
+   float sheen=smoothstep(.29,.92,t)*(.18+.82*sq(1.-sat(dot(n,v))))*(.51+.82*vR.z);
+   float bead=smoothstep(.63,.96,t)*smoothstep(.58,.97,vR.y)*smoothstep(.41,.94,vR.z);
+   c*=mix(vec3(1),vec3(.56,.68,.87),film*(1.-.40*uNight));
+   c+=vAmb*vec3(.80,.91,1.11)*film*(.049*sheen+.155*bead)*mix(.60,1.,vCol2.x);
+ }
+ c+=pulse(vW.xz)*(dot(alb,vec3(.33))*vec3(.7)+alb*1.7)*t*t*t;oC=vec4(aerial(c,vW),1.);}`;
 const FVS = /* glsl */`
 in vec4 iT;in vec2 aF;uniform float uTile,uMaxL,uPxA;out vec3 vW,vN;out vec4 vA;flat out vec3 vFc,vFd;out vec2 vS;
 void main(){int id=int(iT.z+.5)*16+int(position.z+.01);vec4 r=h4(uvec2(ivec2(floor(iT.xy/uTile+.5))+ivec2(1<<18))*uvec2(11u,5u)+uvec2(id*77,id*31));vec4 r2=h4(uvec2(uint(r.x*65535.),uint(r.w*65535.)+uint(id)));
@@ -142,7 +164,7 @@ function forbGeo() { const v = [], q = [], ix = []; for (let b = 0; b < 4; b++) 
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); g.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(q), 1)); g.setIndex(ix); return g; }
 export class Grass {
   constructor(r, data) {
-    this.r = r; this.data = data; this.group = new THREE.Group(); this.k = 1; this.nearR = 11; this.uNR = { value: 8.4 }; this.fr = new THREE.Frustum(); this.sp = new THREE.Sphere();
+    this.r = r; this.data = data; this.group = new THREE.Group(); this.k = 1; this.nearR = 11; this.uNR = { value: 8.4 }; this.projection = new THREE.Matrix4(); this.fr = new THREE.Frustum(); this.sp = new THREE.Sphere();
     const mk = (geo, tile, max, u, vs = VS, fs = FS) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); at.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iT', at); const m = new THREE.Mesh(geo, worldMat({ vs, fs, side: THREE.DoubleSide, uniforms: { uTile: { value: tile }, uDens: { value: D0 }, uFade0: { value: 1e5 }, uFade1: { value: 2e5 }, uIn0: { value: -2 }, uIn1: { value: -1 }, uMaxL: { value: 1 }, uPxA: { value: .001 }, uNR: this.uNR, ...u } })); m.frustumCulled = false; m.renderOrder = 10; this.group.add(m); return { m, at, tile, max, n: 0 }; };
     const L4 = D0 * 16 / BL; this.L4 = L4;
     this.a = mk(bladeGeo(9), 4, 14000, { uMaxL: { value: L4 }, uFade0: { value: 62 }, uFade1: { value: 82 } });
@@ -155,18 +177,75 @@ export class Grass {
     // 壓痕
     const o = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }; this.t0 = rt(TR_N, TR_N, o); this.t1 = rt(TR_N, TR_N, o); r.setRenderTarget(this.t0); r.setClearColor(0, 0); r.clear(); r.setRenderTarget(this.t1); r.clear(); U.tTramp.value = this.t0.texture; U.uTramp.value.set(1e6, 1e6, 1 / TR_S, 0); this.old = new THREE.Vector2(1e6, 1e6);
     this.seg = Array.from({ length: 4 }, () => new THREE.Vector4()); this.segA = Array.from({ length: 4 }, () => new THREE.Vector4());
-    this.mT = fsMat(/* glsl */`uniform sampler2D tP;uniform vec2 uC,uO;uniform float uDt;uniform vec4 uS[4],uSA[4];const float S=${TR_S}.;
-      vec2 wp(vec2 c){vec2 q=vUv*S;return q+floor((c-q)/S+.5)*S;}
-      void main(){vec2 p=wp(uC),o=wp(uO);vec4 t=texture(tP,vUv);if(distance(p,o)>1.)t=vec4(0);
-       t.z=max(0.,t.z-uDt*(t.z>.75?.008:.014));t.w=max(0.,t.w-uDt*.006); // 慢慢彈回；泥痕留更久
-       for(int i=0;i<4;i++){if(uSA[i].w<=0.)continue;vec2 a=uS[i].xy,b=uS[i].zw,e=b-a;float k=clamp(dot(p-a,e)/max(dot(e,e),1e-6),0.,1.);vec2 d=p-a-e*k;float D=length(d);float w=uSA[i].z;float sa=min(uSA[i].w,1.),gz=uSA[i].w-1.;float m=(1.-smoothstep(w*.55,w,D))*sa;if(m>t.z*.8){vec2 dir=normalize(uSA[i].xy+d/max(w,.01)*.55+1e-4);t.xy=mix(t.xy,dir,m);t.z=max(t.z,m);}float g=(1.-smoothstep(.022,.05,D))*step(uSA[i].z,.8);/* 身體壓過只倒草，不留泥痕 */t.w=max(t.w,g*sa);/* 鎖死的後輪把草皮刮開：w 超過 1 的部分 */if(gz>.02){float gg=gz*(1.-smoothstep(.05,.15,D));if(gg>.02)t.w=max(t.w,1.+gg);}}
-       oC=t;}`, { tP: { value: null }, uC: { value: new THREE.Vector2() }, uO: { value: new THREE.Vector2() }, uDt: { value: 0 }, uS: { value: this.seg }, uSA: { value: this.segA } });
+    this.recovery = 0;
+    this.mT = fsMat(/* glsl */`
+      uniform sampler2D tP;uniform vec2 uC,uLo,uHi;uniform float uDt;
+      uniform vec4 uS[4],uSA[4];
+      const float S=${TR_S}., pixel=S/${TR_N}.;
+      void main(){
+        vec2 p=vUv*S;
+        p+=floor((uC-p)/S+.5)*S;
+        vec4 t=texelFetch(tP,ivec2(gl_FragCoord.xy),0);
+        if(any(greaterThan(max(p-uLo,uHi-p),vec2(S*.5))))t=vec4(0);
+        t.zw=max(vec2(0),t.zw-uDt*vec2(t.z>.75?.03125:.015625,.015625));
+        // 貼圖裡絕大部分只需保留上一格，倒地滑行的騎士可能離車比較遠。
+        vec2 edge=abs(p-uC);
+        if(max(edge.x,edge.y)<(uSA[2].z>.5?18.:4.)){
+          for(int i=0;i<4;i++){
+            vec4 s=uSA[i];
+            if(s.w<=0.)continue;
+            vec2 a=uS[i].xy,e=uS[i].zw-a;
+            vec2 d=p-a-e*clamp(dot(p-a,e)/max(dot(e,e),1e-6),0.,1.);
+            float r=length(d),k=min(1.,s.w),slide=max(0.,s.w-1.);
+            float m=(1.-smoothstep(s.z*.43,s.z,r))*k;
+            if(m>t.z*.82){
+              vec2 dir=normalize(s.xy+(d/s.z)*(.68+.58*slide)+vec2(.0001));
+              t.xy=mix(t.xy,dir,m);t.z=max(t.z,m);
+            }
+            if(i<2){
+              // 輪胎寬度小於一個像素。用相鄰兩格的覆蓋量，跨格也留連續的痕。
+              float thin=1.-smoothstep(0.,pixel,r);
+              float wide=1.-smoothstep(.5*pixel,1.5*pixel,r);
+              t.w=max(t.w,k*mix(.87*thin,2.*wide,slide));
+            }
+          }
+        }
+        oC=t;
+      }`, { tP: { value: null }, uC: { value: new THREE.Vector2() }, uLo: { value: this.old.clone() }, uHi: { value: this.old.clone() }, uDt: { value: 0 }, uS: { value: this.seg }, uSA: { value: this.segA } });
   }
   stamp(i, x0, z0, x1, z1, dx, dz, w, s) { this.seg[i].set(x0, z0, x1, z1); this.segA[i].set(dx, dz, w, s); }
-  trample(x, z, dt) { const u = this.mT.uniforms; u.tP.value = this.t0.texture; u.uC.value.set(x, z); u.uO.value.copy(this.old); u.uDt.value = dt; pass(this.r, this.mT, this.t1); this.old.set(x, z);[this.t0, this.t1] = [this.t1, this.t0]; U.tTramp.value = this.t0.texture; U.uTramp.value.set(x, z, 1 / TR_S, Math.min(1, Math.max(0, (.9 - this.k) / .6)) /* 草疏的畫質：地面要補位 */); this.segA.forEach(s => s.w = 0); }
+  trample(x, z, dt) {
+    // 半精度每幀扣極小的量會隨幀率漂移，八分之一秒結算一次。
+    this.recovery += dt;
+    const step = Math.floor(this.recovery * 8 + 1e-6) * .125;
+    this.recovery -= step;
+    if (!step && !this.segA.some(s => s.w) && Math.abs(x - this.old.x) < 1 && Math.abs(z - this.old.y) < 1) return;
+    const u = this.mT.uniforms;
+    u.tP.value = this.t0.texture; u.uC.value.set(x, z); u.uDt.value = step;
+    // 草葉只讀到 47 m，環狀貼圖還留 1 m。記住這幾格的移動範圍，
+    // 全圖更新時清掉跨過任一邊界的痕跡，折返時也不會繞到車前。
+    const lo = u.uLo.value.min(this.old).min(u.uC.value), hi = u.uHi.value.max(this.old).max(u.uC.value);
+    const full = step > 0 || this.segA[2].z > .5 || hi.x - lo.x > .8 || hi.y - lo.y > .8;
+    // 回彈、遠摔、換區後，下一格也畫滿以同步兩張貼圖。
+    // 其餘只畫輪下 4 m 加前一格的移動量。跨接縫的那一軸放寬到兩端。
+    this.t1.scissorTest = !full && !this.syncTramp;
+    if (this.t1.scissorTest) {
+      const i = Math.floor((x / TR_S - Math.floor(x / TR_S)) * TR_N);
+      const j = Math.floor((z / TR_S - Math.floor(z / TR_S)) * TR_N);
+      const r = Math.ceil(5 * TR_N / TR_S), wrapX = i < r || i + r >= TR_N, wrapZ = j < r || j + r >= TR_N;
+      this.t1.scissor.set(wrapX ? 0 : i - r, wrapZ ? 0 : j - r, wrapX ? TR_N : 2 * r + 1, wrapZ ? TR_N : 2 * r + 1);
+    }
+    pass(this.r, this.mT, this.t1); this.old.set(x, z);
+    if (full) { lo.copy(this.old); hi.copy(this.old); }
+    this.syncTramp = full;
+    [this.t0, this.t1] = [this.t1, this.t0];
+    U.tTramp.value = this.t0.texture;
+    U.uTramp.value.set(x, z, 1 / TR_S, Math.min(1, Math.max(0, (.9 - this.k) / .6)));
+    this.segA.forEach(s => { s.z = s.w = 0; });
+  }
   hAt(x, z) { if (this.isle) { const h = this.isle.isleAt(x, z); if (h !== null) return h; } const i = (x + SIZE / 2) >> 1, j = (z + SIZE / 2) >> 1; if (i < 0 || j < 0 || i >= N || j >= N) return this.data.macro(x, z); return this.data.h[j * N + i]; }
   update(cam, H) {
-    const k = this.k, fr = this.fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), THREE.WebGLCoordinateSystem, cam.reversedDepth), sp = this.sp, cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; const px = 2 * Math.tan(cam.fov * Math.PI / 360) / H;
+    const k = this.k, fr = this.fr.setFromProjectionMatrix(this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), THREE.WebGLCoordinateSystem, cam.reversedDepth), sp = this.sp, cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; const px = 2 * Math.tan(cam.fov * Math.PI / 360) / H;
     const NR = this.uNR.value = k > .9 ? 8.4 : k > .4 ? 7 : 5.6; const dens = d => D0 * k * Math.pow(Math.min(1, NR / Math.max(d, .01)), 1.28); const { a, b, c, d: far, e, f, g: a2, p: fb, s: sd } = this, ALL = [a, a2, b, c, far, e, f, fb, sd]; for (const g of ALL) { g.n = 0; g.m.material.uniforms.uPxA.value = px; g.m.material.uniforms.uDens.value = D0 * k * (g === far ? .4 : 1); }
     const push = (g, x, z, n) => { const A = g.at.array; for (let i = 0; i < n && g.n < g.max; i++) { const o = g.n++ * 4; A[o] = x; A[o + 1] = z; A[o + 2] = i; } };
     const vis = (x, z, s) => { sp.center.set(x + s / 2, this.hAt(x + s / 2, z + s / 2) + .4, z + s / 2); sp.radius = s * .75 + .6; return fr.intersectsSphere(sp); };
@@ -177,9 +256,46 @@ export class Grass {
     const hid0 = (x, z, S, m) => { if (!ray(x + S / 2, z + S / 2)) return false; for (let i = 0; i <= m; i++) for (let j = 0; j <= m; j++) if (!ray(x + S * i / m, z + S * j / m)) return false; return true; };
     /* 遮擋變得很慢：每格記住結果，分五個影格輪流重算；鏡頭瞬移才全部重來 */ const C = this.oc ??= new Map(), P = this.oP ??= [1e9, 0, 0], F = this.oF = (this.oF || 0) + 1; if (C.size > 9000 || Math.hypot(P[0] - cx, P[1] - cy, P[2] - cz) > 2.5) C.clear(); P[0] = cx; P[1] = cy; P[2] = cz;
     const hid = (x, z, S, m) => { const key = ((x / 4 + 8192) * 16384 + z / 4 + 8192) * 4 + (S === 4 ? 0 : S === 16 ? 1 : 2); const v = C.get(key); /* 存「算的那一格 × 2 ＋ 有沒有被擋」；超過五格沒看過的（剛轉頭回來）立刻重算 */ if (v !== undefined && F - (v >> 1) <= 5 && ((x / S) * 3 + z / S + F) % 5 !== 0) return (v & 1) === 1; const h = hid0(x, z, S, m); C.set(key, F * 2 + +h); return h; };
-    const R = 84; for (let z = Math.floor((cz - R) / 4) * 4; z < cz + R; z += 4) for (let x = Math.floor((cx - R) / 4) * 4; x < cx + R; x += 4) { const dx = Math.max(x - cx, 0, cx - x - 4), dz = Math.max(z - cz, 0, cz - z - 4), d2 = Math.hypot(dx, dz); if (d2 > 82 || !vis(x, z, 4)) continue; const dy = cy - this.hAt(x + 2, z + 2), d = Math.hypot(d2, Math.max(0, Math.abs(dy) - 1.5)); const n = Math.min(Math.ceil(this.L4 * k), Math.ceil(dens(d) * 16 / BL)); if (d > 40 && hid(x, z, 4, 1)) continue; push(d < 5 ? a : d < this.nearR ? a2 : d < 28 ? b : e, x, z, n); if (d < 54) push(fb, x, z, d < 17 ? 6 : 4); if (d < 34) push(sd, x, z, Math.ceil(20 * Math.sqrt(k) * Math.min(1, 14 / Math.max(d, 1)))); }
-    const S = 16, R2 = 420, ml = Math.ceil(dens(58) * S * S / BL); c.m.material.uniforms.uMaxL.value = ml; for (let z = Math.floor((cz - R2) / S) * S; z < cz + R2; z += S) for (let x = Math.floor((cx - R2) / S) * S; x < cx + R2; x += S) { const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), d = Math.hypot(dx, dz), fx = Math.hypot(Math.max(Math.abs(x - cx), Math.abs(x + S - cx)), Math.max(Math.abs(z - cz), Math.abs(z + S - cz)), cy - this.hAt(x + S / 2, z + S / 2)); if (d > R2 || fx < 58 || !vis(x, z, S) || hid(x, z, S, 4)) continue; push(c, x, z, Math.min(ml, Math.ceil(dens(Math.max(58, d)) * S * S / BL))); }
-    if (k > .4) { const S = 128, R = 1000, w = D0 * k * .4 * S * S / BL, q = d => Math.pow(Math.min(1, NR / d), 1.28) * w, ml = Math.ceil(q(260)); far.m.material.uniforms.uMaxL.value = ml; for (let z = Math.floor((cz - R) / S) * S; z < cz + R; z += S) for (let x = Math.floor((cx - R) / S) * S; x < cx + R; x += S) { const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), d = Math.hypot(dx, dz), fx = Math.hypot(Math.max(Math.abs(x - cx), Math.abs(x + S - cx)), Math.max(Math.abs(z - cz), Math.abs(z + S - cz))); if (d > R || fx < 260) continue; sp.center.set(x + S / 2, this.hAt(x + S / 2, z + S / 2), z + S / 2); sp.radius = S * .75 + 25; if (!fr.intersectsSphere(sp) || hid(x, z, S, 16)) continue; push(far, x, z, Math.min(ml, Math.ceil(q(Math.max(260, d))))); } }
+    // rank = id + .5。按格子最近處的最大密度、淡出上限和最遠處的淡入上限，
+    // 只省掉「連第一根都排不上」的尾端整批。留 .125 根給著色器的浮點誤差。
+    const layers = count => Math.ceil(Math.max(0, count - .375) / BL);
+    const R = 84;
+    for (let z = Math.floor((cz - R) / 4) * 4; z < cz + R; z += 4) for (let x = Math.floor((cx - R) / 4) * 4; x < cx + R; x += 4) {
+      const dx = Math.max(x - cx, 0, cx - x - 4), dz = Math.max(z - cz, 0, cz - z - 4), flat = dx * dx + dz * dz;
+      if (flat > 82 * 82 || !vis(x, z, 4)) continue;
+      const dy = Math.max(0, Math.abs(cy - sp.center.y + .4) - 1.5), d = Math.sqrt(flat + dy * dy);
+      if (d > 40 && hid(x, z, 4, 1)) continue;
+      let n = Math.ceil(dens(d) * 16 / BL);
+      if (flat > 62 * 62) {
+        const h = Math.sqrt(flat); n = Math.min(n, layers(dens(h) * 16 * smooth(82, 62, h)));
+      }
+      push(d < 5 ? a : d < this.nearR ? a2 : d < 28 ? b : e, x, z, n);
+      if (d < 54) push(fb, x, z, d < 17 ? 6 : 4);
+      if (d < 34) push(sd, x, z, Math.ceil(20 * Math.sqrt(k) * Math.min(1, 14 / Math.max(d, 1))));
+    }
+    const S = 16, R2 = 420, ml = Math.ceil(dens(58) * S * S / BL);
+    c.m.material.uniforms.uMaxL.value = ml;
+    for (let z = Math.floor((cz - R2) / S) * S; z < cz + R2; z += S) for (let x = Math.floor((cx - R2) / S) * S; x < cx + R2; x += S) {
+      const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), flat = dx * dx + dz * dz;
+      if (flat > R2 * R2 || !vis(x, z, S)) continue;
+      const d = Math.sqrt(flat);
+      const fx = d >= 80 ? 80 : Math.hypot(Math.abs(x + 8 - cx) + 8, Math.abs(z + 8 - cz) + 8);
+      if (fx < 58 || hid(x, z, S, 4)) continue;
+      push(c, x, z, layers(dens(Math.max(58, d)) * S * S * smooth(420, 260, d) * smooth(58, 80, fx)));
+    }
+    if (k > .4) {
+      const S = 128, R = 1000, w = D0 * k * .4 * S * S, q = d => Math.pow(NR / d, 1.28) * w;
+      far.m.material.uniforms.uMaxL.value = Math.ceil(q(260) / BL);
+      for (let z = Math.floor((cz - R) / S) * S; z < cz + R; z += S) for (let x = Math.floor((cx - R) / S) * S; x < cx + R; x += S) {
+        const dx = Math.max(x - cx, 0, cx - x - S), dz = Math.max(z - cz, 0, cz - z - S), flat = dx * dx + dz * dz;
+        if (flat > R * R) continue;
+        const d = Math.sqrt(flat), fx = d >= 420 ? 420 : Math.hypot(Math.abs(x + 64 - cx) + 64, Math.abs(z + 64 - cz) + 64);
+        if (fx < 260) continue;
+        sp.center.set(x + S / 2, this.hAt(x + S / 2, z + S / 2), z + S / 2); sp.radius = S * .75 + 25;
+        if (!fr.intersectsSphere(sp) || hid(x, z, S, 16)) continue;
+        push(far, x, z, layers(q(Math.max(260, d)) * smooth(260, 420, fx) * smooth(1000, 620, d)));
+      }
+    }
     const FT = 8; for (let z = Math.floor((cz - 184) / FT) * FT; z < cz + 184; z += FT) for (let x = Math.floor((cx - 184) / FT) * FT; x < cx + 184; x += FT) { const d = Math.hypot(x + 4 - cx, z + 4 - cz); if (d > 184 || !vis(x, z, FT)) continue; const M = this.data.coverN, i = (x + SIZE / 2) >> 2, j = (z + SIZE / 2) >> 2; if (i < 0 || j < 0 || i >= M || j >= M) continue; const fl = this.data.cover[(j * M + i) * 4 + 3] / 255; push(f, x, z, Math.ceil((fl > .45 ? 70 : fl > .1 ? 26 : 5 + 11*U.uDew.value*smooth(520,870,z)*smooth(73,35,d)) * Math.min(1, Math.pow(25 / Math.max(d, 1), 1.4)) * Math.sqrt(k))); }
     for (const g of ALL) { g.m.geometry.instanceCount = g.n; g.m.visible = g.n > 0; g.at.clearUpdateRanges(); g.at.addUpdateRange(0, g.n * 4); g.at.needsUpdate = true; }
   }

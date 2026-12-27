@@ -16,7 +16,10 @@ export class Builder {
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(this.m, 2)); g.setIndex(this.i); return g; }
 }
 const FS = /* glsl */`${roomLight}
-in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uCloth,uClear,uDeco;
+#ifdef LAWN_LIGHTS
+ in float vLampLight;
+#endif
+in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uFilm,uCloth,uClear,uDeco;
  /* 布料起伏（xyz）與深淺（w）；k 是布面座標 */
  vec4 cl(vec2 k,vec3 n,vec3 t){vec2 S=vec2(3.1,4.6),e=vec2(.006,0.);float w=nz(k*S).r;return vec4(t*(w-nz((k+e.xy)*S).r)+cross(n,t)*(w-nz((k+e.yx)*S).r),(.90+.20*nz(k*1.9).g)*(.94+.12*nz(k*46.).a));}
  void main(){vec3 n=normalize(vN),v=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;vec3 Ng=n;vec3 a=vC;float r=vM.x,me=vM.y;
@@ -51,24 +54,57 @@ in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uCloth,uClear,uDeco;
    if(uDeco<-3.5){/* 停很久的車：褪色、積灰、生鏽、長了點青苔 */vec4 t1=nz(vP.zy*2.1+vP.xx),t2=nz(vP.zy*13.+vP.xx*7.);float l=dot(a,vec3(.35,.5,.15));a=mix(a,vec3(l)*vec3(1.10,1.02,.90)+.012,.55);vec4 t3=nz(vP.zy*41.+vP.xx*23.);float rb=step(.80,vM.x);/* 橡膠只會積灰，不會生鏽 */a=mix(a,mix(vec3(.135,.060,.026),vec3(.21,.105,.045),t3.g)*(.6+.8*t2.g),smoothstep(.50,.66,t1.g*.42+t2.r*.33+t3.b*.25)*.85*(1.-rb));a=mix(a,vec3(.120,.105,.078),rb*(.25+.5*t2.g));a=mix(a,vec3(.070,.088,.034)*(.6+.8*t2.b),smoothstep(.55,.75,t1.b*.6+t2.a*.4)*smoothstep(.1,.8,n.y+.4)*.75);a=mix(a,vec3(.21,.185,.145),.30*smoothstep(.2,.9,n.y));me*=.25;r=max(r,.78);}
    if(uDeco<-1.5&&uDeco>-2.5&&vM.x>.80&&vM.x<.88){/* 木紋：沿著板子走，偶爾一個節 */bool up=b.y>.6;vec2 k=up?vP.zx:vec2(b.x>b.z?vP.z:vP.x,vP.y);float id=floor(k.y*15.);float wv=(nzL(vec2(k.x*.45+id*.31,k.y*.9),2.).r-.5)*.05;float f1=nz(vec2(k.x*.16+id*.37,(k.y+wv)*2.6+id*.61)).r,f2=nz(vec2(k.x*.30+id*.2,(k.y+wv)*7.)).g,kn=0.;a*=(.40+1.20*f1)*(.66+.68*f2);a=mix(a,vec3(.070,.042,.022),kn*.7);a=mix(a,vec3(dot(a,vec3(.35,.5,.15)))*vec3(1.04,1.,.92),.30);n=normalize(n+vec3(0.,(f2-.5)*.5,0.)*nr);r=.86;}}
   float mu=uMud;bool tire=uMud>.8;if(tire)mu*=.42+1.05*nz(vP.zy*1.6+.3).r;float mud=smoothstep(.50,.80,nz(vP.zy*11.+vP.xx*5.).r*.55+q2.g*.30+mu*.42-.08)*mu;/* 胎紋頂端磨乾淨，泥留在溝裡 */if(tire)mud*=mix(1.,.38,smoothstep(${(WR-.0045).toFixed(4)},${(WR-.0015).toFixed(4)},length(vP.yz)));a=mix(a,vec3(.12,.085,.05),mud*.8);r=mix(r,.95,mud);me*=1.-mud;
+  /* 離水後橡膠上短暫留著水膜。只沿胎面壓暗，保留輪框與輻條。 */
+  float film=tire?uFilm*smoothstep(.304,.335,length(vP.yz)):0.;
+  a*=1.-.49*film;r=mix(r,.285+.10*mud,film);
   /* 細管、鏈條的法線在一個像素裡轉太快，高光會碎成白點：把變化量加進粗糙度 */vec3 dx=dFdx(Ng),dy=dFdy(Ng);float va=min(.6,(dot(dx,dx)+dot(dy,dy))*.55);r=min(1.,sqrt(r*r+va));
   float dist=distance(vW,uCam);Surf s;s.alb=a;s.n=n;s.rough=r;s.metal=me;s.ao=.62+.38*smoothstep(-.9,.6,n.y+.25);s.emi=vec3(0);s.trans=vec3(0);s.shade=farShade(vW)*csm(vW+Ng*.006,Ng,dist)*smoothstep(.0,.12,dot(Ng,uSunDir));
-  vec3 c=light(s,vW);if(skin){float gl=dot(Ng,uSunDir);c+=a*vec3(.26,.085,.05)/PI*uSunCol*farShade(vW)*smoothstep(-.22,.10,gl)*(1.-smoothstep(.10,.50,gl))*.13;}float rim=pow(1.-max(dot(n,v),0.),3.);c+=rim*uCloth*a*ambient(-v)*.6;if(uCloth>0.&&!skin)c=min(c,a*6.+.006*uSunCol);
+  vec3 c=light(s,vW);
+  if(film>.001){
+    vec3 R=reflect(-v,n);
+    float f=1.-sat(dot(v,n));
+    c+=ambient(vec3(0,1,0))*vec3(.88,.97,1.)*film*(.028+.26*f*f)*smoothstep(-.05,.55,R.y)*(1.-va);
+  }
+  if(skin){float gl=dot(Ng,uSunDir);c+=a*vec3(.26,.085,.05)/PI*uSunCol*farShade(vW)*smoothstep(-.22,.10,gl)*(1.-smoothstep(.10,.50,gl))*.13;}float rim=pow(1.-max(dot(n,v),0.),3.);c+=rim*uCloth*a*ambient(-v)*.6;if(uCloth>0.&&!skin)c=min(c,a*6.+.006*uSunCol);
   if(uClear>0.){/* 珠光：斜看時偏冷偏亮 */float fr=pow(1.-sat(dot(n,v)),2.);c+=a*ambient(n)*vec3(.25,.50,.60)*fr*(1.-mud);vec3 h=normalize(v+uSunDir);float nh=sat(dot(n,h));float F=.04+.96*pow(1.-sat(dot(n,v)),5.);c+=envSpec(reflect(-v,n),.08)*F*uClear*(1.-mud)+uSunCol*s.shade*pow(nh,900.)*6.*sat(1.-va*8.)*uClear*sat(dot(n,uSunDir));}
+  #ifdef LAWN_LIGHTS
+    c+=a*vec3(1.,.348,.064)*vLampLight/uExposure;
+  #endif
   if(uPorch.w>0.){vec3 lamp=uPorch.xyz-vW;float r=length(lamp);
     float fill=(.12+.60*sat(dot(normalize(lamp),n)))*uPorch.w/(.69+.08*r*r);
     c+=a*vec3(1.,.51,.22)*fill/uExposure;}
-  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;oC=vec4(indoors(aerial(glint(c),vW),s,v),1.);}`;
+  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;oC=vec4(localLight(aerial(glint(c),vW),s,v,vW),1.);}`;
 let GH = false; export const ghostMode = v => { GH = v; }; export const ghostFS = () => GH ? GFS : null;
 // 幽靈車先只寫深度，再畫顏色：否則衣服、身體、背包一層層透出來，會變成一團線框
 export function ghostPrepass(root) { const L = []; root.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { const s = o.material, m = new THREE.ShaderMaterial({ glslVersion: s.glslVersion, uniforms: s.uniforms, defines: s.defines, vertexShader: s.vertexShader, fragmentShader: s.fragmentShader, side: s.side, transparent: true, colorWrite: false, depthWrite: true }); const p = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, m, o.count) : new THREE.Mesh(o.geometry, m); if (o.isInstancedMesh) p.instanceMatrix = o.instanceMatrix; p.frustumCulled = false; p.renderOrder = 970; o.renderOrder = 971; o.add(p); } }
 const GFS = `in vec3 vW,vN,vC,vP;in vec2 vM;uniform float uExposure;void main(){vec3 n=normalize(vN),v=normalize(uCam-vW);float f=pow(1.-abs(dot(n,v)),2.2);float d=distance(vW,uCam),h=vW.y-groundH(vW.xz);/* 只剩一層：身體是薄薄的光，輪廓亮，往地面化開 */oC=vec4(mix(vec3(.30,.66,1.),vec3(.80,.95,1.),f)*mix(1.,.40,uNight)*(.42+1.25*f)/uExposure,(.32+.58*f)*smoothstep(1.2,3.5,d)*mix(.25,1.,smoothstep(.05,.75,h)));}`;
-export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE.FrontSide } = {}) {
-  const VSS = d => /* glsl */`in vec3 color;in vec2 aM;out vec3 vW,vN,vC,vP,vO;out vec2 vM;void main(){vec3 p=position,n=normal;vP=p;vO=n;
+export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE.FrontSide, lampFields = null } = {}) {
+  const VSS = d => /* glsl */`
+   #ifdef LAWN_LIGHTS
+    uniform vec4 uLampFields[8];
+    out float vLampLight;
+   #endif
+   in vec3 color;in vec2 aM;out vec3 vW,vN,vC,vP,vO;out vec2 vM;void main(){vec3 p=position,n=normal;vP=p;vO=n;
    #ifdef USE_INSTANCING
    p=(instanceMatrix*vec4(p,1.)).xyz;n=mat3(instanceMatrix)*n;
    #endif
-   vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vC=color;vM=aM;gl_Position=projectionMatrix*viewMatrix*w;}`;
-  const u = { ...roomUniforms, uMud: { value: mud }, uCloth: { value: cloth }, uClear: { value: clear }, uDeco: { value: deco } };
-  const m = worldMat({ vs: VSS(), fs: GH ? GFS : FS, uniforms: u, side, ...(GH ? { transparent: true, depthWrite: false } : {}) }); m.shadowMat = worldMat({ vs: VSS(), fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.DoubleSide }); return m;
+   vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vC=color;vM=aM;
+   #ifdef LAWN_LIGHTS
+    // 只在島屋的石階和牆面用。燈數跟著原本的貨況走，頂點照度在三角形內插值。
+    vLampLight=0.;
+    if(distance(uCam,vW)<65.){
+      vec3 N=normalize(vN);
+      for(int i=0;i<8;i++){
+        vec3 l=uLampFields[i].xyz-vW;
+        float d2=max(.04,dot(l,l));
+        float fall=1.-smoothstep(2.,29.,d2);
+        vLampLight+=uLampFields[i].w*fall*sat(dot(l,N)*inversesqrt(d2))/(2.+d2);
+      }
+      vLampLight*=(.29+4.88*(1.-smoothstep(-.04,.18,uTrueSun.y)))*(1.-smoothstep(43.,65.,distance(uCam,vW)));
+    }
+   #endif
+   gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const u = { ...roomUniforms, uMud: { value: mud }, uFilm: { value: 0 }, uCloth: { value: cloth }, uClear: { value: clear }, uDeco: { value: deco } };
+  if (lampFields) u.uLampFields = { value: lampFields };
+  const m = worldMat({ vs: VSS(), fs: GH ? GFS : FS, uniforms: u, defines: lampFields ? { LAWN_LIGHTS:1 } : {}, side, ...(GH ? { transparent: true, depthWrite: false } : {}) }); m.shadowMat = worldMat({ vs: VSS(), fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.DoubleSide }); return m;
 }

@@ -13,11 +13,13 @@ export function lawnMow(x, z, a, q, lerp1) {
   a[q + 2] = lerp1(a[q + 2], Math.min(a[q + 2], 40), w); a[q + 2] = lerp1(a[q + 2], 0, pl); a[q + 3] = lerp1(a[q + 3], 0, Math.max(pl, k)); a[q + 2] = lerp1(a[q + 2], 27, k); a[q + 1] = lerp1(a[q + 1], 118, Math.max(k, pl)); a[q] = lerp1(a[q], 255, Math.max(pl, k));
 }
 export function buildLawn({ o, add, lift, sack, LIT, VS, uReturn }) {
-  const stone = solidMat({ deco: -3 }), plain = solidMat({}), R = rng(77), out = { lamps: [] };
+  const lampFields = Array.from({length:8}, () => new THREE.Vector4(0,0,0,0));
+  const stone = solidMat({ deco: -3, lampFields }), plain = solidMat({ lampFields }), R = rng(77);
+  const out = { lamps: [], lampFields };
   // ---- 一圈圈繞著草地的鋪面：越往外缺得越多，草從縫裡回來 ----
   { const p = [], n = [], c = [], m = [], ix = [], col = new THREE.Color(); const tri = (P, N, C) => { const k = p.length / 3; for (const q of P) { p.push(...q); n.push(...N); c.push(C.r, C.g, C.b); m.push(.62, 0); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const rings = [[.42, 1.62], [1.68, 2.95], [3.01, 4.30], [4.36, 5.60]]; rings.forEach(([d0, d1], r) => { const N = Math.round(TAU * (A + B) / 2 * (1 + (d0 + d1) / 2 / 4.4) / 1.75); for (let i = 0; i < N; i++) { const g = .022 / (4.4 + d0), a0 = (i + (r % 2) * .5) / N * TAU + g, a1 = (i + 1 + (r % 2) * .5) / N * TAU - g; if (R() < [0, 0, .04, .30][r]) continue; const t = (R() - .5) * .022, X = [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)]; if (X.some(q => q[1] < HOUSE.z + 2.35)) continue; const T = X.map(([x, z], j) => [x, lift(x, z) + .075 + t * (j < 2 ? 1 : -1), z]); col.setHex(0xb9b5a8).multiplyScalar(.80 + .26 * R()); const e1 = V(T[1][0] - T[0][0], T[1][1] - T[0][1], T[1][2] - T[0][2]), e2 = V(T[3][0] - T[0][0], T[3][1] - T[0][1], T[3][2] - T[0][2]), nn = e2.cross(e1).normalize(); if (nn.y < 0) nn.negate(); tri(T, nn.toArray(), col); for (let j = 0; j < 4; j++) { const a = T[j], b = T[(j + 1) % 4], cx = (T[0][0] + T[2][0]) / 2, cz = (T[0][2] + T[2][2]) / 2, s = V(b[2] - a[2], 0, a[0] - b[0]).normalize(); if (s.x * ((a[0] + b[0]) / 2 - cx) + s.z * ((a[2] + b[2]) / 2 - cz) < 0) s.negate(); tri([a, b, [b[0], b[1] - .30, b[2]], [a[0], a[1] - .30, a[2]]], s.toArray(), col); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(m, 2)); g.setIndex(ix); add(g, o, solidMat({ deco: -3, side: THREE.DoubleSide })); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(m, 2)); g.setIndex(ix); add(g, o, solidMat({ deco: -3, side: THREE.DoubleSide, lampFields })); }
   // ---- 石邊、一圈深色的土、土裡的芽 ----
   { const b = new Builder(), N = 40; for (let i = 0; i < N; i++) { const a = (i + .5) / N * TAU, [x, z] = at(a, .20), l = TAU * 4.7 / N; b.rbox(V(x, lift(x, z) + .10, z), V(l * (.90 + .08 * R()), .36, .24), .045, { color: R() < .5 ? 0xa39e8f : 0x8c887b, rough: .90 }, Q((R() - .5) * .05, -Math.atan2(Math.cos(a) * B, -Math.sin(a) * A), (R() - .5) * .06)); } add(b.build(), o, stone); }
   { const b = new Builder(), soil = { color: 0x33241a, rough: 1 }, strip = (f, w, y, seg) => { const p = [], ix = []; for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, [cx, cz] = f(a), [ax, az] = f(a + .01), dx = ax - cx, dz = az - cz, l = Math.hypot(dx, dz), ww = w * (1 + .28 * Math.sin(a * 5.3 + w * 40) + .18 * Math.sin(a * 11.7)); for (const s of [-1, 1]) { const x = cx - dz / l * s * ww, z = cz + dx / l * s * ww; p.push(x, lift(x, z) + y, z); } if (i < seg) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); b.add(g, soil); };
@@ -40,14 +42,41 @@ export function buildLawn({ o, add, lift, sack, LIT, VS, uReturn }) {
     const mat=worldMat({ uniforms:{uEx:U.uExposure,uReturn},vs:VS,
       fs:'in vec3 vW,vN; in vec2 vT; uniform float uEx,uReturn;'+LIT+lawnWindow(W,gh) });
     const q=new THREE.Mesh(new THREE.PlaneGeometry(W,gh),mat);
-    q.position.set(H.x,y0+gh/2+.05,gz+.02);q.frustumCulled=false;o.add(q);
+    q.position.set(H.x,y0+gh/2+.05,gz+.02);o.add(q);
   }
   // ---- 燈：玩家送到的燈罩，送壞幾個就少亮幾盞 ----
   { const pole = [[-6.35, 4.35], [6.30, 4.05]], b = new Builder(), dk = { color: 0x4a5054, rough: .5, metal: .4 }, top = pole.map(([x, z]) => V(x, lift(x, z) + 3.55, z)), roof = [V(H.x - 4.6, y0 + gh + .25, gz + 1.9), V(H.x + 4.9, y0 + gh + .25, gz + 1.9)]; pole.forEach(([x, z], i) => { const y = lift(x, z); b.tube(V(x, y - .3, z), top[i], .042, .030, dk, 12); b.ball(top[i], V(.05, .05, .05), dk, null, 12, 8); });
-    const glow = worldMat({ side: THREE.DoubleSide, uniforms: { uEx: U.uExposure }, vs: VS.replace('vT=uv;', 'vT=vec2(position.y,0.);'), fs: 'in vec3 vW,vN;in vec2 vT;uniform float uEx;' + LIT + 'void main(){Surf s=mk(normalize(vN));s.alb=vec3(.62,.60,.50);s.rough=.25;s.emi=vec3(1.,.70,.36)*mix(.62,1.25,smoothstep(.12,.0,-vT.x))*mix(1.05/uEx,1.7,uNight);oC=vec4(aerial(light(s,vW),vW),1.);}' });
+    const glow = worldMat({
+      side: THREE.DoubleSide, uniforms: {uEx: U.uExposure},
+      vs: VS.replace('vT=uv;', 'vT=vec2(-position.y/.106,uv.x);'),
+      fs: 'in vec3 vW,vN;in vec2 vT;uniform float uEx;' + LIT + /* glsl */`
+      void main(){
+        Surf s=mk(normalize(vN));
+        vec3 V=normalize(uCam-vW);
+        float h=vT.x,rim=1.-sat(dot(s.n,V));
+        float rib=.5+.5*cos(2.*PI*11.*vT.y);
+        rib=mix(rib,.5,smoothstep(.018,.09,fwidth(vT.y)));
+        // 車下來的燈罩輪廓由上往下，正面是內壁，燈絲透過較厚的外壁散開。
+        float lip=smoothstep(.85,.96,h);
+        float neck=1.-smoothstep(.03,.085,h);
+        float thick=smoothstep(.0,.16,h)*(1.-.63*lip);
+        float core=(.16+.84*thick)*(.38+.62*sq(1.-rim))*(.51+.49*rib);
+        float inner=gl_FrontFacing?.67:0.;
+        s.alb=mix(vec3(.105,.067,.035),vec3(.35,.284,.170),thick);
+        s.metal=.52*neck;
+        s.rough=.21+.12*lip+.13*neck;
+        s.emi=(vec3(1.,.52,.177)*(.155+1.18*core)
+            +vec3(1.,.779,.432)*(inner+.43*(1.-smoothstep(.0,.032,abs(h-.933)))))*(1.-.89*neck)/uEx;
+        oC=vec4(aerial(light(s,vW),vW),1.);
+      }` });
     const sg = new THREE.LatheGeometry([[.020, 0], [.024, -.012], [.030, -.022], [.047, -.046], [.060, -.074], [.068, -.098], [.071, -.106]].map(q => new THREE.Vector2(q[0], q[1])), 33), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i), k = 1 + .055 * Math.cos(Math.atan2(z, x) * 11) * smooth(.02, .09, -sp.getY(i)); sp.setX(i, x * k); sp.setZ(i, z * k); } sg.computeVertexNormals();
     const lines = [[roof[0], top[0], 4], [top[0], top[1], 0], [roof[1], top[1], 4]]; for (const [p0, p1, n] of lines) { const f = t => p0.clone().lerp(p1, t).add(V(0, -.62 * 4 * t * (1 - t) * (n ? 1 : .9), 0)), pts = []; for (let i = 0; i <= 16; i++) pts.push(f(i / 16)); b.curve(pts, .008, dk, 40, 5); for (let i = 0; i < n; i++) { const c = f((i + .7) / (n + .4)); b.tube(c, c.clone().add(V(0, -.10, 0)), .005, .005, dk, 5); const m = add(sg, o, glow, false); m.scale.setScalar(1.75); m.position.copy(c).add(V(0, -.10, 0)); out.lamps.push(m); } }
     /* 左邊那根桿子上掛著一件褪色的橘色外衣：深色肩膀，跟玩家身上那件一樣 */ { const c = top[0].clone().add(V(.10, -1.50, .12)), jb = new Builder(), jc = new THREE.Color(0xa65a35), jd = new THREE.Color(0x3a3f40), g = new THREE.CylinderGeometry(1, 1, 1, 56, 26, true), p = g.attributes.position, cl = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), v = p.getY(i) + .5, s = smooth(.80, 1, v), w = lerp(lerp(.225, .205, smooth(0, .6, v)), .075, s * s), dp = lerp(lerp(.085, .070, v), .045, s), f = 1 + (.035 * Math.sin(a * 5 + v * 3) + .03 * Math.sin(a * 9 - v * 5)) * (1 - v * .7); p.setXYZ(i, Math.cos(a) * w * f + .012 * Math.sin(v * 7), (v - .5) * .68 - .055 * s * Math.abs(Math.cos(a)) + .010 * Math.sin(a * 4) * (1 - v), Math.sin(a) * dp * f + .012 * Math.sin(v * 9 + Math.cos(a) * 4)); const zip = Math.sin(a) > .9 && Math.abs(Math.cos(a)) < .045, k = zip || v > .80 - .05 * Math.abs(Math.cos(a)) ? jd : jc, m = .85 + .2 * Math.sin(a * 5 + v * 3) * (1 - v); cl.set([k.r * m, k.g * m, k.b * m], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.computeVertexNormals(); const mt = new THREE.Matrix4().compose(c, Q(0, .25, .03), V(1, 1, 1)); jb.add(g, { rough: .9, m: mt }); for (const s of [-1, 1]) { const P2 = [[.150, .255, 0], [.225, .155, .010], [.262, -.02, .022], [.268, -.20, .030], [.250, -.36, .040]].map(q => V(q[0] * s, q[1], q[2]).applyMatrix4(mt)); const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P2), 26, .050, 16), q = t.attributes.position; jb.add(t, { color: 0xa65a35, rough: .9 }); } jb.curve([V(-.16, .285, 0), V(0, .33, 0), V(.16, .285, 0)].map(q => q.applyMatrix4(mt)), .010, { color: 0xb08a58, rough: .7 }, 14, 6); jb.curve([V(0, .33, 0).applyMatrix4(mt), c.clone().add(V(.01, .42, -.02)), top[0].clone().add(V(0, -1.02, .04))], .006, dk, 12, 5); add(jb.build(), o, solidMat({ cloth: .30, side: THREE.DoubleSide })); }
     add(b.build(), o, plain); }
+  // 燈的位置在屋架上固定，算一次即可。亮起來的數量由交貨狀況決定。
+  out.lamps.forEach((lamp,i) => {
+    const p=lamp.getWorldPosition(new THREE.Vector3());
+    lampFields[i].set(p.x,p.y-.122,p.z,+lamp.visible);
+  });
   return out;
 }

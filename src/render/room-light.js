@@ -1,15 +1,24 @@
-// 騎士、車架和貨物在同一個位置取樣。左側井光／觀景台的日光、右側住家的窗光，
+// 騎士、車架和貨物在同一個位置取樣。光路有水面反射，城內有左側井光／觀景台的日光、右側住家的窗光，
 // 或溫室頂光加葉片的反光。只在城內混入，仍保留布料、泥水與金屬自己的材質。
 import * as THREE from 'three';
 import { smooth } from '../core/noise.js';
 
 const side=new THREE.Vector4(), sky=new THREE.Vector3(), windows=new THREE.Vector3();
-export const roomUniforms={ uPorch:{value:new THREE.Vector4()}, uWall:{value:side}, uSkyRoom:{value:sky}, uWarmRoom:{value:windows} };
+export const roomUniforms={ uWayLight:{value:new THREE.Vector4()}, uPorch:{value:new THREE.Vector4()}, uWall:{value:side}, uSkyRoom:{value:sky}, uWarmRoom:{value:windows} };
 export const roomLight= /* glsl */`
-uniform vec4 uWall,uPorch;
+uniform vec4 uWall,uPorch,uWayLight;
 uniform vec3 uSkyRoom,uWarmRoom;
 uniform float uExposure;
-vec3 indoors(vec3 day,Surf s,vec3 V){
+vec3 localLight(vec3 day,Surf s,vec3 V,vec3 p){
+  if(uWayLight.w>0.){
+    vec3 l=uWayLight.xyz-p;
+    float d2=dot(l,l);
+    float facing=sat(dot(s.n,l)*inversesqrt(.02+d2));
+    float rim=sq(1.-sat(dot(s.n,V)));
+    float k=(.17+.87*facing+.43*rim)*uWayLight.w/(1.26+d2);
+    vec3 gloss=s.alb+vec3(.063*rim+.035*s.metal);
+    return day+gloss*vec3(.45,.81,1.)*k*(1.-smoothstep(8.,18.,d2))/uExposure;
+  }
   if(uWall.w==0.) return day;
   vec3 N=s.n;
   vec3 A=normalize(vec3(uWall.x,uWall.z,uWall.y));

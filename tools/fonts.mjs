@@ -24,7 +24,7 @@ for (const m of html.matchAll(/<h1\b[^>]*>([^<]*)<\/h1>/gi)) add('Title', m[1]);
 function collect(node, role) {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'MethodDefinition' && ['slip', 'receipt'].includes(node.key.name)
-      || node.type === 'VariableDeclarator' && node.id.name === 'duration') role = 'Paper';
+      || node.type === 'VariableDeclarator' && ['duration','receiptStamp'].includes(node.id.name)) role = 'Paper';
   if (node.type === 'CallExpression') {
     const fn = node.callee.property?.name, args = node.arguments;
     if (fn === 'slip' || fn === 'receipt') role = 'Paper';

@@ -89,5 +89,14 @@ export function buildFall(W, u) {
 // 井裡往上透的光：一層層淡淡的光殼，越高越淡
 export function buildGlow(C, u) {
   const b = new Build(); for (const [r0, r1, h] of [[7, 5, 58], [13, 10, 64], [19, 17, 68]]) b.lathe(V(C.x, C.y - 60, C.z), Array.from({ length: 9 }, (_, i) => [lerp(r0, r1, i / 8), i / 8 * h]), GL, 0, 40);
-  const m = new THREE.Mesh(b.geo(), worldMat({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { ...u, uExposure: U.uExposure, uBase: { value: C.y - 60 } }, vs: 'out vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fs: /* glsl */`in vec3 vW,vN;uniform float uExposure,uBase,uOn;uniform sampler2D tZb;void main(){${ZCUT}float h=(vW.y-uBase)/68.,f=abs(dot(normalize(vN),normalize(uCam-vW)));float n=.55+.9*nz(vec2(atan(vN.z,vN.x)*.8,h*.5-uTime*.03)).r;float I=f*f*pow(sat(1.-h),1.8)*n*.16*uOn;oC=vec4(vec3(.34,.70,1.)*I*mix(1./uExposure,.45,uNight),1.);}` })); m.frustumCulled = false; m.renderOrder = 957; return m;
+  const m = new THREE.Mesh(b.geo(), worldMat({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { ...u, uExposure: U.uExposure, uBase: { value: C.y - 60 } }, vs: 'out vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fs: /* glsl */`in vec3 vW,vN;
+    uniform float uExposure,uBase,uOn,uRotor;uniform vec3 uHeart;uniform sampler2D tZb;
+    void main(){
+      ${ZCUT}
+      float h=(vW.y-uBase)/68., f=abs(dot(normalize(vN),normalize(uCam-vW)));
+      float n=.59+.81*nz(vec2(atan(vN.z,vN.x)*.8,h*.5-uRotor*.016)).r;
+      float beam=exp(-sq((vW.y-uHeart.y)/11.6));
+      float I=f*f*(pow(sat(1.-h),1.8)*.034+beam*.057)*n*uOn;
+      oC=vec4(vec3(.27,.73,1.)*I*mix(1./uExposure,.45,uNight),1.);
+    }` })); m.frustumCulled = false; m.renderOrder = 957; return m;
 }

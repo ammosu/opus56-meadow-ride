@@ -1,0 +1,187 @@
+/* 右上入口以實際 48 px 接觸，亮天空前也能找到。 */
+.mbtn {
+  position:absolute;right:calc(var(--safe-r) + clamp(10px,1.6vw,28px));top:calc(var(--safe-t) + clamp(8px,1.8vh,24px));
+  width:48px;height:48px;padding:0;border:0;background:none;color:var(--cream);cursor:pointer;opacity:0;
+  transition:opacity var(--ease) var(--settle);pointer-events:none
+}
+.mbtn.visible {opacity:1;pointer-events:auto}
+.mbtn::before {content:"";position:absolute;inset:4px;border-radius:50%;background:#0b201cd6;box-shadow:inset 0 0 0 1px #faf2d953,0 1px 6px #06100c2b;transition:background var(--fast)}
+.mbtn i,.mbtn i::before,.mbtn i::after {height:2px;width:18px;position:absolute;top:23px;left:15px;background:currentColor;border-radius:2px}
+.mbtn i::before,.mbtn i::after {content:"";left:0;top:-6px;transition:transform var(--ease) var(--settle)}
+.mbtn i::after {top:6px}
+.menu-on .mbtn i {background:transparent}
+.menu-on .mbtn i::before {transform:translateY(6px) rotate(45deg)}
+.menu-on .mbtn i::after {transform:translateY(-6px) rotate(-45deg)}
+.mbtn:focus-visible,.bar button:focus-visible,.bell:focus-visible {outline:2px solid var(--brass);outline-offset:1px}
+@media(hover:hover){.mbtn:hover::before{background:var(--ink)}}
+
+/* 保留右邊的風景，左邊由山上的深綠收暗。矮螢幕可以直接捲到最後一項。 */
+.menu {
+  --left:clamp(38px,6.8vw,154px);--span:clamp(440px,36vw,630px);--fade:calc(var(--left) + var(--span));
+  position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;overscroll-behavior:contain;
+  padding:calc(var(--safe-t) + 28px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 28px) calc(var(--safe-l) + var(--left));
+  background:linear-gradient(90deg,#081916f7,#0a1d19e8 var(--left),#0d1e19d9 calc(var(--fade) - 4vw),#11201a80 calc(var(--fade) + 12vw),#101b1814 100%);
+  color:var(--cream);font-size:clamp(16px,1.02vw,21px);text-shadow:none;touch-action:pan-y;
+  scroll-padding:calc(var(--safe-t) + 8px) 0 calc(var(--safe-b) + 12px)
+}
+.menu.show {display:flex;pointer-events:auto;animation:appear var(--ease) var(--settle)}
+@keyframes appear {from{opacity:0}to{opacity:1}}
+.menu .panel {container:pause / inline-size;position:relative;display:flex;flex-direction:column;width:min(100%,var(--span));margin-block:auto;min-height:0}
+.menu .groups {
+  display:grid;grid-auto-rows:max-content;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  scrollbar-width:none;scroll-padding:6px;margin-inline:-6px;padding-inline:6px;
+  background:linear-gradient(#fae7c580 0 0) right var(--pos,0%) / 2px var(--thumb,0%) no-repeat
+}
+.menu .panel>:not(.groups) {flex:none}
+.menu header {display:flex;align-items:center;gap:.72em;padding-bottom:1.04em}
+.menu h2 {margin:0;font-size:1.56em;line-height:1.35;letter-spacing:.16em;font-weight:550}
+.ridge,.line.chapter::before {
+  display:inline-block;color:var(--brass);width:2.15em;height:1.48em;background:currentColor;
+  clip-path:polygon(0% 89%,39% 10%,54% 41%,69% 19%,100% 89%,88% 89%,68% 43%,60% 55%,76% 89%,63% 89%,39% 36%,12% 89%)
+}
+.menu .place {margin-left:auto;font-size:.93em;letter-spacing:.06em;color:#f1dcbb;font-variant-numeric:tabular-nums}
+.menu section {display:grid;gap:.24em;padding-block:.67em;border-top:1px solid #ecdeb537}
+.menu .row {display:flex;align-items:center;gap:1.1em}
+.menu .row>span {flex:none;min-width:2.8em;letter-spacing:.13em;color:#dddfd1;font-size:.88em;font-weight:500}
+.menu .opts,.menu .act {display:flex;flex:1;gap:.34em;align-items:stretch}
+.menu button,.bar button {
+  position:relative;box-sizing:border-box;min-width:44px;min-height:44px;
+  padding:.42em .76em;border:1px solid transparent;background:none;color:inherit;font:inherit;letter-spacing:.045em;
+  border-radius:5px;cursor:pointer;line-height:1.43;white-space:nowrap;
+  transition:color var(--fast),background-color var(--fast),border-color var(--fast)
+}
+.menu button {min-height:max(44px,2.58em)}
+.menu .opts button {flex:1}
+.menu .rides .opts button {flex-basis:0;min-width:0}
+.menu .settings .row:first-child button:first-child {flex:1.35}
+.menu .audio .opts {flex:none}
+.menu .audio button {width:4.65em}
+.menu .mute {font-size:.83em;color:#eed3a6;letter-spacing:.08em}
+.menu button small {display:block;font-variant-numeric:tabular-nums;font-size:max(12px,.79em);letter-spacing:.035em;margin-top:.18em;color:#c6cfc9}
+.menu button.on {color:var(--brass);font-weight:600;background:#f1cf8a1a;border-color:#f1cf8a69}
+.menu button.on small {color:#f8ddb2}
+.menu button .current:not(:empty) {display:inline;margin-left:.32em}
+.menu .current:empty {display:none}
+.menu .row.act {border-top:1px solid #ecdeb537;padding-top:1.02em;margin-top:.05em;gap:.6em}
+.menu .act button {flex:1;padding:.52em .25em;background-color:#feffef0a;border-color:#f0ead12e}
+.menu .act button:first-child,.bar button.main {background:var(--brass);color:#202d25;font-weight:620;border-color:var(--brass)}
+.menu button:disabled {color:#b1c0b7;background:none;border-color:transparent;opacity:.72;cursor:default}
+.menu button.armed {border-color:#ffc4a9;color:#ffceba;background-color:#cf582933}
+.menu .help {min-height:1.55em;margin-top:.96em;letter-spacing:.065em;line-height:1.55;font-size:max(13px,.81em);color:#d0d9d1}
+.menu .help.warn {text-align:right;color:#ffd0b9;font-weight:500}
+.menu button:focus {outline:0}
+.menu button.cur {outline:2px solid #fff5d8;outline-offset:2px;box-shadow:0 0 0 2px #0b1916}
+@media(hover:hover){
+  .menu button:enabled:hover,.bar button:hover {background-color:#f2ecd52b;border-color:#f6edcd88}
+  .menu .act button:first-child:hover,.bar button.main:hover {background-color:#ffe6b9}
+}
+.menu button:enabled:active,.bar button:active {background-color:#ecdcaa40}
+.menu .act button:first-child:active,.bar button.main:active {background:#e8bf80}
+
+.photo {position:absolute;inset:auto 0 0;display:none;text-align:center;font-size:clamp(14px,1vw,18px);
+  padding:3em calc(var(--safe-r) + 12px) max(14px,calc(var(--safe-b) + 6px)) calc(var(--safe-l) + 12px);
+  background:linear-gradient(#0a171500,#0b1716bb 40%,#0b1716ed);color:var(--cream)}
+.photo.show {display:block}
+.photo p {margin:0 0 .86em;font-size:.95em;letter-spacing:.05em}
+.bar {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;text-shadow:none}
+.bar>div {display:flex;align-items:center;gap:inherit}
+.bar button.held,.bar button:focus {border-color:var(--brass);outline:2px solid var(--cream);outline-offset:0}
+.bar button.held {background:#665334}
+@media(min-width:1000px) {
+  .photo.keys .bar button::after {content:attr(data-key);margin-left:.7em;opacity:.84;font-size:.83em}
+}
+.bar span {color:#fff3d9}
+.bar button {padding-inline:.81em;pointer-events:auto;touch-action:none;background:#152b28a8;border-color:#e3ebd934}
+.bar button.on {color:var(--brass);border-color:#f2d395b0}
+.bar .hold {font-size:1.22em;padding-inline:.53em}
+
+@media(max-height:680px) {
+  .menu {font-size:15px;padding-block:calc(var(--safe-t) + 14px) calc(var(--safe-b) + 14px)}
+  .menu section {gap:2px;padding-block:7px}
+  .menu header {padding-bottom:10px}
+  .menu .row.act {padding-top:10px}
+  .menu .help {margin-top:8px}
+}
+@media(max-width:780px),(orientation:portrait) {
+  .menu {
+    --left:clamp(13px,5vw,46px);--span:520px;font-size:clamp(14px,3.95vw,17px);
+    padding:calc(var(--safe-t) + 16px) calc(var(--safe-r) + var(--left)) calc(var(--safe-b) + 16px) calc(var(--safe-l) + var(--left));
+    background:linear-gradient(115deg,#081916f5,#0e231ede);align-items:center
+  }
+  .menu header {padding-right:48px;gap:.5em}
+  .menu .place {font-size:.87em;letter-spacing:.035em}
+  .menu .row {gap:.3em}
+  .menu .row>span {min-width:2.54em;font-size:.9em}
+  .menu .opts {gap:.32em}
+  .menu .opts button {padding-inline:.16em}
+  .menu .rides button {font-size:min(3.94vw,1em)}
+  .menu .rides small {font-size:max(11px,.77em)}
+  .menu .row.act {display:grid;grid-template-columns:1fr 1fr;gap:.54em}
+  .menu .audio button {width:4em}
+  .menu .help {font-size:13px;letter-spacing:.02em}
+  .photo {padding-top:2em}
+  .bar {gap:4px}
+  .bar button {padding-inline:.72em}
+}
+@media(max-width:365px) {
+  .menu {--left:12px}
+  .menu header {padding-right:52px;gap:.4em}
+  .menu .place {font-size:12px;letter-spacing:0}
+  .bar>div {gap:3px}
+  .menu .row>span {min-width:2.36em}
+  .menu .opts {gap:3px}
+  .menu .opts button {letter-spacing:0;padding-inline:1px}
+  .menu .rides button {font-size:13px}
+  .menu .current {margin-left:.12em}
+  .menu h2 {font-size:1.36em}
+  .bar button {padding-inline:.45em}
+}
+/* 橫拿時按功能分兩邊，右上角留給關閉鈕。 */
+@media(orientation:landscape) and (max-height:540px) and (min-width:660px) {
+  .menu {
+    --left:clamp(16px,3.2vw,42px);--span:980px;font-size:clamp(14px,1.74vw,16px);
+    padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + var(--left)) calc(var(--safe-b) + 8px) calc(var(--safe-l) + var(--left));
+    background:linear-gradient(104deg,#081916f2,#11251ee0);align-items:center
+  }
+
+  .menu header {grid-column:1/-1;padding:0 50px 7px 0;gap:.61em;min-height:34px}
+  .menu h2 {font-size:1.34em}
+  .menu .place {margin-left:.8em}
+  .menu section {gap:3px;padding-block:7px}
+  @container pause (min-width:600px) {
+    .menu .groups {grid-template-columns:1fr 1.14fr;column-gap:1.5em;align-items:start}
+    .menu .rides {grid-row:1;grid-column:1}
+    .menu .settings {grid-row:1;grid-column:2}
+  }
+  .menu .audio {grid-column:1/-1;display:flex;gap:1.5em}
+  .menu .audio .row:first-child {flex:1}
+  .menu .audio .row:last-child {flex:1.14}
+  .menu .row {gap:.35em}
+  .menu .row>span {min-width:2.48em}
+  .menu .opts {gap:.28em}
+  .menu .opts button {padding-inline:.25em}
+  .menu .rides button {font-size:max(13px,.98em)}
+  .menu .rides small {font-size:11.5px}
+  .menu .row.act {display:flex;grid-column:1/-1;padding-top:8px;margin-top:0}
+  .menu .act button {flex:1}
+  .menu .help {margin-top:4px;grid-column:1/-1;font-size:12px}
+  .menu .audio button {width:4em}
+}
+@media(max-height:575px) and (max-width:659px) {
+  .menu {padding-block:calc(var(--safe-t) + 10px) calc(var(--safe-b) + 8px);font-size:14px}
+  .menu header {padding-bottom:7px;min-height:40px}
+  .menu section {padding-block:6px}
+  .menu .row.act {padding-top:8px;gap:6px}
+  .menu .help {margin-top:6px;font-size:12px}
+}
+@media(orientation:landscape) and (max-height:540px) and (max-width:659px) {
+  .menu .row.act {display:flex}
+}
+@media(max-height:460px) {
+  .photo {font-size:13.5px;padding-top:20px;padding-bottom:calc(var(--safe-b) + 6px)}
+  .photo p {margin-bottom:4px}
+  .bar {gap:4px}
+}
+@media(max-width:915px) and (orientation:landscape) {
+  .bar button {padding-inline:.56em}
+}
