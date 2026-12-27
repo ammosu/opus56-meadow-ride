@@ -69,7 +69,7 @@ const show=async({device,touch,c,p,dir,snap,read,data,main,slot,offer,choose,act
   await action('.ex-close');
   const left=await snap('11-title');
   assert(left.main&&left.state==='title'&&!left.menu&&!left.read);
-  unchanged(await main(),before,'標題試送不能改寫主線');
+  unchanged(await main(),before,'標題送貨挑戰不能改寫主線');
   const earth=await slot(2);
   assert.equal(earth.run.t,paused.t);assert(earth.run.more===1&&earth.run.trace.path.length>2);
   await reload();
@@ -121,16 +121,16 @@ const show=async({device,touch,c,p,dir,snap,read,data,main,slot,offer,choose,act
   samePose(now,old);
   for(const k of ['main','state','menu','st','n','t','i','j','q','x','y','z','v','vx','vz','yaw','up',
     'stage','clock','hour','route','cam','path','lines','alert','ct','load'])assert.equal(now[k],old[k],k+' 沒還原');
-  unchanged(await main(),original,'試送時完整保留原本的主線和車痕');
+  unchanged(await main(),original,'送貨挑戰時完整保留原本的主線和車痕');
   await c.resume();
   await c.ride({brake:1});await c.tick(22);await c.ride();
   const move=await snap('23-continue');
   assert(move.t>old.t&&move.v<old.v&&move.route==='A');
-  // 第五趟接單還不能開放試送。
+  // 第五趟接單還不能開放送貨挑戰。
   await reload(load(source,'接單5'));
   if(touch)await c.hit('.ex-title');else await c.key('KeyL',2);
   const pre=await snap('24-locked');
-  assert(pre.read&&!pre.open.includes('試送')&&!pre.open.includes('空箱'));
+  assert(pre.read&&!pre.open.includes('送貨挑戰')&&!pre.open.includes('空箱'));
   assert.equal(await p.locator('.ex-switch').count(),0);
 };
 for(const device of devices.split(','))await user(device,'out/extras/'+tag+'/jobs-'+device,async env=>{

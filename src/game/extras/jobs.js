@@ -1,4 +1,4 @@
-// 四張自由接的試送單，沿用原來的貨、路線、車和石桌。都從空車、沒裝零件開始。
+// 四張自由接的挑戰訂單，沿用原來的貨、路線、車和石桌。都從空車、沒裝零件開始。
 import { Delivery, GOODS, TRIPS, EARLY_Q } from '../delivery.js';
 
 export const SECONDS = 250, GLASS = .90, KILOS = 46;
@@ -21,20 +21,20 @@ class Job {
     const order = { main:cargo.name, unit:cargo.unit };
     switch (this.good) {
       case 'seed':
-        order.head = '試送　東側長坡';
+        order.head = '送貨挑戰　東側長坡';
         order.note = ['4 分 10 秒內送到','至少七成完好'];
         break;
       case 'glass':
-        order.head = '試送　髮夾彎';
+        order.head = '送貨挑戰　髮夾彎';
         order.note = ['至少九成完好','不限時間'];
         break;
       case 'earth':
-        order.head = '試送　夕陽斜坡';
+        order.head = '送貨挑戰　夕陽斜坡';
         order.unit = more ? '兩袋　72 公斤' : '一袋　48 公斤';
         order.note = ['送到時要有 46 公斤',more?'車重，下坡先慢到時速 30':'多載一袋會多 24 公斤'];
         break;
       case 'bell':
-        order.head = '試送　後山';
+        order.head = '送貨挑戰　後山';
         order.note = ['在三個彎各按一次鈴','看到提示再按'];
         break;
     }

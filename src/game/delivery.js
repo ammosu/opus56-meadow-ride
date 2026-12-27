@@ -18,7 +18,7 @@ export const GOODS = {
 };
 // route 走哪條下山路（terrain-data.js 的 routes）、hour 出發時刻、span 下山途中走過幾小時、par 準時（秒）、wx 天氣
 export const TRIPS = [
-  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: '送到谷底的交割台', rules: ['不帶引擎', '放下貨，退到線外', '不夾帶字條'] },
+  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: '送到谷底的交貨台', rules: ['不帶引擎', '放下貨，退到線外', '不夾帶字條'] },
   { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: '怕震' },
   { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: '下坡前，先試煞車' },
   { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: '不在訂單上' },

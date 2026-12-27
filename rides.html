@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#132e2b">
+<link rel="icon" href="data:,">
+<title>風景騎行｜草原騎行</title>
+<link rel="stylesheet" href="./src/scenic/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<header>
+  <a href="./">‹　回到主選單</a>
+  <div class="buttons">
+    <button id="sound">開啟聲音</button>
+    <button id="camera">換鏡頭</button>
+    <button id="menu">選路線</button>
+  </div>
+</header>
+<main>
+  <div class="kicker">草原騎行　 /　 風景騎行</div>
+  <h1>風景騎行</h1>
+  <div id="meta"></div>
+  <div id="routes" class="options" aria-label="路線"></div>
+  <div id="bikes" class="options" aria-label="車款"></div>
+  <p id="hint">W 踩踏　A D 左右移動　S 煞車　Shift 衝刺<br>車子會跟著路轉彎。按 C 換鏡頭，F 按鈴，H 隱藏介面。</p>
+  <button id="go" disabled>正在準備路線…</button>
+</main>
+<footer hidden>
+  <div><strong id="speed">0</strong> km/h</div>
+  <div id="progress"><span></span><progress value="0" max="1"></progress></div>
+</footer>
+<script type="module" src="./src/scenic/main.js"></script>
+</body>
+</html>

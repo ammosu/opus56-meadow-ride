@@ -25,9 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Verify both chapters
+      - name: Verify both chapters and scenic rides
         run: |
-          for file in index.html chapter2.html {world,island}/{world.json,height.bin,cover.bin,shore.bin,far.bin}; do
+          for file in index.html chapter2.html rides.html {world,island}/{world.json,height.bin,cover.bin,shore.bin,far.bin}; do
             test -s "dist/$file" || { echo "Missing $file"; exit 1; }
           done
       - uses: actions/upload-pages-artifact@v5

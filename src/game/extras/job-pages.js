@@ -100,7 +100,7 @@ function controls(detail,book,slot) {
     });
   } else if (best) el(row,'span','ex-personal',record(slot));
   else if (last) el(row,'span','ex-personal','已送 '+slot.count+' 次');
-  else el(row,'span','ex-personal','試送不算進主線');
+  else el(row,'span','ex-personal','送貨挑戰不算進主線');
   const go = button(row,'ex-start',play,()=>{
     if (here && !rides.ended) return rides.resume();
     rides.start(book.job);
@@ -110,11 +110,11 @@ function controls(detail,book,slot) {
 
 export function drawJobs(book,spread,index,top) {
   const {rides,job:n} = book;
-  el(top,'h2','','試送');
+  el(top,'h2','','送貨挑戰');
   if (!rides.active && book.n>=0) book.switcher(top,'收據');
   const g = book.g;
   if (rides.active===rides.slots[n] && g.story.dl.st==='ride') {
-    // 試送暫停時，手機也要能用遊戲裡原有的兩個動作。
+    // 送貨挑戰暫停時，手機也要能用遊戲裡原有的兩個動作。
     button(top,'ex-back',g.jn.st==='down'?'回到草徑':'回到路上',()=>{
       rides.resume();
       g.back(true);
@@ -128,7 +128,7 @@ export function drawJobs(book,spread,index,top) {
     el(score,'span','ex-count',rides.cleared+' / 4');
   }
   const nav = el(index,'nav','ex-list');
-  nav.setAttribute('aria-label','選一張試送單');
+  nav.setAttribute('aria-label','選一張挑戰訂單');
   rides.slots.forEach((slot,i)=>{
     const { job } = slot;
     const b = button(nav,'ex-index-item ex-offer','',()=>{
@@ -151,7 +151,7 @@ export function drawJobs(book,spread,index,top) {
   const slot = rides.slots[n];
   button(index,'ex-close',rides.active?rides.home:'合上',()=>rides.active?rides.leave():book.close());
   const detail = el(spread,'article','ex-detail ex-receipt ex-job');
-  if (slot.unsaved) el(detail,'p','ex-warning','試送沒存到，關掉後會失去進度');
+  if (slot.unsaved) el(detail,'p','ex-warning','送貨挑戰沒存到，關掉後會失去進度');
   if (rides.active && !rides.ended) {
     const note = book.extras.controls.note;
     detail.append(note);

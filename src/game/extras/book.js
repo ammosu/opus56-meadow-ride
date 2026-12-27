@@ -14,12 +14,12 @@ export class Book {
     this.rides = extras.rides;
     const cover = el(u.root,'div','ex-cover');
     this.title = button(cover,'ex-title',NAME,()=>this.open());
-    this.jobs = button(cover,'ex-jobs','試送',()=>this.open(true));
+    this.jobs = button(cover,'ex-jobs','送貨挑戰',()=>this.open(true));
     this.title.hidden = this.jobs.hidden = true;
     this.titleKey = el(this.title,'kbd');
     this.jobsKey = el(this.jobs,'kbd');
     this.title.setAttribute('aria-label',NAME);
-    this.jobs.setAttribute('aria-label','試送');
+    this.jobs.setAttribute('aria-label','送貨挑戰');
     this.title.setAttribute('aria-keyshortcuts','L');
     this.jobs.setAttribute('aria-keyshortcuts','J');
     // 標題的 Tab 不可順便開始騎乘，按鈕原生 Enter 也只收一次。
@@ -160,7 +160,7 @@ export class Book {
     if (this.practice) return drawJobs(this,spread,index,top);
     el(top,'h2','',NAME);
     const can = this.rides.available;
-    if (can) this.switcher(top,'試送 '+this.rides.cleared+'/4');
+    if (can) this.switcher(top,'送貨挑戰 '+this.rides.cleared+'/4');
     const help = button(top,'ex-help',can?'提示':'騎車提示',()=>{
       this.help = !this.help || this.n<0;
       this.draw();

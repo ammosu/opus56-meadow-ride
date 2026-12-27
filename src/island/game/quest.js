@@ -73,7 +73,7 @@ export class Quest {
   clear(a, c) { const D = this.g.data, y0 = D.height(a.x, a.z) + 2, y1 = c.y0() + (c.topH || 20); for (let i = 1; i < 14; i++) { const k = i / 14; if (D.height(lerp(a.x, c.x, k), lerp(a.z, c.z, k)) > lerp(y0, y1, k)) return false; } return true; }
   flow(dt, c, a) {
     const g = this.g; if (!c || g.state !== 'ride') return; const d = Math.hypot(c.x - a.x, c.z - a.z);
-    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name, 5, this.ch === 0
+    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name + (this.ch ? '　／　引水巨像' : '　／　托城巨像'), 5, this.ch === 0
         ? '牠背上那圈銅環，托著整座浮游城。'
         : '長渠每跑一步，就把水送上天空，推動城裡的輪機。'); this.hearCol('answer', c.x, c.z, .8); }
     if (this.phase === 'intro') { this.pt += dt; if (this.pt > 5) { this.phase = 'fight'; this.pt = 0; } }

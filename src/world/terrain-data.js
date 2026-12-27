@@ -1,4 +1,5 @@
 // 高度與覆蓋資料：物理、草、樹、地形網格都從這裡取。瀏覽器與 Node 共用，不依賴 three。
+import { hillsideTrees } from './hillside.js';
 import { SIZE, N, CELL, FAR_SIZE, FAR_N, FAR_CELL, DRIFTS, PLACES, TRIALS, START } from './layout.js';
 import { gnoise, smooth } from '../core/noise.js';
 import { makeStrata, strata } from './crags.js';
@@ -41,7 +42,11 @@ export class TerrainData {
     this.obst = new Map(); const add = (x, z, r, h, kind) => { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); if (!this.obst.has(k)) this.obst.set(k, []); this.obst.get(k).push({ x, z, r, h, kind }); };
     for (const t of world.trees) add(t[0], t[1], .26 * t[2] + .05, 5, 'tree'); // 倒木：兩端擱在地上，中間被地面頂起來就整根抬高；碰撞高度照實際露出多少算
     this.logs = (world.logs || []).map(([x, z, yw, len, r, k]) => { const cx = Math.cos(yw), cz = Math.sin(yw), H = s => this.height(x + cx * s, z + cz * s), a = H(-len / 2), b = H(len / 2); let up = -9; for (let s = -len / 2; s <= len / 2; s += .25) up = Math.max(up, H(s) - lerp1(a, b, s / len + .5)); const y0 = a + up - .10 + r * .85, y1 = b + up - .10 + r * .85; for (let s = -len / 2; s <= len / 2; s += .4) add(x + cx * s, z + cz * s, r, Math.max(.1, lerp1(y0, y1, s / len + .5) + r - H(s)), 'log'); return { x, z, cx, cz, len, r, k, y0, y1 }; }); for (const r of world.rocks) if (r[2] > .42) add(r[0], r[1], r[2] * .8, r[2] * 1.1, 'rock');
-    this.shrubs = this.makeShrubs(); for (const s of this.shrubs) add(s[0], s[1], .95 * s[2], 1.9 * s[2], 'bush');
+    const shrubs = this.makeShrubs();
+    const grove = hillsideTrees(this);
+    this.world = { ...world, trees: world.trees.concat(grove) };
+    for (const [x,z,size] of grove) add(x,z,.26*size+.05,5,'tree');
+    this.shrubs = shrubs.filter(([x,z]) => !grove.some(([a,b]) => (x-a)**2+(z-b)**2<5.5**2)); for (const s of this.shrubs) add(s[0], s[1], .95 * s[2], 1.9 * s[2], 'bush');
   }
   // 草徑的細貼圖（.75 公尺一格）：r 離草徑中心幾公尺（×32），g 寬度倍率（×64），b 離捷徑幾公尺（×32）。先用樣條細分，髮夾彎才圓
   // 換路：同一塊記憶體重畫，物理與畫面一起變

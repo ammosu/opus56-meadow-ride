@@ -10,6 +10,7 @@ const url='http://127.0.0.1:5199/';
 async function ready(){await p.waitForFunction(()=>window.__game?.ready,null,{timeout:90000});console.log(p.url())}
 await p.goto(url+'chapter2.html');await p.waitForURL(url);await ready();
 assert(await p.locator('.island-link').isHidden());
+assert(await p.locator('.scenic-link').isVisible());
 const bounds=await p.evaluate(()=>{
  const g=__game.game,w=g.watcher,{x,z,level}=g.data.lake;
  let min=Infinity,max=0;
@@ -18,9 +19,10 @@ const bounds=await p.evaluate(()=>{
  g.manual=true;
  for(let i=0;i<6000;i++){w.update(.05,{x,z});max=Math.max(max,Math.hypot(w.hill.x-x,w.hill.z-z))}
  g.camera.position.set(x+260,level+26,z+220);g.camera.lookAt(x,level+18,z);g.camera.updateMatrixWorld();g.fade=1;g.hideUI=true;g.draw(.016);
- return {min,max,mode:g.mode,state:g.state}
+ return {min,max,mode:g.mode,state:g.state,herds:g.life.homes.length,sheep:g.life.sheep.length}
 });
 console.log(bounds);
+assert(bounds.herds>=6 && bounds.sheep>58);
 assert(bounds.min-bounds.max>140);
 assert.equal(bounds.mode,'journey');
 await p.waitForTimeout(1000);
@@ -36,6 +38,7 @@ const result=await p.evaluate(()=>{
  const g=__game.game, q=g.quest;
  g.manual=true;
  g.begin();
+ if(g.life.homes.length<5)throw Error('Missing herds');
  g.toggleMenu(true);
  g.toggleMenu(false);
  const phases=[];

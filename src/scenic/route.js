@@ -1,0 +1,56 @@
+import {smooth,clamp} from '../core/noise.js';
+
+export const routes = {
+  coast: {name:'潮風海岸',bike:'road',hour:12.85,width:2.55,length:1440,finish:'白浪岬'},
+  river: {name:'夕照河濱',bike:'city',hour:18.68,width:2.35,length:1200,finish:'落日橋'},
+  forest:{name:'杉林古道',bike:'trail',hour:10.65,width:1.36,length:960,finish:'山頂林場'}
+};
+export const bikes={road:'公路車',city:'城市車',trail:'登山車'};
+
+// 里程向西，橫向往北。繪圖、輪胎接地和護欄均取樣同一條曲線。
+export class Route {
+  constructor(id){
+    Object.assign(this,routes[id]);
+    this.id=id;
+    this.forest=id==='forest';
+    this.river=id==='river';
+    this.zone='ground';
+  }
+  bend(s) {
+    if(this.forest) return 3.3*Math.sin(s/16)+6*Math.cos(s/38)+.7*Math.cos(s/7);
+    if(this.river) return 8*Math.cos(s/44)+3*Math.cos(s/24);
+    return 9*Math.cos(s/32)+18*Math.cos(s/85)-2.8*Math.sin(s/22);
+  }
+  level(s){
+    if(this.forest) return 78-.043*s+1.8*Math.sin(s/46)+.17*Math.sin(s/9);
+    if(this.river) return 3+.36*Math.sin(s/46);
+    return 9+2.6*Math.sin(s/86)+1.3*Math.cos(s/58);
+  }
+  yaw(s){return -Math.PI/2+Math.atan((this.bend(s+.5)-this.bend(s-.5)));}
+  ground(s,u){
+    const d=Math.max(0,Math.abs(u)-this.width), h=this.level(s), k=smooth(0,3,d);
+    const bumps=.57*Math.cos(s*.29+u*.64)+.23*Math.sin(s*.96-u*.36)+1.5*Math.sin(s*.074+u*.25);
+    if(this.forest)return h+(.035*Math.sin(2*s+u)+.023*Math.sin(3*u-s))*smooth(0,1,Math.abs(u))
+      +k*(bumps*.53+(u<0?1.25:-.46))+d*(u<0?.42:-.17);
+    if(u>0) return h-smooth(0,this.river?6:15,d)*(h+2)+k*bumps*.35;
+    return h+Math.min(d,100)*(this.river?.18:1.05)*smooth(0,2,d)+k*bumps*(this.river?.25:1.3);
+  }
+  height(x,z){return this.ground(-x,-z-this.bend(-x))}
+  normal(x,z,n={}) {
+    const e=.15;
+    const a=this.height(x-e,z)-this.height(x+e,z), b=this.height(x,z-e)-this.height(x,z+e);
+    const d=Math.hypot(a,e*2,b);
+    n.x=a/d; n.y=e*2/d; n.z=b/d;
+    return n;
+  }
+  coverAt(x,z,o={}){
+    const d=Math.abs(-z-this.bend(-x));
+    o.pathDist=clamp(d-this.width+.7,0,10);
+    o.grass=smooth(this.width-.2,this.width+1,d);
+    o.moist=o.wet=o.worn=0;
+    o.loose=this.forest?.12:0;
+    return o;
+  }
+  water(){return this.forest?-Infinity:0}
+  obstacles(){} // 騎行範圍由路肩寬度限制，路旁樹石在範圍之外。
+}

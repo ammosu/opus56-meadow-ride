@@ -19,6 +19,9 @@ export class UI {
     h('h1', '', this.title, '草原騎行'); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
     this.island = h('button', 'island-link', r, '第二章　島影之下　›');
     this.island.hidden = true;
+    this.scenic = h('button', 'scenic-link', r, '風景騎行　›');
+    this.scenic.hidden = true;
+    this.scenic.onclick = () => location.assign('./rides.html');
     this.island.onclick = () => location.assign('./chapter2.html');
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
@@ -136,7 +139,7 @@ export class UI {
       g.toggleMenu(false);
       if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v);
     };
-    this.row(rides, '騎法', [['story', '順風行'], ['journey', '自由騎'], ['roam', '漫遊']], () => g.story.on ? 'story' : g.mode, go);
+    this.row(rides, '模式', [['story', '順風行'], ['journey', '山路練習'], ['roam', '自由探索']], () => g.story.on ? 'story' : g.mode, go);
     this.row(rides, '計時', TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
     this.tbs = this.rows[1].bs.map(b => h('small', '', b));
     this.row(settings, '時刻', [['auto', '隨時間'], [5.2, '清晨'], [12, '正午'], [19, '黃昏'], [23.4, '星夜']], () => g.hourSel, v => g.setHour(v));
@@ -144,6 +147,10 @@ export class UI {
     this.row(settings, '畫質', [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); });
     const auto = this.rows[4].bs[0]; auto.setAttribute('aria-label', '自動'); auto.setAttribute('aria-describedby', 'actual-quality');
     this.quality = h('small', 'current', auto); this.quality.id = 'actual-quality';
+    this.row(rides, '風景騎行', [['coast','海岸'],['river','河濱'],['forest','杉林']], () => null, route => {
+      g.saveTrip();
+      location.assign('./rides.html?route=' + route);
+    });
     this.row(audio, '聲音', [[true, '開'], [false, '關']], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); });
     const track = this.row(audio, '配樂', [[true, '開'], [false, '關']], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); });
     this.mute = h('small', 'mute', track, '聲音已關');
@@ -211,8 +218,8 @@ export class UI {
     if (!on) { this.mark(); if (this.root.contains(document.activeElement)) document.activeElement.blur(); return; }
     this.sync();
     this.place.textContent = g.story.on ? `順風行　第${NUM[d.n]}趟　${d.good.name}`
-      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '自由騎　' + duration(g.jn.t)
-      : `漫遊　${g.stage} / ${PLACES.length}`;
+      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '山路練習　' + duration(g.jn.t)
+      : `自由探索　${g.stage} / ${PLACES.length}`;
     this.acts[1].textContent = g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
     this.acts[1].disabled = g.story.on && d.st === 'order';
     this.groups.scrollTop = 0;
@@ -397,6 +404,7 @@ export class UI {
     }
   }
   titleInfo(g) {
+    this.scenic.hidden = g.hideUI || g.state !== 'title';
     this.island.hidden = g.hideUI || g.state !== 'title' || !g.extras.records.completed;
     this.title.classList.toggle('show', !g.hideUI && g.state === 'title');
     if (g.state !== 'title') return;
