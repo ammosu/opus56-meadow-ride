@@ -42,6 +42,7 @@ export class CityAudio {
     this.send=G(1); this.send.connect(this.near);this.send.connect(this.far);
     this.bike=G(0);
     for(const src of [sound.tyre,sound.skid,sound.rat,sound.chain])src.out.connect(this.bike);
+    sound.samples?.bike.connect(this.bike);
     this.bike.connect(F('highpass',118)).connect(this.send);
     this.bike.connect(G(.54)).connect(sound.rev);
     // 共用已經合成好的長雜訊。濾出井裡的厚水聲、管中的風、葉面細雨與升降台的齒輪。
@@ -64,6 +65,7 @@ export class CityAudio {
     this.near.gain.setValueAtTime(Math.max(.315,x.near),c.currentTime);
     this.far.gain.setValueAtTime(Math.max(.158,x.far),c.currentTime);
     const pan=visitor?.63:-.102, scale=visitor?1.244:2.493;
+    if (!visitor && this.sound.samples?.shot('bell', .57, pan, .39, 1, this.send)) return;
     for(const [at,w] of [[0,1],[visitor?.117:.139,.692]]) {
       const g=scale*w;
       this.burst({f:3791,q:.61,d:.027,g:.376*g,at,pan,rev:.53});

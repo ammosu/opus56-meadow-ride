@@ -197,6 +197,7 @@ export class UI {
   setMenu(on) {
     const g = this.g, mb = this.menuBtn, d = g.story.dl;
     this.menuOn = on;
+    g.sound.pause?.(on);
     this.menu.classList.toggle('show', on); this.root.classList.toggle('menu-on', on);
     this.hide(!!g.hideUI && !on);
     mb.inert = !(on || g.state === 'ride' && !g.hideUI);

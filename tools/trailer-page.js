@@ -4,6 +4,10 @@ import { U } from '../src/render/glsl.js';
 import { runView } from '../src/game/views.js';
 import { PAD } from '../src/game/delivery.js';
 import { opening, leaving } from '../src/game/words.js';
+import { receipt } from '../src/game/extras/records.js';
+
+const v4=new URLSearchParams(location.search).get('trailer')==='4';
+let ledger;
 
 const dt = 1 / 60;
 const neutral = { pedal: 0, brake: 0, rear: 0, steer: 0, sprint: false, hop: false, pitch: 0 };
@@ -127,6 +131,83 @@ const shots = [
       const pos=rel([0,1.36+t*.15,9.15+t*.76],y+.43);
       aim(pos,rel([-2.43,3.13,-4.1],y),55); } },
 ];
+// 送貨簿和夜雨交割共用實騎紀錄，僅在錄影分頁讀取。
+function night(atTime) {
+  const bill=ledger.pages[3].last;
+  at('cFourth',{advance:275-bill.t,damage:1-bill.q,at:.3});
+  const s=g.story.sc;
+  Object.assign(s.res,bill);
+  // 紙面照實記小費，略過切到小費特寫的插鏡，讓夜雨一直留在收據後面。
+  while(s.t<atTime-dt/2) {
+    g.update(dt);
+    if(s.in && s.res.tip) s.res={...s.res,tip:null};
+  }
+}
+function creek(i=671) {
+  slope('E',.45);
+  const [x,z]=g.data.world.creek[i];
+  g.phys.reset(x,z+8.64,0,11.85);
+  // 溪水在草徑外，維持上一鏡第三趟陣雨的強度。
+  g.story.shower=function(){
+    this.wx.rain=.85;this.wx.dim=.6375;this.world.uR.value=.88;g.sound.rain=.6;
+  };
+  g.cam.snap();
+}
+if(v4){
+  const find=id=>shots.find(s=>s.id===id);
+  find('rain').end=22.66;
+  const rainCam=find('rain').cam;
+  find('rain').cam=t=>{rainCam(t);g.story.world.uR.value=1;};
+  shots.splice(shots.indexOf(find('gold')),0,{
+    id:'splash',end:23.7,desc:'泥土送下山，兩輪過溪濺起水花',warm:.34,
+    set(){creek();},input:()=>({pedal:1}),
+    cam(t){aim(rel([2.84,1.06+.24*t,1.59+.37*t]),rel([0,.84-.1*ease(.35,.84,t),-.11]),44);}
+  });
+  find('gold').end=25.80;
+  find('gold').cam=t=>{
+    const u=ease(-.35,2.64,t),c=g.camera;
+    const q=c.position.clone(),f=c.fov,rot=c.quaternion.clone();
+    aim(rel([-1.22,1.15,3.15]),rel([.08,.92,-1.8]),50);
+    c.position.lerp(q,u);c.quaternion.slerp(rot,u);c.fov=mix(c.fov,f,u);
+    c.rotateX(-.034*Math.sin(u*Math.PI));c.updateProjectionMatrix();c.updateMatrixWorld();
+  };
+  find('sky').set=()=>skyway(1101);
+  find('sky').warm=.98;
+  find('lift').end=28.58;
+  find('lift').cam=function(t){
+    const [x,y,z]=this.base,k=ease(-.3,3,t), h=g.story.fly.o.position.y;
+    const d=this.dist||1.93;
+    aim([x-d*(.87+.26*k),y+1.42+.36*(h-.68),z+d*(1.02+.17*k)],
+        [x-.08,y+.11+h*.942,z],36+9*k);
+  };
+  find('window').set=()=>at('cClue',{at:3.16});
+  find('window').cam=()=>{const c=g.camera;c.fov*=mix(1,.409,ease(-.1,2.46,idx/60));c.updateProjectionMatrix();};
+  find('receipt').set=()=>night(1.43);
+  const hold=166/60;
+  for(const s of shots.slice(shots.indexOf(find('order'))))s.end+=hold;
+  shots.splice(shots.indexOf(find('order')),0,{
+    id:'book',end:33.97+hold,desc:'送貨簿翻到第四趟，沿夕陽斜坡的車痕回看摔車與貨損，再選試送',warm:.4,
+    set(){
+      night(4.96);
+      const b=g.extras.book;
+      Object.assign(b.data,{pages:ledger.pages.map(p=>({...p,best:p.best||p.last.q>=.7&&p.last})),completed:ledger.completed,recent:3});
+      // 翻頁期間保持夜景動畫和音效沿用同一時鐘。
+      g.ui.menuOn=true;b.open();g.ui.menuOn=false;
+      b.before=()=>false;
+      this.path=b.dialog.querySelector('.ex-trace');
+      this.dot=b.dialog.querySelector('.ex-dot.at');
+      this.path.setAttribute('pathLength','1');
+      this.path.style.strokeDasharray='1';
+    },
+    cam(t){
+      this.path.style.strokeDashoffset=.94*(1-ease(-.11,1.05,t));
+      const b=g.extras.book,k=ease(-.4,this.duration+.28,t);
+      b.dialog.style.transform='scale('+mix(.956,1.038,k)+')';
+      this.dot.querySelector('circle').style.r=(9+3.5*Math.sin(2*Math.PI*ease(.32,1.8,t))**2)+'px';
+      if(t>=2.03&&!this.switched){b.focus(b.dialog.querySelector('.ex-switch'));this.switched=true;}
+    }
+  });
+}
 export const timeline=shots.map(({id,desc,end},i)=>({id,desc,start:Math.round((shots[i-1]?.end||0)*60),end:Math.round(end*60)}));
 let g,shot,idx,log,listen,ev,lastDoor;
 const sample=(p,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,p[k]]));
@@ -136,7 +217,7 @@ function recorder(){
     event(e){ if(listen) ev.push({...e,city:city(e.city)}); },
     update(dt,p,v){
       if(!listen) return;
-      log.push({ev,p:sample(p,'speed ground surf grass bush cad crank skid wash loose wetK flow'),rain:this.rain||0,
+      log.push({ev,p:{...sample(p,'speed ground surf grass bush cad crank skid wash loose wetK flow use back'),inp:{brake:p.inp?.brake,rear:p.inp?.rear}},rain:this.rain||0,
         v:{...v,mute:false,t:undefined,city:city(v.city),sheep:v.sheep?{...v.sheep}:null}});
     }};
 }
@@ -153,7 +234,46 @@ export async function init(){
   #ui .line.chapter small{display:block;font-size:2.06vw;letter-spacing:.25em;margin-top:1.14em}
   #ui.endcard{background:linear-gradient(#0a182739,#09162477 52%,#0b162937)}
   `;
+  if(v4){
+    const save=await (await fetch('/out/extras/merge-new/key/回標題.json')).json();
+    ledger=JSON.parse(save['ride.book']);
+    ledger.pages.forEach((p,i)=>{p.last=receipt(p.last,i);if(p.best)p.best=receipt(p.best,i);});
+    if(!ledger.pages[3].last.trace.marks.some(m=>m.why===3))throw Error('找不到摔車位置');
+    css.textContent+=`
+      @font-face{font-family:"Film Title";src:url("/out/trailer3/ride-title.woff2");font-weight:400}
+      @font-face{font-family:"Film Paper";src:url("/out/trailer4/ride-paper.woff2");font-weight:400}
+      :root{--title:"Film Title",serif;--paper:"Film Paper",serif}
+      #ui *, .ex-book, .ex-book *, .ex-book::backdrop {transition:none!important;animation:none!important}
+      #ui .speech{font-size:31px}
+      #ui .slip{transform:translateY(-50%) rotate(-1.4deg);font-size:23px;width:410px;left:6.3%}
+      #ui .slip .stub, #ui .slip.tear, .ex-book kbd, .ex-book .ex-help, .ex-book .ex-close{display:none!important}
+      .ex-book {width:1100px;max-height:670px}
+      .ex-book .ex-index,.ex-book .ex-detail{padding:22px 32px}
+      .ex-book .ex-index-item{min-height:103px}
+      .ex-book .ex-index-item:last-child{display:none}
+      .ex-book .ex-row h2{font-size:33px}
+      .ex-book .ex-index .ex-row .ex-switch{font-size:23px;padding:0 14px;font-weight:550}
+      .ex-book .ex-item-name{font-size:26px}
+      .ex-book .ex-number,.ex-book .ex-state,.ex-book .ex-legend,.ex-book .ex-folio,.ex-book .ex-verdict,
+      .ex-book .ex-where span,.ex-book .ex-facts dt,.ex-book .ex-gifts,.ex-book .ex-record{font-size:18px}
+      .ex-book .ex-where strong,.ex-book .ex-legend b,.ex-book .ex-facts dd{font-size:24px}
+      .ex-book .ex-where strong{font-size:27px}
+      .ex-book .ex-where span{display:none}
+      .ex-book .ex-map{width:100%;max-width:550px}
+      .ex-book .ex-line{padding:0 0 6px}
+      .ex-book .ex-inspect{margin:6px 0}
+      .ex-book .ex-record{padding-top:6px}
+      .ex-book .ex-legend,.ex-book .ex-gifts,.ex-book .ex-facts {margin-top:5px}
+    `;
+  }
   document.head.append(css);
+  if(v4){
+    for(const name of ['Ride UI','Ride Paper','Film Title','Film Paper']){
+      const loaded=await document.fonts.load('400 32px "'+name+'"','順風行');
+      if(!loaded.length||!loaded.every(f=>f.status==='loaded'))throw Error(name);
+    }
+    await document.fonts.ready;
+  }
   const gl=g.P.r.getContext();
   return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),g.P.W,g.P.H];
 }
@@ -161,7 +281,8 @@ export function begin(id,variant) {
   const slot=timeline.find(x=>x.id===id);
   shot={...shots.find(s=>s.id===id),duration:(slot.end-slot.start)/60}; listen=false;
   if(variant) {
-    if(id==='receipt')shot.pan=+variant;
+    if(id==='splash')shot.set=()=>creek(+variant);
+    else if(id==='receipt')shot.pan=+variant;
     else if(id==='lift')shot.dist=+variant;
     else if(id==='sky')shot.set=()=>skyway(+variant);
     else if(id==='gate')shot.set=()=>{at('cShut',{city:-21,door:0});drive(+variant);};
@@ -209,8 +330,41 @@ export function frame(draw=true){
     const row=log.at(-1);
     if(q&&+u.caption.style.opacity>0)row.subtitle=[...q.slice(1),+u.caption.style.opacity];
     row.shot=shot.id;
+    if(v4 && draw)row.screen=readScreen(u);
   }
   return {v:Math.round(p.speed*3.6),lean:+p.lean.toFixed(2),crash:!!p.crash,zone:g.W3.zone,
     s:+(r.meet||r.path.s||g.story.dl.wait||g.jn.i).toFixed(2),door:+lastDoor.toFixed(2),ev:ev.map(e=>e.type)};
 }
-export function finish(){ listen=false; return log; }
+// 檢查的是錄製當格已排好的文字，涵蓋進出場與移焦，不以原始字串長度推估。
+function readScreen(u){
+  const book=g.extras.book.dialog;
+  const visible=e=>e.checkVisibility({opacityProperty:true,visibilityProperty:true});
+  const panel={},overflow=[],other=[];
+  for(const el of u.root.children){
+    if(![u.ln,u.caption,u.where,u.paper].includes(el)&&visible(el))other.push(el.className);
+  }
+  for(const [name,root] of Object.entries({speech:u.caption,slip:u.paper,where:u.where,title:u.ln,book})){
+    if(!visible(root))continue;
+    panel[name]=+getComputedStyle(root).opacity;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),range=document.createRange();
+    while(walker.nextNode()){
+      const n=walker.currentNode, e=n.parentElement;
+      if(!n.data.trim()||!visible(e)) continue;
+      range.selectNodeContents(n);
+      const b=range.getBoundingClientRect();
+      if(b.left<-.5||b.top<-.5||b.right>innerWidth+.5||b.bottom>innerHeight+.5||
+          e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)overflow.push(n.data);
+    }
+    if(root.scrollWidth>root.clientWidth+1||root.scrollHeight>root.clientHeight+1)overflow.push(name);
+  }
+  return {panel,overflow,other};
+}
+export function finish(){
+  listen=false;
+  if(shot.id==='splash')delete g.story.shower;
+  if(shot.id==='book'){
+    g.extras.book.dismiss();
+    delete g.extras.book.before;
+  }
+  return log;
+}

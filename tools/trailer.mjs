@@ -91,6 +91,7 @@ async function sound(p) {
     const {Sound}=await import('/src/game/audio.js');
     const c=new OfflineAudioContext(2,L.length*800,48000);
     const a=new Sound();a.music=false;a.start(c);
+    await a.loadSamples();
     a.mus.disconnect();a.padG.disconnect();
     // 混音專用推桿。遊戲原本給耳機的風、溪水和棘輪在影片裡會把短促的事件吃掉。
     const set=a.set.bind(a),bird=a.bird.bind(a),burst=a.burst.bind(a),glass=a.glass.bind(a);
