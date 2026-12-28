@@ -24,6 +24,23 @@ const run = (p, sec, f, each) => { for (let i = 0; i < sec / DT; i++) { p.step(t
 { // 主線的規則（hard）：前後煞車、進彎速度、邊煞邊轉、氣勢，都要有看得出來的差別
   const G2 = (s, c = {}) => ({ ...plane(s), coverAt: (x, z, q) => Object.assign(q, { pathDist: 0, moist: .3, grass: .3, flower: 0, loose: c.loose || 0, wet: c.wet || 0, bare: 0 }), obstacles: () => { } }); const mk = (s, v, c) => { const p = new BikePhysics(G2(s, c)); p.reset(0, 0, 0, v); return p; }; const go = (p, sec, f, e) => { for (let i = 0; i < sec / DT && !p.crash; i++) { p.hard = true; p.step(f(p)); if (e(p)) break; } };
   const st = o => { const p = mk(0, 12); go(p, 14, () => inp(o), q => q.speed < .4); return Math.hypot(p.x, p.z); }, a = st({ brake: 1 }), b = st({ rear: 1 }); ok('43 km/h 煞停：前後一起短，只用後煞長 2 倍以上', a < 11 && b > a * 2 && b < 32, `${a.toFixed(1)}／${b.toFixed(1)} m`);
+  for (const [surface, cover] of [['碎石', { loose: 1 }], ['濕草', { wet: 1 }]]) {
+    for (const steer of [-1, 1]) {
+      const p = mk(.12, 32 / 3.6, cover);
+      let peak = 0;
+      go(p, 8, () => inp({ steer }), q => {
+        peak = Math.max(peak, q.wash);
+        return q.yaw * steer >= Math.PI / 2;
+      });
+      ok(surface + ' 32 km/h ' + (steer < 0 ? '左' : '右') + '滿把過直角彎',
+        !p.crash && peak < .22 && p.yaw * steer >= Math.PI / 2, '打滑累積 ' + peak.toFixed(2));
+    }
+  }
+  const recover = mk(.12, 12, {loose:1});
+  go(recover, 1, () => inp({ steer: 1 }), () => false);
+  const warning = recover.wash;
+  go(recover, .45, () => inp({}), () => false);
+  ok('高速碎石彎放開方向鍵能救回', warning > .25 && !recover.crash && recover.wash === 0, warning.toFixed(2) + ' → ' + recover.wash);
   const tn = (v, o, c, fl = 0) => { const p = mk(.12, v, c); go(p, 9, q => { if (fl) q.flow = fl; return inp({ ...o, steer: 1 }); }, q => Math.abs(q.yaw) > 1.57); return { z: Math.abs(p.z), why: p.crash ? p.ev.find(e => e.type === 'crash').why : '' }; }; const L = { loose: 1 }, s = tn(6, {}, L), f = tn(12, {}, L), w = tn(12, { brake: 1 }, L), n = tn(9, {}, {}), h = tn(9, {}, { loose: .5 }), k = tn(9, {}, { loose: .5 }, 1); ok('碎石彎：22 km/h 過得去，43 會滑倒，邊煞邊轉也會', !s.why && /碎石/.test(f.why) && /邊煞邊轉/.test(w.why), [s.why || s.z.toFixed(0) + ' m', f.why, w.why].join('／')); ok('乾草徑 32 km/h 打滿把不會滑倒', !n.why, n.z.toFixed(1) + ' m'); ok('氣勢讓碎石彎更穩', k.z < h.z * .95 || h.why && !k.why, `${h.why || h.z.toFixed(1)} → ${k.why || k.z.toFixed(1)} m`); }
 { // 布娃娃：不會暴衝、不會浮在半空、停得下來
   const { Ragdoll } = await import('../src/bike/ragdoll.js'), T = real.world.trail; let jump = 0, up = 0, end = 0, n = 0; for (const k of ['over', 'side', 'slam']) for (let i = 10; i < 680; i += 23) for (const v of [6, 13]) for (const s of [-1, 1]) { const A = T[i], B = T[i + 1], yaw = Math.atan2(B[0] - A[0], -(B[1] - A[1])), r = new Ragdoll(real, { x: A[0], y: real.height(A[0], A[1]) + .79, z: A[1], yaw, pitch: 0, lean: k === 'side' ? .5 * s : 0 }, { x: Math.sin(yaw) * v, y: 0, z: -Math.cos(yaw) * v }, k, s); let pk = 1e9, m; for (let q = 0; q < 162; q++) { r.step(1 / 120); m = 9; let vx = 0, vz = 0; for (let j = 0; j < 45; j += 3) { m = Math.min(m, r.P[j + 1] - real.height(r.P[j], r.P[j + 2])); vx += r.V[j] / 15; vz += r.V[j + 2] / 15; } const c = Math.hypot(vx, vz); if (c > pk + .3) jump++; pk = c; if (r.T > .75) up = Math.max(up, m); } end = Math.max(end, m); n++; } ok('布娃娃不暴衝、不懸空', !jump && up < .6 && end < .15, `${n} 次，暴衝 ${jump}，落地後離地最多 ${up.toFixed(2)} m，停下時 ${end.toFixed(2)} m`); }
