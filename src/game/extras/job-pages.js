@@ -100,7 +100,7 @@ function controls(detail,book,slot) {
     });
   } else if (best) el(row,'span','ex-personal',record(slot));
   else if (last) el(row,'span','ex-personal','已送 '+slot.count+' 次');
-  else el(row,'span','ex-personal','送貨挑戰不算進主線');
+  else el(row,'span','ex-personal','送貨挑戰不計入主線進度');
   const go = button(row,'ex-start',play,()=>{
     if (here && !rides.ended) return rides.resume();
     rides.start(book.job);
@@ -151,7 +151,7 @@ export function drawJobs(book,spread,index,top) {
   const slot = rides.slots[n];
   button(index,'ex-close',rides.active?rides.home:'合上',()=>rides.active?rides.leave():book.close());
   const detail = el(spread,'article','ex-detail ex-receipt ex-job');
-  if (slot.unsaved) el(detail,'p','ex-warning','送貨挑戰沒存到，關掉後會失去進度');
+  if (slot.unsaved) el(detail,'p','ex-warning','挑戰進度儲存失敗，關閉遊戲後可能會遺失。');
   if (rides.active && !rides.ended) {
     const note = book.extras.controls.note;
     detail.append(note);

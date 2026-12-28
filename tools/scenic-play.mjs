@@ -37,6 +37,11 @@ try {
    await p.waitForSelector('body.clear',{state:'attached'});
    await p.keyboard.press('Escape');
    await p.waitForSelector('main:visible');
+   await p.locator('#routes button').nth(1).click();
+   await p.waitForSelector('dialog[open]');
+   assert.match(await p.locator('#loss').textContent(),/110/);
+   await p.keyboard.press('Escape');
+   await p.waitForSelector('dialog',{state:'hidden'});
    await p.locator('#bikes button').nth(1).click();
    await p.waitForURL(/bike=city/);
    await p.waitForSelector('#go:enabled');
@@ -44,6 +49,11 @@ try {
    assert(Math.abs(Number(new URL(p.url()).searchParams.get('m'))-110)<2);
    await p.locator('#sound').click();
    assert.equal(await p.locator('#sound').textContent(),'靜音');
+   await p.locator('#routes button').nth(1).tap();
+   await p.locator('button[value=switch]').tap();
+   await p.waitForURL(/route=river/);
+   await p.waitForSelector('#go:enabled');
+   assert.equal(await p.locator('#go').textContent(),'出發');
    await p.goto(url+'&m=1439');
    await p.waitForSelector('#go:enabled');
    await p.keyboard.down('w');

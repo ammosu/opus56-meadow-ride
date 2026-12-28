@@ -14,8 +14,8 @@
   <a href="./">‹　回到主選單</a>
   <div class="buttons">
     <button id="sound">開啟聲音</button>
-    <button id="camera">換鏡頭</button>
-    <button id="menu">選路線</button>
+    <button id="camera">換視角</button>
+    <button id="menu">暫停<span> · Esc</span></button>
   </div>
 </header>
 <main>
@@ -24,9 +24,17 @@
   <div id="meta"></div>
   <div id="routes" class="options" aria-label="路線"></div>
   <div id="bikes" class="options" aria-label="車款"></div>
-  <p id="hint">W 踩踏　A D 左右移動　S 煞車　Shift 衝刺<br>車子會跟著路轉彎。按 C 換鏡頭，F 按鈴，H 隱藏介面。</p>
+  <p id="hint">W 踩踏　A D 左右移動　S 煞車　Shift 衝刺<br>單車會自動過彎。C 換視角，F 按鈴，H 隱藏介面。</p>
   <button id="go" disabled>正在準備路線…</button>
 </main>
+<dialog id="change" aria-labelledby="destination" aria-describedby="loss">
+  <h2 id="destination"></h2>
+  <p id="loss"></p>
+  <form method="dialog">
+    <button value="cancel" autofocus>留在原路線</button>
+    <button value="switch">換路線</button>
+  </form>
+</dialog>
 <footer hidden>
   <div><strong id="speed">0</strong> km/h</div>
   <div id="progress"><span></span><progress value="0" max="1"></progress></div>

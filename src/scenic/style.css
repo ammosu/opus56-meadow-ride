@@ -37,3 +37,10 @@ p{font-size:.93em;line-height:1.9;text-shadow:0 1px 6px #000}
  body:not(.play)::before{background:linear-gradient(0deg,#041918ed,#09262399 60%,transparent)}
 }
 @media(max-height:490px){main{max-width:510px}.kicker{display:none}h1{font-size:24px}#meta,p,.options{margin:.35em 0}p{line-height:1.5}#go{padding:.4em 1em}}
+
+@media(pointer:coarse){#menu span{display:none}}
+#change{width:min(92vw,380px);background:#112f2e;color:#fff9eb;border:1px solid #ffdda55e;border-radius:8px;padding:1.4em}
+#change::backdrop{background:#061918ad}
+#change h2{margin:0;font-size:1.25em;font-weight:500}
+#change form{display:flex;justify-content:flex-end;gap:.8em;margin-top:1.3em}
+#change button[value=switch]{color:#ffdda5}

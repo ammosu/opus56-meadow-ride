@@ -139,7 +139,7 @@ export class UI {
       g.toggleMenu(false);
       if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v);
     };
-    this.row(rides, '模式', [['story', '順風行'], ['journey', '山路練習'], ['roam', '自由探索']], () => g.story.on ? 'story' : g.mode, go);
+    this.row(rides, '模式', [['story', '順風行'], ['journey', '全程騎行'], ['roam', '自由探索']], () => g.story.on ? 'story' : g.mode, go);
     this.row(rides, '計時', TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
     this.tbs = this.rows[1].bs.map(b => h('small', '', b));
     this.row(settings, '時刻', [['auto', '隨時間'], [5.2, '清晨'], [12, '正午'], [19, '黃昏'], [23.4, '星夜']], () => g.hourSel, v => g.setHour(v));
@@ -218,7 +218,7 @@ export class UI {
     if (!on) { this.mark(); if (this.root.contains(document.activeElement)) document.activeElement.blur(); return; }
     this.sync();
     this.place.textContent = g.story.on ? `順風行　第${NUM[d.n]}趟　${d.good.name}`
-      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '山路練習　' + duration(g.jn.t)
+      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '全程騎行　' + duration(g.jn.t)
       : `自由探索　${g.stage} / ${PLACES.length}`;
     this.acts[1].textContent = g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
     this.acts[1].disabled = g.story.on && d.st === 'order';

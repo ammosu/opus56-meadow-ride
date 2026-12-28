@@ -29,11 +29,24 @@ function options(group,list,chosen,select){
     el(group).append(b);
   }
 }
-options('routes',routes,id,k=>location.replace('?route='+k));
 let position=Math.max(0,Math.min(route.length-.5,Number(args.get('m'))||0));
+const change=el('change');
+options('routes',routes,id,k=>{
+  const url='?route='+k;
+  if(position<1)return location.replace(url);
+  el('destination').textContent='改騎「'+routes[k].name+'」？';
+  el('loss').textContent='你在'+route.name+'已騎了 '+Math.floor(position)+' 公尺。換路線會放棄這段進度，從新路線的起點出發。';
+  change.returnValue='cancel';
+  change.onclose=()=>{if(change.returnValue==='switch')location.replace(url)};
+  change.showModal();
+});
 options('bikes',bikes,bike,k=>location.replace('?route='+id+'&bike='+k+'&m='+position.toFixed(1)));
-if(matchMedia('(pointer:coarse)').matches)hint.textContent='按住右側踩踏，向下滑煞車。左側滑動選線，單車會跟著路轉彎。';
-const instructions=hint.textContent;
+if(matchMedia('(pointer:coarse)').matches)hint.textContent='按住右側踩踏，往下滑煞車。左手左右滑動調整位置，單車會自動過彎。';
+const instructions=hint.innerHTML;
+function showDistance(){
+  hint.textContent='已騎 '+Math.floor(position)+' 公尺。換車可原地續騎，換路線會從頭開始。';
+}
+if(position>=1)showDistance();
 function run(){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(76,1,.045,30000);
   const pipe=new Pipeline(canvas), clouds=new Clouds(pipe);
@@ -86,9 +99,9 @@ function run(){
     if(!on){
       document.body.classList.remove('clear');
       title.textContent=tour.done?'抵達'+route.finish:route.name;
-      if(tour.done)hint.textContent='騎完了！可以再騎一趟，或選一條新路線。';
-      else if(position>1)hint.textContent='已騎 '+Math.floor(position)+' 公尺，換車可從這裡繼續。';
-      else hint.textContent=instructions;
+      if(tour.done)hint.textContent='全程 '+route.length+' 公尺。再騎一趟，或挑條新路線吧！';
+      else if(position>=1)showDistance();
+      else hint.innerHTML=instructions;
       go.textContent=tour.done?'再騎一次':'繼續騎行';
     }
   }
@@ -97,7 +110,7 @@ function run(){
   el('menu').onclick=()=>toggle(false);
   go.onclick=()=>toggle(true);
   addEventListener('keydown',e=>{
-    if(e.code==='Tab'||(!active&&e.code==='Space'&&e.target.closest?.('button')))e.stopPropagation();
+    if(change.open||e.code==='Tab'||(!active&&e.code==='Space'&&e.target.closest?.('button')))e.stopPropagation();
   },true);
   addEventListener('visibilitychange',()=>{if(document.hidden&&active)toggle(false)});
   addEventListener('keydown',e=>{
@@ -109,6 +122,7 @@ function run(){
   }
   function renderFrame(now){
     const dt=last?Math.min(.1,(now-last)*.001):.016; last=now;
+    if(change.open){requestAnimationFrame(frame);return}
     const o=input.read();
     if(input.take('Escape'))toggle(!active);
     if(input.take('KeyC'))swap();

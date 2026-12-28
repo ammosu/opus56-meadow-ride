@@ -191,7 +191,7 @@ export class Book {
     const close = button(index,'ex-close','合上',()=>this.close());
     close.setAttribute('aria-label','合上送貨簿');
     const detail = el(spread,'article','ex-detail');
-    if (this.data.unsaved) el(detail,'p','ex-warning','這次沒存到，關掉後紀錄會消失');
+    if (this.data.unsaved) el(detail,'p','ex-warning','紀錄儲存失敗，關閉遊戲後可能會遺失。');
     if (this.help) this.tips(detail);
     else showReceipt(detail,this.g,this.data.pages[this.n],this.best,()=>{
       this.best = !this.best;
