@@ -58,7 +58,43 @@ in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uFilm,uCloth,uClear,uDeco;
   float film=tire?uFilm*smoothstep(.304,.335,length(vP.yz)):0.;
   a*=1.-.49*film;r=mix(r,.285+.10*mud,film);
   /* 細管、鏈條的法線在一個像素裡轉太快，高光會碎成白點：把變化量加進粗糙度 */vec3 dx=dFdx(Ng),dy=dFdy(Ng);float va=min(.6,(dot(dx,dx)+dot(dy,dy))*.55);r=min(1.,sqrt(r*r+va));
+  #ifdef RIDER_HAND
+    // 手指彎曲前的握把座標。車把轉向或拉煞車時，縫線跟著指節動。
+    float z=vP.z,x=abs(vP.x),y=vP.y;
+    float px=clamp(fwidth(z)+fwidth(x),.00035,.004);
+    if(uCloth>0.){
+      float cuff=z+.32*(y-.048);
+      float edge=abs(cuff-.075)-.012;
+      vec2 rim=vec2(x+.15*z,abs(z-.021)) - vec2(.022,.017);
+      float panel=length(max(rim,0.))+min(max(rim.x,rim.y),0.)-.009;
+      float stitch=min(abs(edge+.0035),abs(panel+.003));
+      float dash=smoothstep(.2,.4,abs(fract((x+z)*153.)-.5));
+      a*=mix(vec3(1.25,1.19,1.16),vec3(1.62,1.60,1.61),1.-smoothstep(-px,px,panel));
+      vec2 mesh=vec2(x+.45*z,z)*215.;
+      float vents=1.-smoothstep(.10,.27,length(fract(mesh)-.5));
+      a*=1.-.66*vents*(1.-smoothstep(-.007,-.004,panel))*(1.-smoothstep(.26,.68,px*215.));
+      a*=1.-.68*smoothstep(-px,px,-edge);
+      a*=1.-.48*(1.-smoothstep(.0006,.0016+px,min(abs(edge),abs(panel))));
+      a+=vec3(.058,.057,.055)*dash*(1.-smoothstep(.0003,.0006+.45*px,stitch))*(1.-smoothstep(.0016,.004,px));
+      float tab=max(x-.012,abs(cuff-.075)-.002);
+      a=mix(a,vec3(.38,.088,.023),1.-smoothstep(-px,px,tab));
+      r=mix(.76,.53,smoothstep(-px,px,-edge));
+    }else{
+      float joint=1.-smoothstep(.004,.024,abs(z+.014));
+      float crease=1.-smoothstep(.0004,.002+px,abs(z+.031+.002*sin(x*300.)));
+      a*=vec3(.95,.94,.93)+vec3(.10,.11,.12)*q2.r;
+      a*=.95-.12*smoothstep(-.42,.64,Ng.y);
+      a*=mix(vec3(1.),vec3(1.05,.93,.90),smoothstep(.45,.8,q.g)*.5);
+      a*=mix(vec3(1.),vec3(1.01,.82,.78),joint*smoothstep(.008,.027,y));
+      a*=1.-.14*crease;
+      r=.54+.12*q2.g;
+      skin=true;
+    }
+  #endif
   float dist=distance(vW,uCam);Surf s;s.alb=a;s.n=n;s.rough=r;s.metal=me;s.ao=.62+.38*smoothstep(-.9,.6,n.y+.25);s.emi=vec3(0);s.trans=vec3(0);s.shade=farShade(vW)*csm(vW+Ng*.006,Ng,dist)*smoothstep(.0,.12,dot(Ng,uSunDir));
+  #ifdef RIDER_HAND
+    if(skin)s.shade=farShade(vW)*csm(vW+Ng*.014,Ng,dist)*smoothstep(.0,.24,dot(Ng,uSunDir));
+  #endif
   vec3 c=light(s,vW);
   if(film>.001){
     vec3 R=reflect(-v,n);
@@ -73,18 +109,34 @@ in vec3 vW,vN,vC,vP,vO;in vec2 vM;uniform float uMud,uFilm,uCloth,uClear,uDeco;
   if(uPorch.w>0.){vec3 lamp=uPorch.xyz-vW;float r=length(lamp);
     float fill=(.12+.60*sat(dot(normalize(lamp),n)))*uPorch.w/(.69+.08*r*r);
     c+=a*vec3(1.,.51,.22)*fill/uExposure;}
-  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;oC=vec4(localLight(aerial(glint(c),vW),s,v,vW),1.);}`;
+  #ifdef RIDER_HAND
+  if(skin)c+=rim*a*ambient(-v)*.25;
+  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*(skin?2.:2.6);
+  #else
+  c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*2.6;
+  #endif
+  oC=vec4(localLight(aerial(glint(c),vW),s,v,vW),1.);}`;
 let GH = false; export const ghostMode = v => { GH = v; }; export const ghostFS = () => GH ? GFS : null;
 // 幽靈車先只寫深度，再畫顏色：否則衣服、身體、背包一層層透出來，會變成一團線框
 export function ghostPrepass(root) { const L = []; root.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { const s = o.material, m = new THREE.ShaderMaterial({ glslVersion: s.glslVersion, uniforms: s.uniforms, defines: s.defines, vertexShader: s.vertexShader, fragmentShader: s.fragmentShader, side: s.side, transparent: true, colorWrite: false, depthWrite: true }); const p = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, m, o.count) : new THREE.Mesh(o.geometry, m); if (o.isInstancedMesh) p.instanceMatrix = o.instanceMatrix; p.frustumCulled = false; p.renderOrder = 970; o.renderOrder = 971; o.add(p); } }
 const GFS = `in vec3 vW,vN,vC,vP;in vec2 vM;uniform float uExposure;void main(){vec3 n=normalize(vN),v=normalize(uCam-vW);float f=pow(1.-abs(dot(n,v)),2.2);float d=distance(vW,uCam),h=vW.y-groundH(vW.xz);/* 只剩一層：身體是薄薄的光，輪廓亮，往地面化開 */oC=vec4(mix(vec3(.30,.66,1.),vec3(.80,.95,1.),f)*mix(1.,.40,uNight)*(.42+1.25*f)/uExposure,(.32+.58*f)*smoothstep(1.2,3.5,d)*mix(.25,1.,smoothstep(.05,.75,h)));}`;
-export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE.FrontSide, lampFields = null } = {}) {
+export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE.FrontSide, lampFields = null, curl = null, wrist, axis } = {}) {
   const VSS = d => /* glsl */`
    #ifdef LAWN_LIGHTS
     uniform vec4 uLampFields[8];
     out float vLampLight;
    #endif
+   ${curl?'in float aCurl;in vec3 aHand;uniform mat4 uCurl;':''}
+   ${axis?'uniform vec3 uWrist,uAxis;':''}
    in vec3 color;in vec2 aM;out vec3 vW,vN,vC,vP,vO;out vec2 vM;void main(){vec3 p=position,n=normal;vP=p;vO=n;
+   ${curl?'vP=aHand;p=mix(p,(uCurl*vec4(p,1.)).xyz,aCurl);n=mix(n,mat3(uCurl)*n,aCurl);':''}
+   ${axis?`
+   vec3 delta=p-uWrist;
+   float along=dot(delta,uAxis);
+   vec3 radial=delta-along*uAxis;
+   float r=length(radial);
+   float blend=(1.-smoothstep(.012,.042,abs(along)))*(1.-smoothstep(.027,.044,r));
+   if(r>.008&&dot(uAxis,uAxis)>.5)n=normalize(mix(n,radial/r,.96*blend));`:''}
    #ifdef USE_INSTANCING
    p=(instanceMatrix*vec4(p,1.)).xyz;n=mat3(instanceMatrix)*n;
    #endif
@@ -106,5 +158,7 @@ export function solidMat({ mud = 0, cloth = 0, clear = 0, deco = 0, side = THREE
    gl_Position=projectionMatrix*viewMatrix*w;}`;
   const u = { ...roomUniforms, uMud: { value: mud }, uFilm: { value: 0 }, uCloth: { value: cloth }, uClear: { value: clear }, uDeco: { value: deco } };
   if (lampFields) u.uLampFields = { value: lampFields };
-  const m = worldMat({ vs: VSS(), fs: GH ? GFS : FS, uniforms: u, defines: lampFields ? { LAWN_LIGHTS:1 } : {}, side, ...(GH ? { transparent: true, depthWrite: false } : {}) }); m.shadowMat = worldMat({ vs: VSS(), fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.DoubleSide }); return m;
+  if (curl) u.uCurl = { value: curl };
+  if (axis) Object.assign(u,{uWrist:{value:wrist},uAxis:{value:axis}});
+  const m = worldMat({ vs: VSS(), fs: GH ? GFS : FS, uniforms: u, defines: lampFields ? { LAWN_LIGHTS:1 } : curl ? { RIDER_HAND:1 } : {}, side, ...(GH ? { transparent: true, depthWrite: false } : {}) }); m.shadowMat = worldMat({ vs: VSS(), fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.DoubleSide }); return m;
 }

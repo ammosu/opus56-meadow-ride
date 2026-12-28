@@ -5,9 +5,22 @@ import { SIZE, N, CELL, FAR_N } from './layout.js';
 import { DET_N } from './terrain-data.js';
 const K = 128, LV = 11, C0 = .25;
 const tex = (a, n, type, fmt, filt = THREE.LinearFilter, wrap = THREE.ClampToEdgeWrapping, mip = false) => { const t = new THREE.DataTexture(a, n, n, fmt, type); t.minFilter = mip ? THREE.LinearMipmapLinearFilter : filt; t.magFilter = filt; t.wrapS = t.wrapT = wrap; t.generateMipmaps = mip; t.needsUpdate = true; return t; };
+// R 保留遠景邊緣鉗制，G 以一圈循環邊界保留微地形跨接縫的雙線性取樣。
+export function packHeights(far,detail){
+  if(DET_N+2>FAR_N)throw new RangeError('微地形超出遠景貼圖範圍');
+  const rg=new Float32Array(FAR_N*FAR_N*2);
+  for(let i=0;i<far.length;i++)rg[i*2]=far[i];
+  for(let y=0;y<DET_N+2;y++)for(let x=0;x<DET_N+2;x++){
+    const v=(y+DET_N-1)%DET_N,u=(x+DET_N-1)%DET_N;
+    rg[(y*FAR_N+x)*2+1]=detail[v*DET_N+u];
+  }
+  return rg;
+}
 export class Terrain {
   constructor(r, data) {
-    U.tH.value = tex(data.h, N, THREE.FloatType, THREE.RedFormat); U.tF.value = tex(data.f, FAR_N, THREE.FloatType, THREE.RedFormat); U.tD.value = tex(data.detail, DET_N, THREE.FloatType, THREE.RedFormat, THREE.LinearFilter, THREE.RepeatWrapping); U.tC.value = tex(data.cover, data.coverN, THREE.UnsignedByteType, THREE.RGBAFormat, THREE.LinearFilter, THREE.ClampToEdgeWrapping);
+    U.tH.value = tex(data.h, N, THREE.FloatType, THREE.RedFormat);
+    U.tF.value = tex(packHeights(data.f,data.detail), FAR_N, THREE.FloatType, THREE.RGFormat);
+    U.tC.value = tex(data.cover, data.coverN, THREE.UnsignedByteType, THREE.RGBAFormat, THREE.LinearFilter, THREE.ClampToEdgeWrapping);
     { const n = data.shore.length, q = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { q[i * 4] = data.shore[i]; q[i * 4 + 1] = data.yellow[i]; q[i * 4 + 2] = data.loose[i]; q[i * 4 + 3] = data.wet[i]; } U.tW.value = tex(q, data.coverN, THREE.UnsignedByteType, THREE.RGBAFormat); } if (data.trk) { data.onRoute = () => { U.tTr.value.needsUpdate = true; }; const T = data.trk, t = new THREE.DataTexture(T.a, T.w, T.h, THREE.RGBAFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.tTr.value = t; U.uTr.value.set(T.x0, T.z0, 1 / (T.w * T.S), 1 / (T.h * T.S)); U.uDt.value.set(...T.db); } const sl = this.slope = rt(N, N, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 }); const T2 = data.st, ts = T2 ? new THREE.DataTexture(T2.a, T2.w, T2.h, THREE.RGFormat, THREE.UnsignedByteType) : null; if (ts) { ts.unpackAlignment = 1; ts.needsUpdate = true; } pass(r, fsMat(`uniform highp sampler2D tH;uniform sampler2D tS;uniform ivec4 uS;float t(ivec2 p){return texelFetch(tH,clamp(p,ivec2(0),ivec2(${N - 1})),0).r;}
       void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec2 s=vec2(0);for(int j=-1;j<2;j++){float w=j==0?4./6.:1./6.;s.x+=w*(t(p+ivec2(1,j))-t(p+ivec2(-1,j)));s.y+=w*(t(p+ivec2(j,1))-t(p+ivec2(j,-1)));}ivec2 q=p-uS.xy;vec2 k=uS.z>0&&all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,uS.zw))?texelFetch(tS,q,0).rg:vec2(0.,.5);oC=vec4(s/${2 * CELL}.,k);}`, { tH: U.tH, tS: { value: ts }, uS: { value: T2 ? new THREE.Vector4(T2.i0, T2.j0, T2.w, T2.h) : new THREE.Vector4() } }), sl); ts?.dispose(); U.tSlope.value = sl.texture;
     this.group = new THREE.Group(); const V = K + 1, pos = new Float32Array(V * V * 3); for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) { pos[(j * V + i) * 3] = i; pos[(j * V + i) * 3 + 2] = j; } const pa = new THREE.BufferAttribute(pos, 3);

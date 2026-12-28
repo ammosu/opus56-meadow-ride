@@ -1,4 +1,5 @@
-import { extendHerds, grazable } from './herds.js';
+import {glance,hoofHeights,sheepVertex,strideLength} from './sheep.js';
+import { extendHerds, grazable, followFlock, avoidBike, hearBell } from './herds.js';
 // 讓每個地點有自己的樣子：牧場的羊群、湖邊的蘆葦與白鷺、風口的飛絮、夜裡水邊的螢火蟲
 import * as THREE from 'three';
 import { U, worldMat } from '../render/glsl.js'; import { rng, lerp, sat, smooth, damp, gnoise } from '../core/noise.js'; import { PLACES } from './layout.js';
@@ -11,14 +12,41 @@ class Parts {
   rod(a, b, r0, r1, col, id, n = 7) { const d = b.clone().sub(a), L = d.length(); return this.add(new THREE.CylinderGeometry(r1, r0, L, n, 1), new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1)), col, id); }
   geo(n, attrs) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(this.k, 1)); g.setIndex(this.i); for (const a of attrs) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.instanceCount = n; return g; }
 }
-function sheepGeo(n) {
-  const b = new Parts(), W = p => { const k = .80 + .32 * sat((p[1] - .38) / .5); return [.44 * k, .395 * k, .32 * k]; }, D = [.060, .050, .042], T = V(0, 0, 0);
+function updateBatch(batch,meshes){
+  const show=batch.instanceCount>0;
+  meshes[0].visible=meshes[1].visible=show;
+  if(!show)return;
+  const {iA,iB,iSlope,iHead}=batch.attributes;
+  iA.needsUpdate=iB.needsUpdate=iSlope.needsUpdate=iHead.needsUpdate=true;
+}
+function sheepGeo(n,far=false) {
+  const b = new Parts(), W = p => { const k = .80 + .32 * sat((p[1] - .38) / .5); return [.69 * k, .64 * k, .515 * k]; }, D = [.060, .050, .042], T = V(0, 0, 0);
   const lump = v => { const k = 1 + .075 * gnoise(v.x * 5.3, v.y * 5.3 + v.z * 4.1, 3) + .035 * gnoise(v.x * 13, v.z * 13 + v.y * 9, 4); v.multiplyScalar(k); }, back = v => { lump(v); if (v.y > .62) v.y = .62 + (v.y - .62) * .55; };
-  b.ball(V(0, .705, .02), V(.242, .262, .470), W, 0, 0, back, 30, 20); b.ball(V(0, .640, .27), V(.215, .215, .205), W, 0, 0, lump, 22, 14); b.ball(V(0, .635, -.24), V(.200, .205, .190), W, 0, 0, lump, 20, 12); b.ball(V(0, .800, -.43), V(.112, .128, .235), W, 4.6, .42, lump, 20, 14); b.ball(V(0, .70, .478), V(.040, .10, .034), W, 0, -.15);
+  if(far){
+    // 只佔十幾個畫素時保留輪廓與步態，耳尖、羊毛和眼睛留給近景。
+    b.ball(V(0,.694,.02),V(.246,.274,.49),W,0,0,back,11,7);
+    b.ball(V(0,.800,-.43),V(.114,.12,.233),W,4.6,.42,null,7,5);
+    b.ball(V(0,.905,-.535),V(.085,.094,.104),W,5,0,null,7,5);
+    b.ball(V(0,.865,-.647),V(.066,.079,.159),D,5,-.46,null,7,5);
+    b.ball(V(0,.915,-.575),V(.185,.023,.035),D,5,0,null,7,4);
+    for(const [i,[x,z]] of [[-1,-1],[1,-1],[-1,1],[1,1]].entries()){
+      b.rod(V(x*.112,.54,z*.28),V(x*.112,.01,z*.28),.045,.024,D,i+1,5);
+    }
+    return b.geo(n,['iA','iB','iSlope','iHead']);
+  }
+  b.ball(V(0, .705, .02), V(.242, .262, .470), W, 0, 0, back, 30, 20); b.ball(V(0, .640, .27), V(.215, .215, .205), W, 0, 0, lump, 22, 14); b.ball(V(0, .635, -.24), V(.200, .205, .190), W, 0, 0, lump, 20, 12); b.ball(V(0, .800, -.43), V(.106, .111, .229), W, 4.6, .42, lump, 20, 14); b.ball(V(0, .70, .478), V(.043, .107, .045), W, -1, -.15);
   b.ball(V(0, .905, -.535), V(.082, .092, .105), W, 5, 0, lump, 14, 10); b.ball(V(0, .872, -.640), V(.062, .072, .150), D, 5, -.46, null, 16, 12); b.ball(V(0, .818, -.742), V(.043, .042, .050), D, 5, -.4, null, 12, 8);
-  for (const s of [-1, 1]) { const m = new THREE.Matrix4().compose(V(s * .112, .915, -.575), new THREE.Quaternion().setFromEuler(new THREE.Euler(.2, 0, -s * .35)), V(.075, .022, .036)); b.add(new THREE.SphereGeometry(1, 8, 6), m, D, 5); }
+  b.ball(V(0,.787,-.725),V(.039,.024,.060),[.089,.072,.061],8,-.28,null,10,7);
+  b.ball(V(0,.806,-.765),V(.036,.009,.025),[.022,.017,.013],5,-.21,null,10,5);
+  for (const s of [-1, 1]) { const m = new THREE.Matrix4().compose(V(s * .112, .915, -.575), new THREE.Quaternion().setFromEuler(new THREE.Euler(.2, 0, -s * .35)), V(.075, .022, .036)); b.add(new THREE.SphereGeometry(1, 8, 6), m, D, 6);
+    b.ball(V(s*.136,.91,-.601),V(.036,.010,.009),[.31,.144,.093],6,.25,null,8,5);
+    b.ball(V(s*.058,.882,-.651),V(.009,.014,.015),[.38,.195,.063],7,0,null,9,6);
+    b.ball(V(s*.065,.883,-.654),V(.005,.007,.012),[.009,.006,.004],7,0,null,8,5);
+    b.ball(V(s*.069,.888,-.657),V(.002,.003,.003),[.81,.84,.8],7,0,null,5,4);
+    b.ball(V(s*.019,.817,-.784),V(.009,.006,.006),[.012,.008,.007],5,.2,null,6,4);
+  }
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], k) => { const X = x * .112, Z = z * .28 + .01, h = z > 0 ? .03 : 0; b.ball(V(X, .49, Z + h * .4), V(.066, .135, .088), W, k + 1, 0, lump, 12, 9); b.rod(V(X, .43, Z + h), V(X, .24, Z + .018 + h), .036, .022, D, k + 1); b.rod(V(X, .24, Z + .018 + h), V(X, .035, Z), .023, .020, D, k + 1); b.rod(V(X, .04, Z), V(X, .0, Z - .008), .024, .028, [.03, .026, .022], k + 1); });
-  return b.geo(n, ['iA', 'iB']);
+  return b.geo(n, ['iA', 'iB', 'iSlope', 'iHead']);
 }
 function egretGeo(n) {
   const b = new Parts(), W = [.80, .79, .74], K = [.035, .034, .032], Y = [.62, .40, .06];
@@ -33,6 +61,16 @@ function egretGeo(n) {
 const SHADE = /* glsl */`in vec3 vW,vN,vC,vL,vM;in float vK;
 #define TW(k,o) (nz(vL.zy*k+o)*w.x+nz(vL.xz*k+o)*w.y+nz(vL.xy*k+o)*w.z)
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float d=distance(vW,uCam);Surf s;float wool=smoothstep(.20,.30,vC.g)*WOOL;vec3 w=abs(vM);w*=w;w/=w.x+w.y+w.z+1e-4;vec4 q=TW(1.9,.1),q2=TW(4.3,.37),q3=TW(.8,.6);/* 捲毛：把雜訊折起來，谷底就是毛束之間的縫 */float cu=abs(q.g-.5)*2.6+abs(q2.r-.5)*1.5;cu=smoothstep(.05,.95,cu);float nr=smoothstep(34.,7.,d);s.alb=vC*mix(1.,mix(1.,.80+.26*cu,nr)*(.84+.32*q3.r),wool);s.n=normalize(n+(vec3(q.r,q.b,q2.g)-.5)*.85*wool*nr);s.rough=.95;s.metal=0.;s.ao=mix(.36,1.,smoothstep(.0,.62,vW.y-groundH(vW.xz)))*mix(1.,.84+.16*cu,wool*nr);s.trans=vC*.06;s.emi=vec3(0);s.shade=farShade(vW)*csm(vW+n*.03,n,d);vec3 c=light(s,vW)+backRim(s.alb,n,normalize(uCam-vW),s.shade)*(.4+.5*wool);oC=vec4(aerial(c,vW),1.);}`;
+const EGRET_VERTEX = /* glsl */`in vec3 color;in float aP;in vec4 iA,iB;out vec3 vW,vN,vC,vL,vM;out float vK;void main(){vec3 p=position,n=normal;vL=position;vM=normal;float f=iB.y;/* 飛行時頸收回、腳往後伸 */if(aP>5.5){float s=aP<6.5?-1.:1.,x=max(abs(p.x)-.05,0.);float a=sin(iB.x-x*1.5)*.75*f+.10;p=vec3(s*(.05+x*f*cos(a*.8)*1.25),p.y+x*f*sin(a),mix(.05,p.z,f));n=vec3(0.,1.,0.);}else if(aP>4.5){vec3 q=p-vec3(0.,.56,-.12);q=mix(q,vec3(q.x,q.y*.22+.02,q.z*1.15-q.y*.30),f);q.y*=1.-.62*iB.z*(1.-f);q.z-=.20*iB.z*(1.-f)*smoothstep(.0,.3,position.y-.56);p=vec3(0.,.56,-.12)+q;}else if(aP>.5){float y=(.46-p.y)*f;p=mix(p,vec3(p.x,.46-y*.10,.10+y*.95),f);}p*=iB.w;float c=cos(iA.w),k=sin(iA.w);vW=iA.xyz+vec3(p.x*c+p.z*k,p.y,-p.x*k+p.z*c);vN=vec3(n.x*c+n.z*k,n.y,-n.x*k+n.z*c);vC=color;vK=aP;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`;
+export function egretBatch(count){
+  const geometry=egretGeo(count);
+  const make=fs=>{
+    const mesh=new THREE.Mesh(geometry,worldMat({vs:EGRET_VERTEX,fs,side:THREE.DoubleSide}));
+    mesh.frustumCulled=false;
+    return mesh;
+  };
+  return [make('#define WOOL .0\n'+SHADE),make('void main(){oC=vec4(0);}')];
+}
 export class Life {
   constructor(data, P) {
     this.data = data; this.group = new THREE.Group(); const R = this.R = rng(4242), sh = P.landShadows, H = (x, z) => data.height(x, z), pair = (g, vs, wool) => { const m = new THREE.Mesh(g, worldMat({ vs, fs: `#define WOOL ${wool}\n` + SHADE, side: THREE.DoubleSide })), s = new THREE.Mesh(g, worldMat({ vs, fs: 'void main(){oC=vec4(0);}', side: THREE.DoubleSide })); m.frustumCulled = s.frustumCulled = false; m.renderOrder = 5; this.group.add(m); sh.add(s); return [m, s]; };
@@ -40,7 +78,10 @@ export class Life {
     { const pa = at('pasture'), N = 34; this.home = V(pa.x + 34, 0, pa.z - 30); this.sheep = Array.from({ length: N }, () => { const a = R() * 6.28, d = 6 + 34 * Math.sqrt(R()); const x = this.home.x + Math.cos(a) * d * 1.35, z = this.home.z + Math.sin(a) * d; return { x, z, tx: x, tz: z, yaw: R() * 6.28, v: 0, ph: R() * 6, hd: 1, t: R() * 9, st: 'graze', sc: .88 + R() * .24 - (R() < .22 ? .32 : 0), look: 0 }; });
       this.homes = extendHerds(data, this.home, this.sheep);
       const g = this.sg = sheepGeo(this.sheep.length);
-      this.sm = pair(g, /* glsl */`in vec3 color;in float aP;in vec4 iA,iB;out vec3 vW,vN,vC,vL,vM;out float vK;void main(){vec3 p=position,n=normal;vL=position;vM=normal;if(aP>4.5){vec3 pv=vec3(0.,.78,-.32);float wt=aP>4.8?1.:.62;vec3 q=p-pv;float a=iB.y*1.02*wt;float c=cos(a),s=sin(a);q=vec3(q.x,q.y*c+q.z*s,-q.y*s+q.z*c);n=vec3(n.x,n.y*c+n.z*s,-n.y*s+n.z*c);p=pv+q+vec3(0.,-.10,-.02)*iB.y*wt;}else if(aP>.5){float ph=iB.x+(aP<1.5||aP>3.5?0.:3.1416);float a=sin(ph)*iB.z*.55;float y=p.y-.60;p.z+=y*sin(a)*-1.;p.y+=max(0.,cos(ph))*iB.z*.05*smoothstep(.4,.0,p.y);}p.y+=abs(sin(iB.x))*iB.z*.045*step(aP,.5)+0.;p*=iB.w;float c=cos(iA.w),k=sin(iA.w);vW=iA.xyz+vec3(p.x*c+p.z*k,p.y,-p.x*k+p.z*c);/* 前後腳各自貼地，身體順著坡斜 */{vec2 e=vec2(k,c)*.29*iB.w;vW.y+=mix(groundH(iA.xz-e),groundH(iA.xz+e),clamp(p.z/(.58*iB.w)+.5,-.4,1.4))-groundH(iA.xz);}vN=vec3(n.x*c+n.z*k,n.y,-n.x*k+n.z*c);vC=color;vK=aP;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`, '1.'); }
+      this.sm = pair(g, sheepVertex, '1.');
+      this.farSheep=sheepGeo(this.sheep.length,true);
+      this.farMeshes=pair(this.farSheep,sheepVertex,'1.');
+    }
     // ---- 湖岸線 ----
     const L = data.lake, shore = []; for (let i = 0; i < 1400; i++) { const a = i / 1400 * 6.2832; let r = L.r - 90, pr = r; for (; r < L.r + 150; r += 1.5) { if (H(L.x + Math.cos(a) * r, L.z + Math.sin(a) * r) > L.level) break; pr = r; } shore.push([a, pr + .7]); } this.shore = shore;
     // ---- 蘆葦：沿岸一片一片 ----
@@ -52,7 +93,7 @@ export class Life {
       const base = { p: new THREE.Float32BufferAttribute(p, 3), n: new THREE.Float32BufferAttribute(n, 3), u: new THREE.Float32BufferAttribute(u, 4) }; for (const l of cell.values()) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); g.setAttribute('aU', base.u); g.setIndex(ix); const A = new Float32Array(l.length * 4), B = new Float32Array(l.length * 4); l.forEach((t, i) => { A.set([t[0], t[1] - .04, t[2], t[3]], i * 4); B.set([t[4], R(), 0, 0], i * 4); }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = l.length; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6; this.group.add(m); this.reeds.push({ m, x: l.reduce((s, t) => s + t[0], 0) / l.length, z: l.reduce((s, t) => s + t[2], 0) / l.length }); } this.reedN = list.length; }
     // ---- 白鷺：站在湖邊淺水，靠近就貼著水面飛走，換個地方落腳 ----
     { const N = 11, lk = at('lake'), a0 = Math.atan2(lk.z - L.z, lk.x - L.x); this.eg = Array.from({ length: N }, (_, i) => { const e = { ph: R() * 6, w: 0, v: V(0, 0, 0), t: R() * 6, st: 'stand', yaw: R() * 6.28, sc: .95 + R() * .2, look: 0 }; this.perch(e, a0 + (i / N - .5) * .62 + (R() - .5) * .05); e.p = e.to.clone(); return e; }); const g = this.gg = egretGeo(N);
-      this.em = pair(g, /* glsl */`in vec3 color;in float aP;in vec4 iA,iB;out vec3 vW,vN,vC,vL,vM;out float vK;void main(){vec3 p=position,n=normal;vL=position;vM=normal;float f=iB.y;/* 飛行時頸收回、腳往後伸 */if(aP>5.5){float s=aP<6.5?-1.:1.,x=max(abs(p.x)-.05,0.);float a=sin(iB.x-x*1.5)*.75*f+.10;p=vec3(s*(.05+x*f*cos(a*.8)*1.25),p.y+x*f*sin(a),mix(.05,p.z,f));n=vec3(0.,1.,0.);}else if(aP>4.5){vec3 q=p-vec3(0.,.56,-.12);q=mix(q,vec3(q.x,q.y*.22+.02,q.z*1.15-q.y*.30),f);q.y*=1.-.62*iB.z*(1.-f);q.z-=.20*iB.z*(1.-f)*smoothstep(.0,.3,position.y-.56);p=vec3(0.,.56,-.12)+q;}else if(aP>.5){float y=(.46-p.y)*f;p=mix(p,vec3(p.x,.46-y*.10,.10+y*.95),f);}p*=iB.w;float c=cos(iA.w),k=sin(iA.w);vW=iA.xyz+vec3(p.x*c+p.z*k,p.y,-p.x*k+p.z*c);vN=vec3(n.x*c+n.z*k,n.y,-n.x*k+n.z*c);vC=color;vK=aP;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`, '.0'); }
+      this.em = pair(g, EGRET_VERTEX, '.0'); }
     // ---- 飛絮與螢火蟲：一個跟著鏡頭走、循環回捲的盒子 ----
     { const N = 1500, g = new THREE.BufferGeometry(), a = new Float32Array(N * 3), b = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) { a[i] = R(); b[i] = R(); } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aS', new THREE.BufferAttribute(b, 3)); this.fu = { uFl: { value: 0 }, uFi: { value: 0 }, uHp: { value: 1080 }, uOf: { value: new THREE.Vector3() } }; this.fl = new THREE.Points(g, worldMat({ transparent: true, depthWrite: false, uniforms: this.fu, vs: /* glsl */`in vec3 aS;uniform float uFl,uFi,uHp;uniform vec3 uOf;out float vA,vG;out vec3 vW;void main(){const vec3 B=vec3(30.,7.5,30.);vec3 q=position*B+uOf*mix(.75,1.25,aS.x);if(uFi>uFl)q=position*B;vec3 c=uCam-vec3(0.,1.5,0.);q=mod(q-c+B*.5,B)-B*.5+c;float t=uTime;vG=uFi>uFl?1.:0.;
       if(vG>.5){q.xz+=vec2(sin(t*.5+aS.y*40.),cos(t*.43+aS.z*40.))*1.1;}else{q+=vec3(sin(t*1.9+aS.y*30.),sin(t*1.3+aS.z*30.)*.7,cos(t*1.7+aS.x*30.))*.28;}float gy=groundH(q.xz);float hh=mix(.35+position.y*3.6,.30+position.y*1.6+.25*sin(t*.6+aS.x*20.),vG);q.y=gy+hh;vW=q;float d=distance(q,uCam);float bl=smoothstep(.35,.95,sin(t*(1.1+aS.x)+aS.y*50.));vA=step(aS.z,max(uFl,uFi))*smoothstep(15.,10.,d)*smoothstep(.5,1.6,d)*mix(1.,bl,vG);vec4 v=viewMatrix*vec4(q,1.);gl_Position=vA<=0.?vec4(2,2,2,1):projectionMatrix*v;gl_PointSize=clamp(mix(.030+.034*aS.x*aS.x,.105,vG)*uHp*projectionMatrix[1][1]*.5/max(-v.z,.1),1.6,60.);}`, fs: /* glsl */`in float vA,vG;in vec3 vW;uniform float uExposure;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(vG>.5){float a=exp(-r*26.)+.11*exp(-r*4.5)*(1.-smoothstep(.55,1.,r));oC=vec4(mix(vec3(.55,1.,.16),vec3(1.,1.,.62),exp(-r*40.))*14./uExposure,min(a*vA,1.));return;}/* 絨毛：中心一點、外圈疏疏的毛 */float an=atan(q.y,q.x);float a=exp(-r*16.)*.9+(.30+.30*abs(sin(an*4.5)))*smoothstep(1.,.15,r)*.55;vec3 L=uSunCol*farShade(vW)*(.42+1.5*pow(sat(dot(normalize(vW-uCam),uSunDir)),3.))/PI+ambient(vec3(0,1,0))*.9;oC=vec4(aerial(vec3(.85,.83,.78)*L,vW),min(a*vA*1.15,1.));}` })); this.fl.frustumCulled = false; this.fl.renderOrder = 961; this.group.add(this.fl); }
@@ -60,19 +101,112 @@ export class Life {
   perch(e, a) { const S = this.shore, L = this.data.lake, i = ((Math.round(a / 6.2832 * S.length) % S.length) + S.length) % S.length, [b, r] = S[i]; let q = r; for (let k = 0; k < 14; k++) { q -= .5; if (this.data.height(L.x + Math.cos(b) * q, L.z + Math.sin(b) * q) < L.level - .13) break; } const x = L.x + Math.cos(b) * q, z = L.z + Math.sin(b) * q; e.a = b; e.to = V(x, Math.max(this.data.height(x, z), L.level - .30), z); }
   update(t, dt, p, cam, H) {
     const D = this.data, R = this.R, night = U.uNight.value, near = (x, z, r) => Math.hypot(cam.position.x - x, cam.position.z - z) < r;
-    { const on = this.homes.some(h => near(h.x,h.z,620)); this.sm.forEach(m => m.visible = on); if (on) { const A = this.sg.attributes.iA, B = this.sg.attributes.iB; this.sheep.forEach((s, i) => {
-      if (!near(s.home.x,s.home.z,620)) { B.setW(i,0); A.setXYZW(i,s.x,-500,s.z,0); return; }
+    {
+      // 近處逐幀更新，遠處整群共用較低的更新頻率。首次進入視距立即繪製。
+      let on=false;
+      const grazed=U.uGrazed.value;
+      let fields=0;
+      for(const h of this.homes){
+        const visible=near(h.x,h.z,380+h.radius);
+        const close=near(h.x,h.z,150)||Math.hypot(h.x-p.x,h.z-p.z)<120;
+        if(close&&fields<grazed.length)grazed[fields++].set(h.x,h.z,h===this.home?40:15);
+        h.elapsed=Math.min(.1,(h.elapsed||0)+dt);
+        h.tick=visible && (!h.visible || close || h.elapsed>=.08) ? h.elapsed : null;
+        h.visible=visible;
+        if(h.tick||!visible)h.elapsed=0;
+        on ||= visible;
+      }
+      while(fields<grazed.length)grazed[fields++].z=0;
+      if (on) {
+      // 只對視距內的羊做間距修正。保留原始索引，讓警覺度和步態不受切換影響。
+      const nearby=this.nearby??=[];
+      nearby.length=0;
+      for(const s of this.sheep)if(s.home.visible)nearby.push(s);
+      this.sheep.forEach((s, i) => {
+      if (!s.home.visible) return;
+      const dt=s.home.tick;
+      if(dt===null)return;
       const x0=s.x, z0=s.z;
+      if(s.detour>0)s.detour-=dt;
+      followFlock(s);
       const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz) || 1; s.t -= dt;
-      const hx = Math.sin(p.yaw), hz = -Math.cos(p.yaw), fw = dx * hx + dz * hz, sd = -dx * hz + dz * hx, sg = Math.abs(sd) < .15 ? (i & 1 ? 1 : -1) : Math.sign(sd); if ((d < 12 || fw > 0 && fw < 6 + p.speed * 1.5 && Math.abs(sd) < 5) && p.speed > 1.2 && s.st !== 'run') { s.st = 'run'; s.t = 1.6 + R() * 1.6; } if (s.st === 'run') { /* 擋在車前面的往側邊閃，其他的往外跑 */ const inway = fw > -1 && Math.abs(sd) < 4.5, a = (inway ? Math.atan2(sg * hx + hz * .35, -sg * hz + hx * .35) : Math.atan2(dz, dx)) + Math.sin(i * 2.4) * (inway ? .15 : .55); s.tx = s.x + Math.cos(a) * 8; s.tz = s.z + Math.sin(a) * 8; if (d > 20 && s.t < 0) { s.st = 'look'; s.t = 1.5 + R() * 2.5; } } else if (s.t < 0) { if (s.st === 'graze' && R() < .55) { const a = R() * 6.28, q = 3 + R() * 7, hx = s.home.x - s.x, hz = s.home.z - s.z, far = Math.hypot(hx, hz) > (s.home === this.home ? 46 : 15); s.st = 'walk'; s.tx = s.x + (far ? hx * .3 : Math.cos(a) * q); s.tz = s.z + (far ? hz * .3 : Math.sin(a) * q); s.t = 7; } else { s.st = R() < .22 ? 'look' : 'graze'; s.t = 3 + R() * 9; } }
-      const gx = s.tx - s.x, gz = s.tz - s.z, gl = Math.hypot(gx, gz), want = s.st === 'run' ? 5.4 + 1.6 * sat(1 - Math.abs(sd) / 5) : s.st === 'walk' && gl > .5 ? .55 : 0; if (s.st === 'walk' && gl <= .5) s.t = 0; s.v = damp(s.v, want, s.st === 'run' ? 6 : 2.5, dt); if (want > 0) { let e = Math.atan2(-gx, -gz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); s.yaw += e * Math.min(1, dt * (s.st === 'run' ? 7 : 1.8)); } else if (s.st === 'look' && d < 60) { let e = Math.atan2(dx, dz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); s.yaw += e * Math.min(1, dt * .9); }
-      for (let j = 0; j < this.sheep.length; j++) if (j !== i) { const o = this.sheep[j], ex = s.x - o.x, ez = s.z - o.z, q = ex * ex + ez * ez; if (q < 1.7 && q > 1e-4) { const k = (1.3 - Math.sqrt(q)) * dt * 1.6 / Math.sqrt(q); s.x += ex * k; s.z += ez * k; } } s.x += -Math.sin(s.yaw) * s.v * dt; s.z += -Math.cos(s.yaw) * s.v * dt; if (d < 1.5 && p.speed > .3) { /* 真的來不及就被擠開，不讓車穿過羊 */ const k = Math.min(1.5 - Math.abs(sd), dt * 14); if (k > 0) { s.x += -hz * sg * k; s.z += hx * sg * k; } }
+      const hx=Math.sin(p.yaw),hz=-Math.cos(p.yaw);
+      const fw=dx*hx+dz*hz,sd=-dx*hz+dz*hx;
+      const sg=Math.abs(sd)<.15?(i&1?1:-1):Math.sign(sd);
+      avoidBike(s,i,p.speed,d,fw,sd);
+      hearBell(s,dt,d);
+      if(s.st==='run'){
+        const inway=fw>-1 && Math.abs(sd)<4.5;
+        const away=inway?Math.atan2(sg*hx+hz*.35,-sg*hz+hx*.35):Math.atan2(dz,dx);
+        const a=away+Math.sin(i*2.4)*(inway?.15:.55);
+        s.tx=s.x+Math.cos(a)*8;s.tz=s.z+Math.sin(a)*8;
+      }else if(s.t<0){
+        if(s.st==='graze'&&R()<.55){
+          const a=R()*6.28,q=3+R()*7,hx=s.home.x-s.x,hz=s.home.z-s.z;
+          const far=Math.hypot(hx,hz)>(s.home===this.home?46:15);
+          s.st='walk';s.tx=s.x+(far?hx*.3:Math.cos(a)*q);
+          s.tz=s.z+(far?hz*.3:Math.sin(a)*q);s.t=7;
+        }else{
+          s.st=R()<.22?'look':'graze';s.t=3+R()*9;
+        }
+      }
+      const gx = s.tx - s.x, gz = s.tz - s.z, gl = Math.hypot(gx, gz), want = s.st === 'run' ? 5.4 + 1.6 * sat(1 - Math.abs(sd) / 5) : s.st === 'follow' ? Math.min(2.4,gl*.32) : s.st === 'return' ? 1.1 : s.st === 'walk' && gl > .5 ? .55 : 0; if (s.st === 'walk' && gl <= .5) s.t = 0; s.v = damp(s.v, want, s.st === 'run' ? 6 : 2.5, dt);
+      if(!want&&s.v<.003)s.v=0; if (want > 0) { let e = Math.atan2(-gx, -gz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); s.yaw += e * Math.min(1, dt * (s.st === 'run' ? 7 : 1.8)); }
+      glance(s,dx,dz,d,dt);
+      s.phase=i*.618034;
+      for (const o of nearby) {
+        if(s===o)continue;
+        const ex=s.x-o.x,ez=s.z-o.z,q=ex*ex+ez*ez;
+        if(q<1.69&&q>1e-4){
+          const len=Math.sqrt(q),k=(1.3-len)*dt*1.6/len;
+          s.x+=ex*k;s.z+=ez*k;
+        }
+      }
+      s.x -= Math.sin(s.yaw) * s.v * dt;
+      s.z -= Math.cos(s.yaw) * s.v * dt;
+      if (d < 1.5 && p.speed > .3) { /* 真的來不及就被擠開，不讓車穿過羊 */ const k = Math.min(1.5 - Math.abs(sd), dt * 14); if (k > 0) { s.x += -hz * sg * k; s.z += hx * sg * k; } }
       if ((x0!==s.x || z0!==s.z) && !grazable(D,s.x,s.z)) {
         s.x=x0; s.z=z0; s.v=0; s.yaw+=Math.PI*.68;
-        s.st='walk'; s.t=2; s.tx=s.home.x; s.tz=s.home.z;
+        s.st='walk'; s.t=s.detour=1.5; s.tx=s.x-3*Math.sin(s.yaw); s.tz=s.z-3*Math.cos(s.yaw);
       }
-      s.ph += dt * (s.v > 1.5 ? 15 : s.v * 11); s.hd = damp(s.hd, s.st === 'graze' ? 1 + .06 * Math.sin(t * 3.3 + i) : s.st === 'walk' ? .35 : -.10, 3.2, dt); A.setXYZW(i, s.x, D.height(s.x, s.z) - .02 + (s.v > 2 ? Math.abs(Math.sin(s.ph * .5)) * .07 : 0), s.z, s.yaw); B.setXYZW(i, s.ph, s.hd, sat(s.v / 2.2) + sat(s.v) * .35, s.sc); }); A.needsUpdate = B.needsUpdate = true; } }
-    { const L = D.lake, on = near(L.x, L.z, 900); this.em.forEach(m => m.visible = on); if (on) { const A = this.gg.attributes.iA, B = this.gg.attributes.iB; this.eg.forEach((e, i) => { const d = Math.hypot(e.p.x - p.x, e.p.z - p.z); e.t -= dt; if (e.st === 'stand') { if (d < 21 && p.speed > .8 || e.scare) { e.scare = 0; e.st = 'fly'; e.t = 0; this.onWings?.(e.p); let a = e.a + (.45 + R() * .6) * (Math.sin(i * 3.1) > 0 ? 1 : -1); this.perch(e, a); e.v.set((e.p.x - p.x) / d * 2, 2.6, (e.p.z - p.z) / d * 2); this.eg.forEach(o => { if (o !== e && o.st === 'stand' && o.p.distanceTo(e.p) < 16 && R() < .7) o.scare = 1; }); } else if (e.t < 0) { e.t = 2 + R() * 7; e.dip = R() < .4 ? 1 : 0; e.ty = e.yaw + (R() - .5) * 1.6; } let q = (e.ty ?? e.yaw) - e.yaw; e.yaw += q * Math.min(1, dt * 1.2); e.look = damp(e.look, e.dip && e.t > 1 ? 1 : 0, e.dip ? 6 : 3, dt); e.w = damp(e.w, 0, 5, dt); }
+      // 短腿的小羊同速時步頻較高，轉身也以小步換腳。
+      const pace=(s.v+s.pivot)/s.sc;
+      s.stride=strideLength(pace);
+      if(s.stride>0)s.ph=(s.ph+dt*2*Math.PI*pace/s.stride)%(2*Math.PI);
+      s.hd = damp(s.hd, s.st === 'graze' ? 1 + .06 * Math.sin(t * 3.3 + i) : s.st === 'walk' ? .35 : -.10, 3.2, dt);
+      // 同一隻羊的前後腳高差只算一次，靜止時沿用上次結果。
+      const moved=s.y==null||s.x!==x0||s.z!==z0;
+      if(moved)s.y=D.height(s.x,s.z);
+      if(moved||s.lastYaw!==s.yaw){
+        hoofHeights(s,D);
+        s.lastYaw=s.yaw;
+      }
+      });
+      }
+      // 即使遠處尚未到更新時間，仍把目前可見的個體排入連續的繪圖區。
+      const cutoff=Math.max(35,(H||720)/(32*Math.tan((cam.fov||60)*Math.PI/360)));
+      this.sg.instanceCount=this.farSheep.instanceCount=0;
+      for(const s of this.sheep){
+        if(!s.home.visible)continue;
+        const distance2=(s.x-cam.position.x)**2+(s.z-cam.position.z)**2;
+        // 切換留一段緩衝，避免在臨界距離反覆換模型。相片變焦也以畫面大小決定。
+        const limit=cutoff*s.sc*(s.coarse?.94:1.06);
+        s.coarse=distance2>limit*limit;
+        const batch=s.coarse?this.farSheep:this.sg;
+        const count=batch.instanceCount++;
+        const {iA:A,iB:B,iSlope:slope,iHead}=batch.attributes;
+        const pace=(s.v+s.pivot)/s.sc;
+        const trot=smooth(.78,1.85,pace),run=smooth(2.6,5.4,pace);
+        A.setXYZW(count,s.x,s.y-.02,s.z,s.yaw);
+        B.setXYZW(count,s.ph,s.hd,s.stride||0,s.sc);
+        slope.setXYZW(count,s.frontL,s.frontR,s.backL,s.backR);
+        iHead.setXYZW(count,s.look,s.phase,trot,run);
+      }
+      this.drawnSheep=this.sg.instanceCount+this.farSheep.instanceCount;
+      updateBatch(this.sg,this.sm);
+      updateBatch(this.farSheep,this.farMeshes);
+    }
+    { const L = D.lake, on = near(L.x, L.z, 900); this.em.forEach(m => m.visible = on); if (on) { const A = this.gg.attributes.iA, B = this.gg.attributes.iB; this.eg.forEach((e, i) => { const d = Math.hypot(e.p.x - p.x, e.p.z - p.z); e.t -= dt; if (e.st === 'stand') { if (d < 21 && p.speed > .8 || e.scare) { e.scare = 0; e.st = 'fly'; e.t = 0; this.onWings?.(e.p); let a = e.a + (.45 + R() * .6) * (Math.sin(i * 3.1) > 0 ? 1 : -1); this.perch(e, a); e.v.set((e.p.x - p.x) / (d || 1) * 2, 2.6, (e.p.z - p.z) / (d || 1) * 2); this.eg.forEach(o => { if (o !== e && o.st === 'stand' && o.p.distanceTo(e.p) < 16 && R() < .7) o.scare = 1; }); } else if (e.t < 0) { e.t = 2 + R() * 7; e.dip = R() < .4 ? 1 : 0; e.ty = e.yaw + (R() - .5) * 1.6; } let q = (e.ty ?? e.yaw) - e.yaw; e.yaw += q * Math.min(1, dt * 1.2); e.look = damp(e.look, e.dip && e.t > 1 ? 1 : 0, e.dip ? 6 : 3, dt); e.w = damp(e.w, 0, 5, dt); }
       else { const gx = e.to.x - e.p.x, gz = e.to.z - e.p.z, gl = Math.hypot(gx, gz), alt = L.level + 1.2 + 6.5 * sat(gl / 60), k = Math.min(1, dt * 1.3), sp = Math.min(9.5, 1.5 + gl * .5); e.v.x += (gx / (gl || 1) * sp - e.v.x) * k; e.v.z += (gz / (gl || 1) * sp - e.v.z) * k; e.v.y += ((gl < 5 ? (e.to.y - e.p.y) * 1.6 : (alt - e.p.y) * .9) - e.v.y) * Math.min(1, dt * 2.2); e.p.addScaledVector(e.v, dt); const y = Math.atan2(-e.v.x, -e.v.z); let q = y - e.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); e.yaw += q * Math.min(1, dt * 4); e.ty = e.yaw; e.look = 0; e.w = damp(e.w, 1, 6, dt); if (gl < .5 && Math.abs(e.p.y - e.to.y) < .25) { e.p.copy(e.to); e.st = 'stand'; e.t = 3; } }
       e.ph += dt * (e.w > .1 ? 9.5 : 0); A.setXYZW(i, e.p.x, e.p.y, e.p.z, e.yaw); B.setXYZW(i, e.ph, e.w, e.look, e.sc); }); A.needsUpdate = B.needsUpdate = true; } }
     for (const r of this.reeds) r.m.visible = near(r.x, r.z, 330);

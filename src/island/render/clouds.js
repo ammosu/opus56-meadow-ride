@@ -1,3 +1,4 @@
+import {finiteGLSL} from '../../render/finite.js';
 // 體積雲：半解析度光線步進，讀場景深度，所以雲會切過島的底部、也會被山擋住
 import * as THREE from 'three';
 import { U, COMMON, fsMat, pass, rt, revZ } from './glsl.js';
@@ -46,7 +47,7 @@ export class Clouds {
         float st=exp(-s*dt);C+=T*l*(1.-st);float w=T*(1.-st);md+=t*w;mw+=w;T*=st;if(T<.01){T=0.;break;}}t+=dt;}
       if(mw>0.){md/=mw;float al=1.-T;vec3 ap=aerial(C/max(al,1e-4),uCam+r*md);float fa=(1.-smoothstep(26000.,45000.,md))*mix(1.,.70,smoothstep(8000.,26000.,md));oC=vec4(ap*al*fa,1.-al*fa);}}`, this.u, { defines: D });
     // 依深度挑選的上採樣，島的邊緣不會有光暈
-    this.mix = fsMat(/* glsl */`uniform sampler2D tS,tC,tZ,tZh;uniform vec2 uLo;float lin(float z){
+    this.mix = fsMat(finiteGLSL + /* glsl */`uniform sampler2D tS,tC,tZ,tZh;uniform vec2 uLo;float lin(float z){
       #ifdef REVZ
       return 1./max(z,1e-7);
       #else
@@ -55,7 +56,7 @@ export class Clouds {
       }
       vec4 up(float z){vec2 p=vUv*uLo-.5,i=floor(p),f=p-i;vec4 c=vec4(0);float w=0.;for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1);vec2 u=(i+o+.5)/uLo;float zz=lin(texture(tZ,u+.5/vec2(textureSize(tZ,0))).r);float a=mix(1.-f.x,f.x,o.x)*mix(1.-f.y,f.y,o.y)+.001;/* 容差要放寬到 1.5%：太嚴時奇數欄剛好對到同一深度就整格照抄、偶數欄用混的，島緣會冒出兩像素一齒的梳子 */a*=1./(1.5e-2+abs(zz-z)/max(z,zz));c+=texture(tC,u)*a;w+=a;}return c/w;}
       /* 深度是單一取樣、顏色是 MSAA：輪廓上的像素改用鄰點深度各算一次再平均，島緣才不會有階梯 */
-      void main(){float z=lin(texture(tZ,vUv).r);vec4 c=up(z);vec2 e=.5/uLo*1.02;float wt=1.;for(int k=0;k<4;k++){vec2 o=k==0?vec2(e.x,0.):k==1?vec2(-e.x,0.):k==2?vec2(0.,e.y):vec2(0.,-e.y);float zn=lin(texture(tZ,vUv+o).r);if(abs(zn-z)>.12*min(z,zn)){c+=up(zn)*.42;wt+=.42;}}c/=wt;/* 半解析度放大會把雲緣抹開：往外推，但夾在鄰點的範圍內，邊緣變利而不生光暈 */if(wt<1.01&&c.a<.999){vec2 l=1./uLo;vec4 a=texture(tC,vUv+vec2(l.x,0.)),b=texture(tC,vUv-vec2(l.x,0.)),d=texture(tC,vUv+vec2(0.,l.y)),g=texture(tC,vUv-vec2(0.,l.y));vec4 mn=min(min(a,b),min(d,g)),mx=max(max(a,b),max(d,g));c=clamp(c+(c-(a+b+d+g)*.25)*1.5,min(mn,c),max(mx,c));}vec3 o=texture(tS,vUv).rgb;if(any(isnan(c))||any(isinf(c)))c=vec4(0,0,0,1);if(any(isnan(o))||any(isinf(o)))o=vec3(0);oC=vec4(min(o,vec3(4000.))*c.a+c.rgb,1.);}`, { tS: { value: null }, tC: { value: null }, tZ: { value: null }, tZh: { value: null }, uLo: { value: new THREE.Vector2() } }, { defines: D });
+      void main(){float z=lin(texture(tZ,vUv).r);vec4 c=up(z);vec2 e=.5/uLo*1.02;float wt=1.;for(int k=0;k<4;k++){vec2 o=k==0?vec2(e.x,0.):k==1?vec2(-e.x,0.):k==2?vec2(0.,e.y):vec2(0.,-e.y);float zn=lin(texture(tZ,vUv+o).r);if(abs(zn-z)>.12*min(z,zn)){c+=up(zn)*.42;wt+=.42;}}c/=wt;/* 半解析度放大會把雲緣抹開：往外推，但夾在鄰點的範圍內，邊緣變利而不生光暈 */if(wt<1.01&&c.a<.999){vec2 l=1./uLo;vec4 a=texture(tC,vUv+vec2(l.x,0.)),b=texture(tC,vUv-vec2(l.x,0.)),d=texture(tC,vUv+vec2(0.,l.y)),g=texture(tC,vUv-vec2(0.,l.y));vec4 mn=min(min(a,b),min(d,g)),mx=max(max(a,b),max(d,g));c=clamp(c+(c-(a+b+d+g)*.25)*1.5,min(mn,c),max(mx,c));}vec3 o=texture(tS,vUv).rgb;if(invalidPixel(c))c=vec4(0,0,0,1);if(invalidPixel(o))o=vec3(0);oC=vec4(min(o,vec3(4000.))*c.a+c.rgb,1.);}`, { tS: { value: null }, tC: { value: null }, tZ: { value: null }, tZh: { value: null }, uLo: { value: new THREE.Vector2() } }, { defines: D });
     // 4x4 交錯雜訊的去除
     this.blur = fsMat(/* glsl */`uniform sampler2D tC,tZ;uniform vec2 uPx;uniform float uK;float Z(vec2 u){float z=texture(tZ,u+.1*uPx).r;
       #ifdef REVZ

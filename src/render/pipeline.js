@@ -104,7 +104,7 @@ export class Pipeline {
     if (this.taaOn) this.taa.begin(camera);
     const su = this.sky.mesh.material.uniforms; su.uInvVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); r.setRenderTarget(this.main); r.setViewport(0, 0, this.W, this.H); r.clear(true, true, false); r.render(scene, camera); this.mark('post');
     let src = this.main.texture; for (const p of this.post) src = p.render(r, src, this.main.depthTexture, camera) || src;
-    if (this.taaOn) { this.taa.end(camera); src = this.taa.render(r, src, this.main.depthTexture, o.rig); }
+    if (this.taaOn) { this.taa.end(camera); src = this.taa.render(r, src, this.main.depthTexture, o.rig, o.knees); }
     if (o.dof) src = (this.dof ??= new DOF(!this.q.rays)).render(r, src, this.main.depthTexture, camera, this.W, this.H, o.dof); else if (this.dof?.t) this.dof.dispose();
     this.down.uniforms.tS.value = src; let pw = this.W, ph = this.H; this.bl.forEach((t, i) => { this.down.uniforms.uPx.value.set(1 / pw, 1 / ph); this.down.uniforms.uLimit.value = i ? 0 : .06 * Math.min(4, Math.max(.8, this.exposure())); pass(r, this.down, t); this.down.uniforms.tS.value = t.texture; pw = t.width; ph = t.height; });
     let last = this.bl[this.bl.length - 1]; for (let i = this.bl.length - 2; i >= 0; i--) { this.up.uniforms.tS.value = last.texture; this.up.uniforms.tP.value = this.bl[i].texture; this.up.uniforms.uPx.value.set(1 / last.width, 1 / last.height); pass(r, this.up, this.bu[i]); last = this.bu[i]; }

@@ -12,7 +12,18 @@ export class Quest {
   // 蓋一座要半秒，所以開場時就先蓋好藏著（make），輪到它才放進場（load）；放進 cols 之前不會有碰撞
   load(i) { if (this.cols[i] || !SITES[i]) return; const q = this.make(i); q.s.setVisible(true); this.cols[i] = q; }
   make(i) { const P = this.pre ??= []; if (P[i] || !SITES[i]) return P[i]; const S = SITES[i], c = new S.Make(this.g.data), s = new Skin(c, this.g.P, { ...S.opt, seed: i + 1 }); c.reset(S.x, S.z, S.yaw); this.g.scene.add(s.group); const d = new Deco(c, s, this.g.props?.kit, this.g.P), w = new Falls(c, s.group); c.deco2 = d.trees.flatMap(o => o.L).filter(t => t.v < 10); s.setVisible(false); return P[i] = { c, s, d, w }; }
-  reset() { this.dents = []; this.run = this.cine = this.led = null; this.show = this.sinkV = this.quake = this.bikeQ = 0; this.eye = 1; this.jet = null; this.ch = 0; this.phase = 'travel'; this.t = 0; this.light = 0; this.sink = this.sinkT = 0; this.next = 0; this.lastW = null; this.quietT = 0; this.busy = 0; this.fade = 1; this.late.length = 0; this.dark = 0; this.cols.forEach(({ c }, i) => { const S = SITES[i]; c.dead = c.freed = 0; c.settled = false; c.reset(S.x, S.z, S.yaw); }); this.toBike(); this.man.full(); this.calling = 0; this.g.fx.hideAll = true; }
+  reset() {
+    // 重玩時先收起長渠，避免還沒鬆開銅環就撞到第二座巨像。
+    for (const q of this.cols.slice(1)) {
+      q.s.setVisible(false);
+      q.c.freed = 0;
+      q.c.settled = false;
+      const s = SITES[this.cols.indexOf(q)];
+      q.c.reset(s.x, s.z, s.yaw);
+    }
+    this.cols.length = 1;
+    this.sees = {};
+    this.dents = []; this.run = this.cine = this.led = null; this.show = this.sinkV = this.quake = this.bikeQ = 0; this.eye = 1; this.jet = null; this.ch = 0; this.phase = 'travel'; this.t = 0; this.light = 0; this.sink = this.sinkT = 0; this.next = 0; this.lastW = null; this.quietT = 0; this.busy = 0; this.fade = 1; this.late.length = 0; this.dark = 0; this.cols.forEach(({ c }, i) => { const S = SITES[i]; c.dead = c.freed = 0; c.settled = false; c.reset(S.x, S.z, S.yaw); }); this.toBike(); this.man.full(); this.calling = 0; this.g.fx.hideAll = true; }
   toBike() { const m = this.man; this.mnt = null; if (m.mode !== 'bike') { m.set('bike'); m.sup = null; } this.pose.exit(); m.col = null; }
   // 把單車推出巨像的表面
   solid(x, y, z, r) { const c = this.near((this._sp ??= V()).set(x, y, z)); if (!c || c.dead && this.bikeQ > 0) return null; const d = c.dist(x, y, z); if (d > r) return null; const n = c.normal(x, y, z, V()), l = Math.hypot(n.x, n.z); return l < .2 ? null : { nx: n.x / l, nz: n.z / l, pen: Math.min(.5, r - d) }; }
@@ -27,7 +38,19 @@ export class Quest {
   bikeJam(dt) { const p = this.g.phys, c = this.off ? null : this.near(p); this.bikeQ = Math.max(0, (this.bikeQ || 0) - dt); if (!c?.dead) { this.bjT = 0; return; } const d = c.dist(p.x, p.y, p.z); if (this.bikeQ > 0 && d < .9) this.bikeQ = Math.max(this.bikeQ, .2); this.bjT = p.speed < .8 && d < 1.2 && (p.inp?.pedal ?? 0) > .2 ? this.bjT + dt : 0; if (this.bjT > 1) { this.bikeQ = 3; this.bjT = 0; } }
   camOut(cam, p, dt) { const c = this.near(p); if (!c) { this.cK = 1; return; } const F = (this._cf ??= V()).set(p.x, p.y + .75, p.z), d = (this._cd ??= V()).copy(cam.position).sub(F), L = d.length(); d.multiplyScalar(1 / L); let t = .2, hit = L; for (let i = 0; i < 24 && t < L + .4; i++) { const s = c.dist(F.x + d.x * t, F.y + d.y * t, F.z + d.z * t); if (s < Math.min(.4, .05 + .3 * t)) { hit = Math.max(1.3, t - .35); break; } t += Math.max(.12, s * .8); } const k = Math.min(1, hit / L); this.cK = damp(this.cK ?? 1, k, k < (this.cK ?? 1) ? 18 : 2, dt); if (this.cK < .995) cam.position.copy(F).addScaledVector(d, L * this.cK); const q = cam.position; for (let i = 0; i < 4; i++) { const s = c.dist(q.x, q.y, q.z); if (s > .28) break; q.addScaledVector(c.normal(q.x, q.y, q.z, d), .32 - s); } q.y = Math.max(q.y, this.g.data.height(q.x, q.z) + .35); cam.updateMatrixWorld(); }
   // ---- 按鍵 ----
-  act() { const g = this.g, m = this.man, p = g.phys; if (this.busy) return; if (!this.off) { this.dismount(); return; } if (m.wk || this.mnt) return; if ((m.mode === 'foot') && (!m.sup || m.sup.b && this.near(m.p)?.dead && Math.abs(p.y - .8 - m.p.y) < 4.5) && Math.hypot(p.x - m.p.x, p.z - m.p.z) < 2.6 && !p.crash) { this.mnt ??= { t: 0, s: (m.p.x - p.x) * Math.cos(p.yaw) + (m.p.z - p.z) * Math.sin(p.yaw) > 0 ? 1 : -1 }; return; } }
+  canMount(){
+    const m=this.man,p=this.g.phys;
+    if(this.busy||m.wk||this.mnt||p.crash||m.mode!=='foot')return false;
+    if(Math.hypot(p.x-m.p.x,p.z-m.p.z)>=2.6)return false;
+    return !m.sup||!!(m.sup.b&&this.near(m.p)?.dead&&Math.abs(p.y-.8-m.p.y)<4.5);
+  }
+  act(){
+    if(this.busy)return;
+    if(!this.off){this.dismount();return}
+    if(!this.canMount())return;
+    const m=this.man,p=this.g.phys;
+    this.mnt={t:0,s:(m.p.x-p.x)*Math.cos(p.yaw)+(m.p.z-p.z)*Math.sin(p.yaw)>0?1:-1};
+  }
   dismount(grab = false) {
     const g = this.g, m = this.man, p = g.phys; if (p.crash) return; this.pose.enter(); m.col = this.col && !this.col.gone ? this.col : null; m.cdt = 1 / 60; const v = p.speed, fx = Math.sin(p.yaw), fz = -Math.cos(p.yaw), fast = v > 2.6 || p.ground < .5 || grab; const pos = V(p.x, p.y - .79, p.z);
     if (fast) { pos.y += .25; m.leave(pos, V(p.vx * 1.02 + fx * .8, Math.max(p.vy, 0) * .8 + (p.ground < .5 ? 3.2 : 4.4), p.vz * 1.02 + fz * .8), p.yaw); m.auto = 1.5; m.slip = 1.6; m.emit('leap'); } else { pos.x += Math.cos(p.yaw) * -.54; pos.z += Math.sin(p.yaw) * -.54; pos.y = g.data.height(pos.x, pos.z); m.leave(pos, V(), p.yaw); m.set('foot'); m.ease(V(p.x - pos.x, .06, p.z - pos.z), null, 2.6); this.pose.over(p.yaw); }
@@ -51,7 +74,10 @@ export class Quest {
     const g = this.g, c = g.camera, m = this.man, k = inp.k; if (this.busy) return IDLE; const x = clamp(o.steer, -1, 1), y = clamp(inp.device === 'pad' ? -(o.pitch || 0) + (o.pedal > .5 ? 0 : 0) : inp.device === 'touch' ? inp.touch.fwd || 0 : (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), -1, 1); const l = Math.max(1, Math.hypot(x, y)), e = c.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, ux = e[4], uz = e[6]; let f0 = fx / fl, f1 = fz / fl; if (fl < .25) { const q = Math.hypot(ux, uz) || 1; f0 = ux / q; f1 = uz / q; }
     const X = x / l, Y = y / l; return { x: X, y: Y, dx: f0 * Y - f1 * X, dz: f1 * Y + f0 * X, cu: V(e[4], e[5], e[6]), cr: V(e[0], e[1], e[2]), grab: o.sprint || o.grab, jump: inp.jumpEdge, act: o.act }; }
   // 觸控沒有多的手指可以一直按著抓：抓到之後自動抓著，再按一次「放」才鬆手；爬到平的地方、牠也沒在抖，就自己站起來。從身上跳出去時會自動抓回來
-  touchGrab(inp, i) { const m = this.man, c = m.col, b = inp.btn.grab, edge = b && !this._tb, cl = m.mode === 'climb'; this._tb = b; if (cl) { if (!this._tc) { this._tc = 1; this._tl = b; /* 還沒放開剛才那一下 */ } if (!b) this._tl = false; if (edge || b && !this._tl) { this._tc = 0; this._ta = 0; m.cd = Math.max(m.cd, .5); return { ...i, grab: false }; } this._ta = 1; const flat = m.n.y > .72 && !((c?.shake || 0) > .08 || (c?.warn || 0) > .1) && m.tMode > .5; return { ...i, grab: !flat || b }; } this._tc = 0; if (edge) this._tw = .9; this._tw = Math.max(0, (this._tw || 0) - m.cdt); if (m.mode !== 'air') this._ta = 0; return { ...i, grab: b || this._tw > 0 || !!this._ta }; }
+  touchGrab(inp, i) { const m = this.man, c = m.col, b = inp.btn.grab, edge = inp.btn.grabTap || (b && !this._tb), cl = m.mode === 'climb';
+    // 手指可能在兩次物理更新之間就放開，保留這一次點按。
+    inp.btn.grabTap=false;
+    this._tb=b; if (cl) { if (!this._tc) { this._tc = 1; this._tl = b; /* 還沒放開剛才那一下 */ } if (!b) this._tl = false; if (edge || b && !this._tl) { this._tc = this._ta = this._tw = 0; m.cd = Math.max(m.cd, .5); return { ...i, grab: false }; } this._ta = 1; const flat = m.n.y > .72 && !((c?.shake || 0) > .08 || (c?.warn || 0) > .1) && m.tMode > .5; return { ...i, grab: !flat || b }; } this._tc = 0; if (edge) this._tw = .9; this._tw = Math.max(0, (this._tw || 0) - m.cdt); if (m.mode !== 'air') this._ta = 0; return { ...i, grab: b || this._tw > 0 || !!this._ta }; }
   // 鏡頭自動帶過去看的東西：打掉一處後跑向下一處的光、倒下後的島。玩家一動鏡頭就不看
   gaze() { const c = this.col, r = this.run; if (c?.dead && (this.phase === 'fall' && c.dieT > 13 || this.phase === 'after' && this.pt < 5)) { const z = this._gz ??= { p: this.g.islands.corePos(V()), k: 1.9, pitch: .03, lift: .22, d: 1.6 }; z.wide = this.phase === 'fall' || this.pt < 3.4; return z; } this._gz = null; return r && r.t > .5 && r.t < r.T + 1 ? r.first ? { p: this._rb || r.p, k: 1.3, pitch: .24, d: 1.2 } : { p: r.p, k: 1.7, pitch: .24, d: 1.25 } : null; } // 第一次站上身體時光從人腳邊出發，鏡頭直接看目的地，才不會跟著甩來甩去
   lookPt() { if (this.cine?.at) return this.cine.at; const c = this.col; return (this._lp ??= V()).set(c.x, 0, c.z).setY(this.g.data.height(c.x, c.z) + (c.dead ? 8 : 24)); }
@@ -81,16 +107,58 @@ export class Quest {
     if (this.phase === 'fall') { this.pt += dt; this.fallT = c.dieT; if (c.dieT > 13.4 && !c.freed) { c.freed = 1; this.light = 1.15; } /* 最後一點光離開牠，往島上去；光到了，島才歪下去 */ if (c.dieT > 15 && this.sinkT !== this.ch + 1) { this.sinkT = this.ch + 1; this.bikeOut(c); this.later(1.4, () => g.sound.event({ type: 'isle' })); } if (c.dieT > 18.5) { c.gone = false; this.phase = 'after'; this.pt = 0;
         if (this.ch === 0) g.ui.say('銅環鬆開了', 7, '城在往下降。負丘終於能歇一歇了。');
         else g.ui.say('最後一道閥門開了', 8, '幾百年來，牠們一直在等人換班。'); c.settled = true; g.setStage(Math.max(0, 6 - 2 * (this.ch + 1))); } }
-    if (this.phase === 'after') { this.pt += dt; if (this.pt > 9 && !this.next) { if (SITES[this.ch + 1]) { this.ch++; this.load(this.ch); this.phase = 'travel'; /* 安靜一會兒之後，遠處有另一個聲音與一道光 */ this.later(5, () => { const q = this.col, b = this.actor(this.g.phys); if (this.phase !== 'travel') return; q.answer = 1; this.light = Math.max(this.light, 1.1); this.later(Math.min(3, Math.hypot(q.x - b.x, q.z - b.z) / SOUND), () => this.hearCol('answer', q.x, q.z, 1)); }); } else if (!this.off && this.pt > 14) { this.next = 1; this.phase = 'end'; g.ending(); } /* 最後一座：等騎士回到車上 */ } }
+    if (this.phase === 'after') { this.pt += dt; if (this.pt > 9 && !this.next) { if (SITES[this.ch + 1]) { this.ch++; this.load(this.ch); this.phase = 'travel'; g.save(); /* 安靜一會兒之後，遠處有另一個聲音與一道光 */ this.later(5, () => { const q = this.col, b = this.actor(this.g.phys); if (this.phase !== 'travel') return; q.answer = 1; this.light = Math.max(this.light, 1.1); this.later(Math.min(3, Math.hypot(q.x - b.x, q.z - b.z) / SOUND), () => this.hearCol('answer', q.x, q.z, 1)); }); } else if (!this.off && this.pt > 14) { this.next = 1; this.phase = 'end'; g.ending(); } /* 最後一座：等騎士回到車上 */ } }
     if (this.cine) { this.cine.t += dt; if (this.cine.t > this.cine.T) this.cine = null; }
   }
-  die() { const g = this.g; this.busy = 1; this.fadeT = 0; this.later(1.6, () => { const S = this.site, c = this.col, hp = c.weak.map(w => w.hp); c.reset(S.x, S.z, S.yaw); c.weak.forEach((w, i) => { if (hp[i] <= 0) w.hp = 0; }); /* 已經打開的閥不會再關上 */ c.st = 'wary'; this.toBike(); this.man.full(); const a = Math.atan2(START.x - S.x, START.z - S.z) + .3, r = 95; g.phys.reset(S.x + Math.sin(a) * r, S.z + Math.cos(a) * r, Math.atan2(-Math.sin(a), Math.cos(a))); g.rig.mixJ = null; g.cam.snap(); this.phase = 'fight'; this.pt = 0; this.busy = 0; }); }
+  returnToSite(S, target = S) {
+    const a = Math.atan2(START.x - S.x, START.z - S.z) + .3;
+    const x = S.x + Math.sin(a) * 95, z = S.z + Math.cos(a) * 95;
+    this.g.phys.reset(x, z, Math.atan2(target.x - x, z - target.z));
+  }
+  resume(s) {
+    const g = this.g;
+    if (s.site === 'canal') {
+      // 已休息的負丘保留在原地。套用倒下後的姿勢，略過撞擊事件與震動。
+      const hill = this.col;
+      for (const w of hill.weak) w.hp = 0;
+      hill.dead = hill.freed = 1;
+      hill.dieT = 19;
+      hill.settled = true;
+      hill.update(1 / 60, null);
+      hill.ev.length = 0;
+      this.sinkT = 1;
+      this.sink = g.islands.sink = 460;
+      g.setStage(4,true);
+      this.ch = 1;
+      this.load(1);
+    }
+    const c = this.col;
+    for (const i of s.open) c.weak[i].hp = 0;
+    this.pt = 0;
+    if (!s.open.length) {
+      this.returnToSite(SITES[0], this.site);
+      g.ui.say('銅環鬆開了', 6, '搖一搖車鈴，聽聽另一座巨像在哪裡。');
+    } else {
+      this.returnToSite(this.site);
+      if (s.open.length === c.weak.length) {
+        this.phase = 'fall';
+        c.dead = 1;
+        c.dieT = 0;
+      } else {
+        this.phase = 'fight';
+        c.st = 'wary';
+        g.ui.say(this.site.name, 5, '已開啟 ' + s.open.length + ' 道閥門，還有 ' + (c.weak.length - s.open.length) + ' 道。');
+      }
+    }
+  }
+  die() { const g = this.g; this.busy = 1; this.fadeT = 0; this.later(1.6, () => { const S = this.site, c = this.col, hp = c.weak.map(w => w.hp); c.reset(S.x, S.z, S.yaw); c.weak.forEach((w, i) => { if (hp[i] <= 0) w.hp = 0; }); /* 已經打開的閥不會再關上 */ c.st = 'wary'; this.toBike(); this.man.full(); this.returnToSite(S); g.rig.mixJ = null; g.cam.snap(); this.phase = 'fight'; this.pt = 0; this.busy = 0; }); }
   // ---- 巨像的動作影響世界：聲音按距離晚到，草倒、塵土揚、鏡頭震 ----
   hearCol(type, x, z, k = 1) { const a = this.actor(this.g.phys), d = Math.hypot(x - a.x, z - a.z), e = Math.atan2(x - a.x, -(z - a.z)) - (this.off ? this.g.cam.fy : a.yaw); this.later(d / SOUND, () => this.g.sound.event({ type: 'col_' + type, k: k / (1 + d / 55), d, pan: clamp(Math.sin(e) * .8 * sat(d / 25), -.8, .8) })); }
   events(c, a) {
     const g = this.g; for (const e of c.ev) {
       const d = Math.hypot((e.x ?? c.x) - a.x, (e.z ?? c.z) - a.z); this.hearCol(e.type, e.x ?? c.x, e.z ?? c.z, e.k || 1);
       if (e.type === 'step' || e.type === 'stomp') { this.dig(e.x, e.z, c.footR || 5, e.type === 'stomp' ? .66 : .34, e.L || e.type === 'stomp' ? c.yaw : -9); const k = e.type === 'stomp' ? 2.4 : e.k; this.puff(e, k, d); this.crK = Math.max(this.crK || 0, .3 * k); g.cam.shake = Math.max(g.cam.shake, Math.min(2.6, k * 1.5 * Math.exp(-d / 42))); if (this.off && this.man.on) g.cam.shake = Math.max(g.cam.shake, .35 * k); g.input.rumble(Math.min(1, k * .5 * Math.exp(-d / 30)), 160); this.waves.push({ x: e.x, z: e.z, t: 0, k }); if (this.waves.length > 6) this.waves.shift(); if (e.type === 'stomp') this.stomped(e, d); else this.trod(e, d); }
+      if (e.type === 'hurt' && e.done) g.save();
       if (e.type === 'hurt' && e.done && !c.dead) { const b = c.weak.find(w => w.hp > 0), a = this.lastW; if (a && b) this.lead(a, b); }
       if (e.type === 'patter') this.tap(e, d);
       if (e.type === 'dip') { if (g.data.water(e.x, e.z) > e.y + .05) this.tap({ ...e, k: .4 * e.k }, d); else this.puff(e, .9 * e.k, d, .7); this.waves.push({ x: e.x, z: e.z, t: 0, k: .7 * e.k }); if (this.waves.length > 6) this.waves.shift(); g.cam.shake = Math.max(g.cam.shake, .5 * e.k * Math.exp(-d / 40)); } // 挨打那一節塌下去

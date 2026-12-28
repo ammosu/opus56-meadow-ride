@@ -34,7 +34,7 @@
 }
 .menu .panel>:not(.groups) {flex:none}
 .menu header {display:flex;align-items:center;gap:.72em;padding-bottom:1.04em}
-.menu h2 {margin:0;font-size:1.56em;line-height:1.35;letter-spacing:.16em;font-weight:550}
+.menu h2 {margin:0;font-size:1.56em;line-height:1.35;letter-spacing:.16em;font-weight:550;white-space:nowrap}
 .ridge,.line.chapter::before {
   display:inline-block;color:var(--brass);width:2.15em;height:1.48em;background:currentColor;
   clip-path:polygon(0% 89%,39% 10%,54% 41%,69% 19%,100% 89%,88% 89%,68% 43%,60% 55%,76% 89%,63% 89%,39% 36%,12% 89%)
@@ -42,6 +42,7 @@
 .menu .place {margin-left:auto;font-size:.93em;letter-spacing:.06em;color:#f1dcbb;font-variant-numeric:tabular-nums}
 .menu section {display:grid;gap:.24em;padding-block:.67em;border-top:1px solid #ecdeb537}
 .menu .row {display:flex;align-items:center;gap:1.1em}
+.menu .row[hidden] {display:none}
 .menu .row>span {flex:none;min-width:2.8em;letter-spacing:.13em;color:#dddfd1;font-size:.88em;font-weight:500}
 .menu .opts,.menu .act {display:flex;flex:1;gap:.34em;align-items:stretch}
 .menu button,.bar button {

@@ -1,3 +1,4 @@
+import {finiteGLSL} from './finite.js';
 // 體積雲：半解析度光線步進，讀場景深度，所以雲會切過島的底部、也會被山擋住
 import * as THREE from 'three';
 import { U, COMMON, fsMat, pass, rt, revZ } from './glsl.js';
@@ -61,7 +62,7 @@ export class Clouds {
         float st=exp(-s*dt);C+=T*l*(1.-st);float w=T*(1.-st);md+=t*w;mw+=w;T*=st;if(T<.01){T=0.;break;}}t+=dt;}
       if(mw>0.){md/=mw;float al=1.-T;vec3 ap=aerial(C/max(al,1e-4),uCam+r*md);float fa=(1.-smoothstep(26000.,45000.,md))*mix(1.,.70,smoothstep(8000.,26000.,md));oC=vec4(ap*al*fa,1.-al*fa);}}`, this.u, { defines: D });
     // 依深度挑選的上採樣，島的邊緣不會有光暈
-    this.mix = fsMat(/* glsl */`uniform sampler2D tS,tC,tZ,tZh;uniform vec2 uLo;float lin(float z){
+    this.mix = fsMat(finiteGLSL + /* glsl */`uniform sampler2D tS,tC,tZ,tZh;uniform vec2 uLo;float lin(float z){
       #ifdef REVZ
       return 1./max(z,1e-7);
       #else
@@ -79,7 +80,7 @@ export class Clouds {
       void main(){
         vec2 p=vUv*uLo-.5,i=floor(p),f=p-i;
         vec3 o=texture(tS,vUv).rgb;
-        if(any(isnan(o))||any(isinf(o)))o=vec3(0);
+        if(invalidPixel(o))o=vec3(0);
         o=min(o,vec3(4000.));
         /* 四格正中央的雙線性取樣同時檢查四格，有任何雲就照常沿深度重建。 */
         if(all(equal(texture(tC,(i+1.)/uLo),vec4(0,0,0,1)))){oC=vec4(o,1.);return;}
@@ -92,9 +93,9 @@ export class Clouds {
         float z=lin(textureLod(tZ,vUv,0.).r);
         vec4 c=up(z);
         /* 深度是單一取樣、顏色是 MSAA。輪廓上的像素以鄰點深度各算一次再平均。 */
-        vec2 e=.5/uLo*1.02;float wt=1.;for(int k=0;k<4;k++){vec2 o=k==0?vec2(e.x,0.):k==1?vec2(-e.x,0.):k==2?vec2(0.,e.y):vec2(0.,-e.y);float zn=lin(texture(tZ,vUv+o).r);if(abs(zn-z)>.12*min(z,zn)){c+=up(zn)*.42;wt+=.42;}}c/=wt;/* 半解析度放大會把雲緣抹開：往外推，但夾在鄰點的範圍內，邊緣變利而不生光暈 */if(wt<1.01&&c.a<.999){vec2 l=1./uLo;vec4 a=texture(tC,vUv+vec2(l.x,0.)),b=texture(tC,vUv-vec2(l.x,0.)),d=texture(tC,vUv+vec2(0.,l.y)),g=texture(tC,vUv-vec2(0.,l.y));vec4 mn=min(min(a,b),min(d,g)),mx=max(max(a,b),max(d,g));c=clamp(c+(c-(a+b+d+g)*.25)*1.5,min(mn,c),max(mx,c));}if(any(isnan(c))||any(isinf(c)))c=vec4(0,0,0,1);oC=vec4(o*c.a+c.rgb,1.);}`, { tS: { value: null }, tC: { value: null }, tZ: { value: null }, tZh: { value: null }, uLo: { value: new THREE.Vector2() } }, { defines: D });
+        vec2 e=.5/uLo*1.02;float wt=1.;for(int k=0;k<4;k++){vec2 o=k==0?vec2(e.x,0.):k==1?vec2(-e.x,0.):k==2?vec2(0.,e.y):vec2(0.,-e.y);float zn=lin(textureLod(tZ,vUv+o,0.).r);if(abs(zn-z)>.12*min(z,zn)){c+=up(zn)*.42;wt+=.42;}}c/=wt;/* 半解析度放大會把雲緣抹開：往外推，但夾在鄰點的範圍內，邊緣變利而不生光暈 */if(wt<1.01&&c.a<.999){vec2 l=1./uLo;vec4 a=textureLod(tC,vUv+vec2(l.x,0.),0.),b=textureLod(tC,vUv-vec2(l.x,0.),0.),d=textureLod(tC,vUv+vec2(0.,l.y),0.),g=textureLod(tC,vUv-vec2(0.,l.y),0.);vec4 mn=min(min(a,b),min(d,g)),mx=max(max(a,b),max(d,g));c=clamp(c+(c-(a+b+d+g)*.25)*1.5,min(mn,c),max(mx,c));}if(invalidPixel(c))c=vec4(0,0,0,1);oC=vec4(o*c.a+c.rgb,1.);}`, { tS: { value: null }, tC: { value: null }, tZ: { value: null }, tZh: { value: null }, uLo: { value: new THREE.Vector2() } }, { defines: D });
     // 4x4 交錯雜訊的去除
-    this.blur = fsMat(/* glsl */`uniform sampler2D tC,tZ;uniform vec2 uPx;uniform float uK;float Z(vec2 u){float z=texture(tZ,u+.1*uPx).r;
+    this.blur = fsMat(/* glsl */`uniform sampler2D tC,tZ;uniform vec2 uPx;uniform float uK;float Z(vec2 u){float z=textureLod(tZ,u+.1*uPx,0.).r;
       #ifdef REVZ
       return 1./max(z,1e-7);
       #else
@@ -107,11 +108,11 @@ export class Clouds {
         if(all(equal(c,vec4(0,0,0,1)))){
           vec4 sum=vec4(0);
           for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-            if(x!=0||y!=0)sum+=texture(tC,vUv+vec2(x,y)*1.5*uPx);
+            if(x!=0||y!=0)sum+=textureLod(tC,vUv+vec2(x,y)*1.5*uPx,0.);
           }
           if(all(equal(sum,vec4(0,0,0,8)))){oC=c;return;}
         }
-        float w=.02,z0=Z(vUv); /* 中心保底：鄰點全被剔除時不會 0/0 */for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 u=vUv+(vec2(x,y)-.5)*uPx;vec4 q=texture(tC,u);float z=Z(u);vec2 g=vec2(x,y)-.5;float k=exp(-dot(g,g)*uK)*exp(-abs(q.a-c.a)*3.)*(abs(z-z0)>.2*min(z,z0)?0.:1.);s+=q*k;w+=k;}oC=s/w;}`, { tC: { value: null }, tZ: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: .34 } }, { defines: D });
+        float w=.02,z0=Z(vUv); /* 中心保底：鄰點全被剔除時不會 0/0 */for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 u=vUv+(vec2(x,y)-.5)*uPx;vec4 q=textureLod(tC,u,0.);float z=Z(u);vec2 g=vec2(x,y)-.5;float k=exp(-dot(g,g)*uK)*exp(-abs(q.a-c.a)*3.)*(abs(z-z0)>.2*min(z,z0)?0.:1.);s+=q*k;w+=k;}oC=s/w;}`, { tC: { value: null }, tZ: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: .34 } }, { defines: D });
   }
   setSize(w, h) { this.t0?.dispose(); this.t1?.dispose(); this.t2?.dispose(); const a = Math.max(2, w >> 1), b = Math.max(2, h >> 1); this.t0 = rt(a, b); this.t1 = rt(a, b); this.t2 = rt(w, h); }
   render(r, src, depth, cam) { const u = this.u; u.tZ.value = depth; u.uIVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); /* 有時間累積時雜訊每格輪替，空間模糊可以收窄 */ const ta = this.P.taaOn; u.uFr.value = ta ? this.P.taa.n % 16 : 0; this.blur.uniforms.uK.value = ta ? .85 : .34; /* 低畫質：步距 1.6 倍、朝太陽取四點 */ const lo = this.P.q.rays === 0; u.uSt.value = lo ? 1.6 : 1; u.uLS.value = lo ? 4 : 5; u.uCSun.value.copy(this.P.sky.cSun); u.uCCol.value.copy(this.P.sky.cCol); this.P.mark('cloud'); pass(r, this.mat, this.t0); this.blur.uniforms.tC.value = this.t0.texture; this.blur.uniforms.tZ.value = depth; this.blur.uniforms.uPx.value.set(1 / this.t0.width, 1 / this.t0.height); pass(r, this.blur, this.t1); const m = this.mix.uniforms; m.tS.value = src; m.tC.value = this.t1.texture; m.tZ.value = depth; m.uLo.value.set(this.t1.width, this.t1.height); pass(r, this.mix, this.t2); if (this.after) { const q = this.afterU; q.tZb.value = depth; q.tClb.value = this.t1.texture; q.uRb.value.set(this.t2.width, this.t2.height); const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.t2); r.render(this.after, cam); r.autoClear = ac; } this.P.mark('post'); return this.t2.texture; }

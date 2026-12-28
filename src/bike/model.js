@@ -1,6 +1,7 @@
 // 登山車與車手。座標：x 右、y 上（0 = 靜態下沉時的輪軸線）、z 後。f 表示往前（-z）。
 import { crashPose } from './crashpose.js'; import { layAt } from './physics.js'; import * as THREE from 'three';
 import { Builder, V, solidMat, ghostFS } from './mesh.js';
+import {brakeLines,wrapTape} from './cockpit.js';
 import { Body } from './body.js';
 import * as gear from './gear.js';
 import { WR, HALF, HC } from './physics.js';
@@ -30,14 +31,21 @@ export class Rig {
     this.mPaint = solidMat({ mud: .5, clear: 1, deco: 1 }); this.mPaint2 = solidMat({ mud: .5, clear: 1, deco: 2 }); this.mPart = solidMat({ mud: .35 }); this.mTire = solidMat({ mud: .85 }); this.mSkin = solidMat({}); this.mCloth = solidMat({ cloth: 1, side: THREE.DoubleSide });
     // ---- 前三角（碳纖造型的錐形管）----
     { const b = new Builder(), o = { color: paint, rough: .32, metal: .25 }; const hb = P(.312, .852), dt = [P(.300, .862), P(.17, .64), P(.0, .43), P(-.115, .358)];
-      const loft = (pts, r, t0 = 0, t1 = 1, a0 = 0, a1 = 1) => { const c = new THREE.CatmullRomCurve3(pts), n = 28, s = 16, p = [], N = [], ix = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, C = c.getPoint(t), T = c.getTangent(t), X = V(1, 0, 0), Y = T.clone().cross(X).normalize(); const [w, h] = r(t); for (let k = 0; k <= s; k++) { const a = (a0 + (a1 - a0) * k / s) * Math.PI * 2, e = .72, cx = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e, cy = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e; const q = C.clone().addScaledVector(X, cx * w).addScaledVector(Y, cy * h); p.push(q.x, q.y, q.z); const m = X.clone().multiplyScalar(cx / w).addScaledVector(Y, cy / h).normalize(); N.push(m.x, m.y, m.z); } if (i) for (let k = 0; k < s; k++) { const a = (i - 1) * (s + 1) + k, d = a + s + 1; ix.push(a, a + 1, d, a + 1, d + 1, d); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setIndex(ix); return G; };
+      const loft = (pts, r, t0 = 0, t1 = 1, a0 = 0, a1 = 1, slant = 0) => { const c = new THREE.CatmullRomCurve3(pts), n = 28, s = 16, p = [], N = [], ix = []; for (let i = 0; i <= n; i++) { const at = t0 + (t1 - t0) * i / n, X = V(1, 0, 0);
+        let C,Y,w,h;
+        const sample=t=>{
+          C=c.getPoint(t);
+          Y=c.getTangent(t).cross(X).normalize();
+          [w,h]=r(t);
+        };
+        if(!slant)sample(at); for (let k = 0; k <= s; k++) { const a = (a0 + (a1 - a0) * k / s) * Math.PI * 2, e = .72, cx = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e, cy = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e; if(slant)sample(at-slant*cx); const q = C.clone().addScaledVector(X, cx * w).addScaledVector(Y, cy * h); p.push(q.x, q.y, q.z); const m = X.clone().multiplyScalar(cx / w).addScaledVector(Y, cy / h).normalize(); N.push(m.x, m.y, m.z); } if (i) for (let k = 0; k < s; k++) { const a = (i - 1) * (s + 1) + k, d = a + s + 1; ix.push(a, a + 1, d, a + 1, d + 1, d); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setIndex(ix); return G; };
       b.add(loft(dt, t => [lerp(.024, .030, t), lerp(.036, .032, t)]), o); b.add(loft(dt, t => { const q = .0022 * smooth(.42, .46, t); return [lerp(.024, .030, t) + q, lerp(.036, .032, t) + q]; }, .42, .97, .54, .96), { color: 0x141516, rough: .78 }); /* 下管護片 */ b.add(loft([P(.285, .918), P(.10, .835), P(-.08, .755), P(-.228, .700)], t => [lerp(.020, .015, t), lerp(.028, .016, t)]), o);
       b.add(loft([P(-.13, .345), P(-.165, .47), P(-.205, .60), P(-.249, .755)], t => [lerp(.030, .018, t), lerp(.030, .018, t)]), o); b.add(loft([P(-.223, .665), P(-.15, .70), P(-.05, .765)], () => [.011, .011]), o);
       if (road) {
         // 白色上管的三條斜色帶，沿車架曲面包覆。
         const top=[P(.285,.918),P(.10,.835),P(-.08,.755),P(-.228,.700)];
         for (const [start,end,color] of [[.24,.28,0xf8de39],[.28,.32,0x185eb7],[.32,.52,0x08b8cc]]) {
-          b.add(loft(top,t=>[lerp(.020,.015,t)+.0007,lerp(.028,.016,t)+.0007],start,end),{color,rough:.3,metal:.22});
+          b.add(loft(top,t=>[lerp(.020,.015,t)+.0007,lerp(.028,.016,t)+.0007],start,end,0,1,.024),{color,rough:.3,metal:.22});
         }
       }
       b.tube(P(.318, .836), HTOP, .029, .026, o, 22); b.tube(P(.3215, .829), P(.3165, .841), .031, .031, { color: BLK, rough: .3, metal: .6 }, 22); b.tube(HTOP, HTOP.clone().addScaledVector(AX, .012), .026, .023, { color: BLK, rough: .3, metal: .6 }, 22);
@@ -55,12 +63,36 @@ export class Rig {
       const c = new Builder(), y = { color: 0x202326, rough: .35, metal: .4 }; c.tube(V(0, .084, 0), V(0, .205, 0), .0125, .0125, { color: 0xc9b277, rough: .15, metal: 1 }, 18); /* 叉臂：從座管兩側繞過去接後三角 */ for (const s of [-1, 1]) c.curve([V(s * .030, 0, 0), V(s * .031, .045, 0), V(s * .027, .074, 0), V(0, .088, 0)], .0068, y, 16, 8); c.tube(V(-.034, 0, 0), V(.034, 0, 0), .0085, .0085, { color: ALU, rough: .3, metal: .9 }, 14); this.shB = add(c.build(), this.mPart, g); }
     { const b = new Builder(); b.tube(V(.055, -.02, 0), V(.055, .008, 0), .012, .010, { color: BLK, rough: .4, metal: .4 }); b.tube(V(.050, 0, 0), V(.050, -.075, .012), .008, .006, { color: BLK, rough: .4, metal: .4 }); for (const y of [-.026, -.088]) b.tube(V(.046, y, .006), V(.052, y, .006), .021, .021, { color: 0x33363a, rough: .5 }, 16); this.mech = add(b.build(), this.mPart, this.swing); this.mech.position.copy(P(-.575, WR - .02)).sub(PIV); }
     // ---- 前叉、龍頭、把手（繞轉向軸）----
-    this.fork = new THREE.Group(); this.fork.position.copy(CROWN); g.add(this.fork); const LF = p => p.clone().sub(CROWN); { const b = new Builder(), k = { color: BLK, rough: .35, metal: .35 }; const c0 = CROWN.clone().addScaledVector(FWD, .012); b.rbox(LF(c0), V(.145, .034, .052), .013, k, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), AX)); for (const s of [-1, 1]) b.tube(LF(c0).add(V(s * .062, 0, 0)), LF(c0).addScaledVector(AX, -.30).add(V(s * .062, 0, 0)), .0175, .0175, { color: 0x8c7a55, rough: .14, metal: 1 }, 20);
-      const st = HTOP.clone().addScaledVector(AX, .030); b.tube(LF(HTOP.clone().addScaledVector(AX, .010)), LF(HTOP.clone().addScaledVector(AX, .052)), .0195, .0195, k, 20); const cl = st.clone().addScaledVector(FWD, .045); b.tube(LF(st), LF(cl), .018, .020, k, 16); b.tube(LF(cl).add(V(-.026, 0, 0)), LF(cl).add(V(.026, 0, 0)), .0215, .0215, k, 20); this.clamp = cl.clone();
+    this.fork = new THREE.Group(); this.fork.position.copy(CROWN); g.add(this.fork); const LF = p => p.clone().sub(CROWN); { const b = new Builder(), k = { color: BLK, rough: .35, metal: .35 }; const c0 = CROWN.clone().addScaledVector(FWD, .012); if(!road&&!city){
+      b.rbox(LF(c0), V(.145, .034, .052), .013, k, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), AX)); for (const s of [-1, 1]) b.tube(LF(c0).add(V(s * .062, 0, 0)), LF(c0).addScaledVector(AX, -.30).add(V(s * .062, 0, 0)), .0175, .0175, { color: 0x8c7a55, rough: .14, metal: 1 }, 20);
+      if(style==='trail')for(const side of [-1,1]){
+        const centre=LF(c0).add(V(side*.062,0,0));
+        b.tube(centre,centre.clone().addScaledVector(AX,.022),.016,.015,{color:0x1786c0,metal:.74,rough:.27},16);
+        b.tube(centre.clone().addScaledVector(AX,.022),centre.clone().addScaledVector(AX,.025),.010,.010,k,8);
+      }
+      }
+      const chrome={color:0xc6ced0,metal:.87,rough:.23};
+      const stem=city?chrome:k;
+      const st = HTOP.clone().addScaledVector(AX, .030); b.tube(LF(HTOP.clone().addScaledVector(AX, .010)), LF(HTOP.clone().addScaledVector(AX, .052)), .0195, .0195, stem, 20); const cl = st.clone().addScaledVector(FWD, .045); b.tube(LF(st), LF(cl), .018, .020, stem, 16); b.tube(LF(cl).add(V(-.026, 0, 0)), LF(cl).add(V(.026, 0, 0)), .0215, .0215, stem, 20); this.clamp = cl.clone();
+      if(style!=='delivery'){
+        const cap=LF(HTOP).addScaledVector(AX,.052);
+        b.tube(cap,cap.clone().addScaledVector(AX,.003),.018,.017,stem,24);
+        b.tube(cap.clone().addScaledVector(AX,.003),cap.clone().addScaledVector(AX,.005),.006,.006,chrome,16);
+        b.tube(cap.clone().addScaledVector(AX,.005),cap.clone().addScaledVector(AX,.006),.003,.003,k,6);
+      }
+      this.levers=[];
+      const lever=(side,pivot,path,thickness,finish)=>{
+        const shape=new Builder();
+        shape.curve(path,thickness,finish,18,10);
+        shape.ball(path.at(-1),V(.006,.006,.006),finish,null,10,8);
+        const mesh=add(shape.build(),this.mPart,this.fork);
+        mesh.position.copy(pivot);
+        this.levers.push({side,mesh,road,bend:road?.9:city?1.32:1.17});
+      };
       const bar = s => (city
-        ? [V(0,0,0),V(s*.08,0,0),V(s*.154,.058,-.036),V(s*.21,.073,.016),V(s*.32,.076,.108)]
+        ? [V(0,0,0),V(s*.08,0,0),V(s*.158,.045,-.028),V(s*.208,.055,.006),V(s*.343,.059,.066)]
         : road
-        ? [V(0,0,0),V(s*.065,0,0),V(s*.175,-.002,0),V(s*.217,.014,-.025),V(s*.216,.046,-.133)]
+        ? [V(0,0,0),V(s*.065,0,0),V(s*.175,-.002,0),V(s*.222,.014,-.025),V(s*.224,.052,-.133)]
         : [V(0,0,0),V(s*.05,0,0),V(s*.12,.019,.004),V(s*.24,.026,.016),V(s*.38,.031,.036)]
       ).map(p => p.add(LF(cl)));
       for (const s of [-1,1]) {
@@ -76,33 +108,108 @@ export class Rig {
         if(road){
           // 公路車變把與下彎握位同隨前叉轉向，煞把向下延伸。
           const drop=[a,e.clone().add(V(0,-.06,0)),e.clone().add(V(s*.008,-.147,.027)),a.clone().add(V(s*.012,-.128,.109))];
-          b.curve(drop,.0164,{color:0x171a1f,rough:.77},38,14);
+          wrapTape(b,[B[1],B[2],B[3],a],.0155);
+          b.tube(B[1].clone().add(V(-s*.007,0,0)),B[1].clone().add(V(s*.006,0,0)),.0158,.0158,k,16);
+          const tape=wrapTape(b,drop,.0166);
           b.ball(e,V(.023,.038,.027),k,null,16,12);
-          b.curve([e,e.clone().add(V(0,-.045,-.033)),e.clone().add(V(0,-.122,-.028)),e.clone().add(V(0,-.151,-.01))],.006, k,18,9);
-          const tape=new THREE.CatmullRomCurve3(drop);
-          for(let i=1;i<27;i++)b.tube(tape.getPoint(i/28),tape.getPoint((i+.28)/28),.017,.017,{color:0x292d32,rough:.75},14);
+          lever(s,e,[V(0,0,0),V(-s*.009,-.045,-.033),V(-s*.012,-.122,-.028),V(-s*.012,-.151,-.01)],.006,k);
+          const tip=tape.getPoint(1),axis=tape.getTangent(1);
+          b.tube(tip.clone().addScaledVector(axis,-.006),tip.clone().addScaledVector(axis,.003),.017,.017,k,20);
+          b.ball(tip.clone().addScaledVector(axis,.003),V(.014,.014,.005),k,null,16,10);
           continue;
         }
-        const m = B[3].clone().lerp(B[4], -.18); b.tube(m.clone().add(V(-s * .008, 0, 0)), m.clone().add(V(s * .008, 0, 0)), .0165, .0165, k, 14); b.rbox(m.clone().add(V(s * .012, -.010, -.028)), V(.052, .018, .022), .007, k); b.curve([m.clone().add(V(s * .012, -.012, -.040)), m.clone().add(V(s * .045, -.018, -.058)), m.clone().add(V(s * .10, -.019, -.052)), m.clone().add(V(s * .132, -.018, city ? .014 : -.046))], .0042, { color: ALU, rough: .3, metal: .8 }, 14, 8); if (s > 0) { b.rbox(m.clone().add(V(-.012, -.026, .008)), V(.03, .02, .03), .006, k); b.box(m.clone().add(V(.006, -.034, .022)), V(.018, .006, .02), k); } }
-      const T = (a, b2, c, d) => b.curve([a, b2, c, d], .0024, { color: 0x101010, rough: .5 }, 20, 6); const cb = LF(cl); T(cb.clone().add(V(-.185, .012, -.02)), cb.clone().add(V(-.10, .02, -.075)), cb.clone().add(V(-.03, -.06, -.07)), cb.clone().add(V(-.045, -.20, .035))); T(cb.clone().add(V(.185, .012, -.02)), cb.clone().add(V(.10, .025, -.08)), cb.clone().add(V(.02, -.055, -.075)), cb.clone().add(V(.02, -.13, .06))); T(cb.clone().add(V(.19, -.004, .0)), cb.clone().add(V(.10, -.012, -.07)), cb.clone().add(V(.01, -.07, -.06)), cb.clone().add(V(-.02, -.14, .06))); this.mFork = add(b.build(), this.mPart, this.fork); this.gripL = [-1, 1].map(s => { const B = bar(s); return { s, c: B[3].clone().lerp(B[4], .52), d: B[4].clone().sub(B[3]).normalize() }; }); }
-    this.lower = new THREE.Group(); this.fork.add(this.lower); { const b = new Builder(), k = { color: 0x1c1e20, rough: .3, metal: .2 }, ho = LF(FH); for (const s of [-1, 1]) { const top = LF(CROWN).addScaledVector(FWD, .012).addScaledVector(AX, -.235).add(V(s * .062, 0, 0)), bot = ho.clone().addScaledVector(FWD, -.034).addScaledVector(AX, -.01).add(V(s * .062, 0, 0)); b.tube(bot, top, .020, .0235, k, 18); b.tube(top, top.clone().addScaledVector(AX, .008), .0245, .022, { color: 0x0c0c0c, rough: .7 }, 18); b.tube(ho.clone().add(V(s * .05, 0, 0)), ho.clone().add(V(s * .078, 0, 0)), .014, .014, k, 14); b.tube(bot, ho.clone().add(V(s * .062, 0, 0)), .019, .016, k, 12); } const t0 = LF(CROWN).addScaledVector(AX, -.20); b.curve([t0.clone().add(V(-.062, 0, 0)), t0.clone().addScaledVector(FWD, .02).addScaledVector(AX, .055).add(V(-.045, 0, 0)), t0.clone().addScaledVector(FWD, .022).addScaledVector(AX, .070), t0.clone().addScaledVector(FWD, .02).addScaledVector(AX, .055).add(V(.045, 0, 0)), t0.clone().add(V(.062, 0, 0))], .0135, k, 24, 10); b.box(ho.clone().add(V(-.060, .066, .052)), V(.024, .052, .034), k); add(b.build(), this.mPart, this.lower);
+        const m = B[3].clone().lerp(B[4], -.18);
+        b.tube(m.clone().add(V(-s*.008,0,0)),m.clone().add(V(s*.008,0,0)),.0165,.0165,k,14);
+        b.rbox(m.clone().add(V(s*.012,-.010,-.028)),V(.052,.018,.022),.007,k);
+        const pivot=m.clone().add(V(s*.012,-.012,-.040));
+        const path=[V(0,0,0),V(s*.033,-.006,city?-.006:-.018),V(s*.088,-.007,city?.011:-.012),V(s*.120,-.006,city?.048:-.006)];
+        if(style==='delivery')b.curve(path.map(v=>v.add(pivot)),.0042,{color:ALU,rough:.3,metal:.8},14,8);
+        else lever(s,pivot,path,.0042,city?chrome:k);
+        if (s > 0) { b.rbox(m.clone().add(V(-.012, -.026, .008)), V(.03, .02, .03), .006, k); b.box(m.clone().add(V(.006, -.034, .022)), V(.018, .006, .02), k); }
+      }
+      if(style!=='delivery')brakeLines(b,bar,LF(cl),LF(HTOP),road,city);
+      else {
+        const T = (a, b2, c, d) => b.curve([a, b2, c, d], .0024, { color: 0x101010, rough: .5 }, 20, 6); const cb = LF(cl); T(cb.clone().add(V(-.185, .012, -.02)), cb.clone().add(V(-.10, .02, -.075)), cb.clone().add(V(-.03, -.06, -.07)), cb.clone().add(V(-.045, -.20, .035))); T(cb.clone().add(V(.185, .012, -.02)), cb.clone().add(V(.10, .025, -.08)), cb.clone().add(V(.02, -.055, -.075)), cb.clone().add(V(.02, -.13, .06))); T(cb.clone().add(V(.19, -.004, .0)), cb.clone().add(V(.10, -.012, -.07)), cb.clone().add(V(.01, -.07, -.06)), cb.clone().add(V(-.02, -.14, .06)));
+      }
+      this.mFork = add(b.build(), this.mPart, this.fork); this.gripL = [-1, 1].map(s => { const B = bar(s); return { s, c: B[3].clone().lerp(B[4], .52), d: B[4].clone().sub(B[3]).normalize() }; }); }
+    this.lower = new THREE.Group(); this.fork.add(this.lower); { const b = new Builder(), k = { color: 0x1c1e20, rough: .3, metal: .2 }, ho = LF(FH);
+      if(road||city){
+        const enamel={color:paint,rough:.27,metal:.24};
+        for(const side of [-1,1]){
+          const axle=ho.clone().add(V(side*.049,0,0));
+          const shoulder=V(side*.037,-.059,-.029);
+          const mid=V(side*.046,-.30,-.147);
+          b.tube(V(side*.013,.018,0),shoulder,.022,.018,enamel,16);
+          b.tube(shoulder,mid,.018,.013,enamel,16);
+          b.tube(mid,axle,.013,.010,enamel,16);
+          b.tube(axle,axle.clone().add(V(side*.014,0,0)),.014,.011,k,14);
+        }
+        this.blades=add(b.build(),this.mPart,this.fork);
+        this.blades.matrixAutoUpdate=false;
+      }else{
+      for (const s of [-1, 1]) { const top = LF(CROWN).addScaledVector(FWD, .012).addScaledVector(AX, -.235).add(V(s * .062, 0, 0)), bot = ho.clone().addScaledVector(FWD, -.034).addScaledVector(AX, -.01).add(V(s * .062, 0, 0)); b.tube(bot, top, .020, .0235, k, 18); b.tube(top, top.clone().addScaledVector(AX, .008), .0245, .022, { color: 0x0c0c0c, rough: .7 }, 18); b.tube(ho.clone().add(V(s * .05, 0, 0)), ho.clone().add(V(s * .078, 0, 0)), .014, .014, k, 14); b.tube(bot, ho.clone().add(V(s * .062, 0, 0)), .019, .016, k, 12); } const t0 = LF(CROWN).addScaledVector(AX, -.20); b.curve([t0.clone().add(V(-.062, 0, 0)), t0.clone().addScaledVector(FWD, .02).addScaledVector(AX, .055).add(V(-.045, 0, 0)), t0.clone().addScaledVector(FWD, .022).addScaledVector(AX, .070), t0.clone().addScaledVector(FWD, .02).addScaledVector(AX, .055).add(V(.045, 0, 0)), t0.clone().add(V(.062, 0, 0))], .0135, k, 24, 10); b.box(ho.clone().add(V(-.060, .066, .052)), V(.024, .052, .034), k); add(b.build(), this.mPart, this.lower);
+      }
       // 前擋泥板
       const fe = new Builder(), sh = new THREE.PlaneGeometry(1, 1, 14, 30), q = sh.attributes.position; // 有弧面、兩端收窄，用束帶綁在前叉橋上
       for (let i = 0; i < q.count; i++) { const u = q.getX(i) * 2, t = q.getY(i) + .5, a = lerp(.62, 1.74, t), w = .041 * (1 - .42 * smooth(.62, 1, t)) * Math.sqrt(1 - .75 * smooth(.93, 1, t)) * (1 - .25 * smooth(.10, 0, t)), r = .398 - .017 * u * u - .006 * smooth(.8, 1, t); q.setXYZ(i, u * w, Math.sin(a) * r, Math.cos(a) * r); } sh.computeVertexNormals(); fe.add(sh, { color: 0x1d1f21, rough: .48 });
-      for (const s of [-1, 1]) { const A = (a, r, x) => V(s * x, Math.sin(a) * r, Math.cos(a) * r); fe.curve([A(1.16, .4005, .012), A(1.16, .397, .030), A(1.16, .386, .044), A(1.16, .372, .050)], .0032, { color: 0x0e0e0e, rough: .5 }, 12, 6); fe.curve([A(.98, .4005, .010), A(.98, .397, .028), A(1.02, .388, .042), A(1.08, .374, .050)], .0032, { color: 0x0e0e0e, rough: .5 }, 12, 6); } this.fender = add(fe.build(), solidMat({ mud: .8, side: THREE.DoubleSide }), this.lower); this.fender.position.copy(ho); }
+      for (const s of [-1, 1]) { const A = (a, r, x) => V(s * x, Math.sin(a) * r, Math.cos(a) * r); fe.curve([A(1.16, .4005, .012), A(1.16, .397, .030), A(1.16, .386, .044), A(1.16, .372, .050)], .0032, { color: 0x0e0e0e, rough: .5 }, 12, 6); fe.curve([A(.98, .4005, .010), A(.98, .397, .028), A(1.02, .388, .042), A(1.08, .374, .050)], .0032, { color: 0x0e0e0e, rough: .5 }, 12, 6); } this.fender = add(fe.build(), solidMat({ mud: .8, side: THREE.DoubleSide }), this.lower); this.fender.position.copy(ho); this.fender.visible=city||style==='delivery'; }
     this.wF = new THREE.Group(); this.wF.position.copy(LF(FH)); this.lower.add(this.wF); add(wheel(true,style).build(), this.mTire, this.wF);
     // ---- 曲柄、踏板、鏈條 ----
     this.crank = new THREE.Group(); this.crank.position.copy(BB); g.add(this.crank); { const b = new Builder(), k = { color: 0x26282b, rough: .3, metal: .55 }; const r = 32 * .0127 / 2 / Math.PI; const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, q = r + (i & 1 ? .003 : -.0025); i ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(q, 0); } const h = new THREE.Path(); h.absarc(0, 0, r * .78, 0, 7, true); sh.holes.push(h); const G = new THREE.ExtrudeGeometry(sh, { depth: .0024, bevelEnabled: false }); G.rotateY(Math.PI / 2); G.translate(.044, 0, 0); b.add(G, { color: 0x55595c, rough: .3, metal: 1 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .6; b.tube(V(.045, 0, 0), V(.045, Math.cos(a) * r * .85, Math.sin(a) * r * .85), .009, .006, k, 8); } for (const s of [-1, 1]) { b.tube(V(s * .062, 0, 0), V(s * .072, -CR * s, 0), .0135, .0105, { ...k, sz: .8 }, 14); b.tube(V(s * .045, 0, 0), V(s * .07, 0, 0), .016, .016, k, 16); b.tube(V(s * .066, -CR * s, 0), V(s * .083, -CR * s, 0), .012, .012, k, 14); } add(b.build(), this.mPart, this.crank); }
     this.pedal = [-1, 1].map(s => { const G = new THREE.Group(); g.add(G); const b = new Builder(), k = { color: 0x3b3d3f, rough: .4, metal: .7 }; b.tube(V(-s * .035, 0, 0), V(s * .05, 0, 0), .0055, .0055, { color: ALU, rough: .3, metal: 1 }, 8); for (const z of [-.046, .046]) b.box(V(0, 0, z), V(.088, .013, .010), k); for (const x of [-.042, 0, .042]) b.box(V(x, 0, 0), V(.009, .013, .095), k); for (const x of [-.036, -.012, .012, .036]) for (const z of [-.046, .046]) b.tube(V(x, .006, z), V(x, .0105, z), .0018, .0018, { color: ALU, rough: .3, metal: 1 }, 5); add(b.build(), this.mPart, G); return G; });
     { const b = new Builder(); for (const s of [-1, 1]) b.rbox(V(s * .0024, 0, 0), V(.001, .0082, .0150), .0004, { color: 0x54575a, rough: .46, metal: 1 }); b.tube(V(-.003, 0, .006), V(.003, 0, .006), .0036, .0036, { color: 0x3e4144, rough: .5, metal: 1 }, 6); this.NCH = 116; this.chain = new THREE.InstancedMesh(b.build(), this.mPart, this.NCH); this.chain.frustumCulled = false; g.add(this.chain); this.meshes.push(this.chain); }
     // ================= 車手 =================
-    const C = { jacket: 0xb0502a, jacket2: 0x33393b, short: 0x2f353a, short2: 0x22272b, skin: 0xbd9076, sock: 0xc9c3b2, pack: 0x4c5641, pack2: 0x343b2f, pack3: 0x596449, strap: 0x343a2f };
-    { const b = new Builder(), q = this.gripL.reduce((a, c) => c.s < a.s ? c : a), o = road ? LF(this.clamp).add(V(-.13,.014,0)) : q.c.clone().addScaledVector(q.d, -q.s * q.s * .105).add(V(0, .012, -.004)); b.tube(o, o.clone().add(V(0, .016, 0)), .010, .008, { color: 0x1c1e20, rough: .5 }, 12); b.tube(o.clone().add(V(0, .016, 0)), o.clone().add(V(0, .021, 0)), .021, .021, { color: 0xb8bbbd, rough: .22, metal: 1 }, 26); b.ball(o.clone().add(V(0, .021, 0)), V(.0225, .0185, .0225), { color: city ? 0xcfd4d3 : 0xc79a3c, rough: .16, metal: 1 }, null, 28, 18); b.ball(o.clone().add(V(0, .0405, 0)), V(.0035, .003, .0035), { color: 0xead9a2, rough: .2, metal: 1 }, null, 10, 8); b.tube(o.clone().add(V(-.010, .012, .012)), o.clone().add(V(-.017, .013, .026)), .0030, .0050, { color: 0x1c1e20, rough: .5 }, 8); this.bellAt = o; add(b.build(), this.mPart, this.fork); }
+    const C = { style, cuff:city?1.46:road||style==='trail'?.89:0, jacket: city ? 0xe3d3b9 : road ? 0x4794aa : style === 'trail' ? 0x536250 : 0xb0502a, jacket2: city ? 0xbca98f : 0x33393b, short: city ? 0xc1986c : 0x2f353a, short2: city ? 0xb88f65 : 0x22272b, skin: style==='delivery'?0xbd9076:0xd19a77, sock: 0xc9c3b2, pack: 0x4c5641, pack2: 0x343b2f, pack3: 0x596449, strap: 0x343a2f };
+    { const b = new Builder(), q = this.gripL.reduce((a, c) => c.s < a.s ? c : a), o = road ? LF(this.clamp).add(V(-.15,.014,0)) : q.c.clone().addScaledVector(q.d, -q.s * q.s * .105).add(V(0, .012, -.004)); b.tube(o, o.clone().add(V(0, .016, 0)), .010, .008, { color: 0x1c1e20, rough: .5 }, 12); b.tube(o.clone().add(V(0, .016, 0)), o.clone().add(V(0, .021, 0)), .021, .021, { color: 0xb8bbbd, rough: .22, metal: 1 }, 26); b.ball(o.clone().add(V(0, .021, 0)), V(.0225, .0185, .0225), { color: city ? 0xcfd4d3 : 0xc79a3c, rough: .16, metal: 1 }, null, 28, 18); b.ball(o.clone().add(V(0, .0405, 0)), V(.0035, .003, .0035), { color: 0xead9a2, rough: .2, metal: 1 }, null, 10, 8); if(!road)b.tube(o.clone().add(V(-.010, .012, .012)), o.clone().add(V(-.017, .013, .026)), .0030, .0050, { color: 0x1c1e20, rough: .5 }, 8); this.bellAt = o; add(b.build(), this.mPart, this.fork); }
     this.bike = new Set(this.meshes); /* 只有車：交割台旁那輛舊車用同一套外形 */
     // 手套：固定在把手座標，永遠握著
-    this.gloves = this.gripL.map(({ s, c, d }) => { const b = new Builder(); b.add(gear.glove(s), { rough: .8, m: new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromUnitVectors(V(s, 0, 0), d), V(1, 1, 1)) }); return add(b.build(), solidMat({ cloth: .35 }), this.fork); });
-    { /* 按車鈴：左手拇指另外兩個姿勢，按的那一下快速換過去 */ const i = this.gripL.findIndex(q => q.s < 0), { s, c, d } = this.gripL[i], m = this.gloves[i]; this.thumb = { m, g: [m.geometry, ...[1, 2].map(k => { const b = new Builder(); b.add(gear.glove(s, k), { rough: .8, m: new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromUnitVectors(V(s, 0, 0), d), V(1, 1, 1)) }); return b.build(); })], t: 9, reach: 0 }; }
-    this.wristL = this.gripL.map(({ s, c }) => c.clone().add(V(-s * .004, .034, .060)));
+    const handPose=this.gripL.map(({s,c,d})=>{
+      const rotation=new THREE.Quaternion();
+      if(!road)rotation.setFromUnitVectors(V(s,0,0),d);
+      const matrix=new THREE.Matrix4().compose(c,rotation,V(1,1,1));
+      const hand=press=>{
+        const b=new Builder();
+        const g=gear.glove(s,press,style==='delivery'?false:style);
+        b.add(g,{rough:road||city?.58:.8,m:matrix});
+        const geo=b.build();
+        if(this.levers.length){
+          // 用握把局部座標分出食指，拇指按鈴的三種姿勢共用同一彎曲軸。
+          const p=g.attributes.position,weight=new Uint8Array(p.count);
+          for(let i=0;i<p.count;i++){
+            const z=p.getZ(i),x=p.getX(i)*s;
+            const w=road?smooth(-.038,-.062,z):smooth(-.032,-.052,z)*smooth(-.017,-.028,x);
+            weight[i]=Math.round(w*255);
+          }
+          geo.setAttribute('aCurl',new THREE.Uint8BufferAttribute(weight,1,true));
+          geo.setAttribute('aHand',p);
+        }
+        return geo;
+      };
+      const wrist=road||city?gear.gripWrist(s,style).applyQuaternion(rotation):V(-s*.004,.034,.060);
+      const lever=this.levers.find(q=>q.side===s);
+      if(lever){
+        lever.joint=(road?V(s*.030,.026,-.038):V(-s*.033,.018,-.040)).applyMatrix4(matrix);
+        lever.axis=V(1,0,0).applyQuaternion(rotation);
+        lever.curl=new THREE.Matrix4();
+        lever.turn=new THREE.Vector3();
+      }
+      return {hand,wrist:wrist.add(c),lever};
+    });
+    this.invFork=new THREE.Quaternion();
+    this.armAxis=road||city?[V(0,0,0),V(0,0,0)]:null;
+    this.gloves=handPose.map(({hand,lever,wrist},i)=>add(hand(0),solidMat({
+      cloth:road||city?0:.35,curl:lever?.curl,wrist,axis:this.armAxis?.[i]
+    }),this.fork));
+    const left=this.gripL.findIndex(q=>q.s<0),m=this.gloves[left];
+    this.thumb={m,g:[m.geometry,handPose[left].hand(1),handPose[left].hand(2)],t:9,reach:0};
+    this.wristL=handPose.map(p=>p.wrist);
+    if(road){
+      const b=new Builder(),handle={color:0x212327,rough:.46};
+      const end=this.gripL[left].c.clone().add(V(.056,.001,.025));
+      b.curve([this.bellAt.clone().add(V(-.010,.011,0)),this.bellAt.clone().add(V(-.024,.013,-.03)),end],.0035,handle,10,8);
+      b.rbox(end,V(.019,.007,.013),.003,handle);
+      add(b.build(),this.mPart,this.fork);
+    }
     // 鞋：跟著踏板
     this.shoe = [-1, 1].map(s => { const G = new THREE.Group(); g.add(G); add(gear.shoe(s), solidMat({ mud: .5, cloth: .3, deco: 3 }), G); return G; });
     // 頭與安全帽
@@ -119,6 +226,18 @@ export class Rig {
   // 第一人稱：藏起會擋住鏡頭的部分，留下手臂、手、腿與車
   setFirst(on, w = 0) { this.fp = on; this.fw = w; const all = !on || w > .5; this.head.visible = this.pack.visible = !on; this.body.core.visible = this.body.limb.visible = all; this.body.fp.visible = !all; this.body.u.uEye.value = on && all ? .25 : 0; /* 直視前方只畫手腳；轉頭低頭時畫整個身體，貼著眼睛的領口切掉 */ }
   ring() { this.thumb.t = 0; }
+  squeeze(front,rear,dt){
+    const ease=1-Math.exp(-18*dt);
+    for(const {side,mesh,road,bend,axis:hinge,joint,curl,turn} of this.levers){
+      const pressure=side>0?front:Math.max(front,rear);
+      const axis=road?'x':'y';
+      const target=pressure*(road?-.16:-side*.19);
+      mesh.rotation[axis]+=(target-mesh.rotation[axis])*ease;
+      const angle=mesh.rotation[axis];
+      curl.makeRotationAxis(hinge,angle*bend*(road?1:side));
+      curl.setPosition(turn.copy(joint).applyMatrix4(curl).negate().add(joint));
+    }
+  }
   update(p, dt, look = 0) {
     { const T = this.thumb, t = T.t += dt; T.m.geometry = T.g[p.crash ? 0 : t < .05 ? 1 : t < .20 ? 2 : t < .30 || T.reach ? 1 : 0]; }
     const s = this.st, g = this.root, k = (a, b, r) => damp(a, b, r, dt); // p：物理狀態
@@ -126,7 +245,15 @@ export class Rig {
     const swayT = p.stand > .8 && pedal ? Math.sin(p.crank) * .13 : 0; s.sway = k(s.sway, swayT, 14); const lean = p.lean + (p.roll || 0) + s.sway + p.whip * .7 + fall * 1.35 * side - (p.crash ? p.lieR || 0 : 0) - .15 * s.foot; const ql = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -lean), qw = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -p.whip * .55); g.quaternion.copy(qy).multiply(qx).multiply(qw).multiply(ql);
     const up = V(0, 1, 0).applyQuaternion(qy.clone().multiply(qx)); g.position.set(p.x, p.y + (p.crash ? (p.hopV || 0) + (p.lieY || 0) : 0), p.z).addScaledVector(up, -HC - WR); g.position.add(V(0, 1, 0).applyQuaternion(g.quaternion).multiplyScalar(WR));
     // 避震
-    const dF = clamp(p.cF, 0, .14) - SAG_F, dR = clamp(p.cR, 0, .13) - SAG_R; this.lower.position.copy(AX).multiplyScalar(dF / .914); const arm = .41; this.swing.rotation.x = -Math.asin(clamp(dR / arm, -.5, .5)); this.swing.updateMatrix(); this.fork.quaternion.setFromAxisAngle(AX, -p.steer); this.wF.rotation.x = -p.wheelF; this.wR.rotation.x = -p.wheelR;
+    const dF = clamp(p.cF, 0, .14) - SAG_F, dR = clamp(p.cR, 0, .13) - SAG_R; this.lower.position.copy(AX).multiplyScalar(dF / .914);
+    if(this.blades){
+      // 叉肩固定，將輪軸的位移依高度分配到前叉，與物理接地點保持一致。
+      const m=this.blades.matrix.elements;
+      m[5]=1+this.lower.position.y/(FH.y-CROWN.y);
+      m[6]=this.lower.position.z/(FH.y-CROWN.y);
+      this.blades.matrixWorldNeedsUpdate=true;
+    }
+    const arm = .41; this.swing.rotation.x = -Math.asin(clamp(dR / arm, -.5, .5)); this.swing.updateMatrix(); this.fork.quaternion.setFromAxisAngle(AX, -p.steer); this.wF.rotation.x = -p.wheelF; this.wR.rotation.x = -p.wheelR;
     { const rk = P(-.235, .640).sub(PIV).applyQuaternion(this.swing.quaternion).add(PIV), fx = P(.035, .515), d = rk.clone().sub(fx); this.shA.position.copy(fx); this.shA.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); this.shB.position.copy(rk); this.shB.quaternion.setFromUnitVectors(V(0, 1, 0), d.negate().normalize()); }
     // 滑行時踏板轉到水平
     /* 停車：右踏板停在前下方，膝蓋才不會頂到車頭；滑行壓彎：外側踏板踩到底 */ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); s.cro = k(s.cro || 0, pedal ? 0 : p.foot > .3 ? wrap(-1.12 - p.crank) : cut * wrap((p.lean > 0 ? Math.PI : 0) - p.crank), pedal ? 9 : 5); const cr = p.crank + s.cro; this.crank.rotation.x = -cr; const pd = [-1, 1].map((sd, i) => { const a = cr + (sd > 0 ? Math.PI : 0); const c = V(sd * .125, -Math.cos(a) * -CR, Math.sin(a) * CR * 1).add(BB); return c; });
@@ -139,12 +266,21 @@ export class Rig {
     /* 坐著踩時骨盆跟著腿左右起伏，上身輕輕往出力側帶 */ const rock = pedal * (1 - st); const TL = .50; let ang = lerp(.80, lerp(.88, .60, s.att), st) * (1 - s.foot) + 1.22 * s.foot - s.crouch * .30 - climb * .27 - p.tuck * .10 + Math.sin(this.time = (this.time || 0) + dt) * .008; const td = V(p.lean * lerp(.08, -.42, st) - s.sway * .3 + s.foot * .10 - rock * .014 * Math.sin(cr), Math.sin(ang), -Math.cos(ang)).normalize(); const neck = hip.clone().addScaledVector(td, TL); const sh0 = neck.clone().addScaledVector(td, -.045); const reach = sh0.distanceTo(gm), mx = .520; if (reach > mx) { const pull = gm.clone().sub(sh0).normalize().multiplyScalar(reach - mx); neck.add(pull); sh0.add(pull); hip.addScaledVector(pull, st * .5); }
     const yawT = -p.steer * .45, sd0 = V(Math.cos(yawT), -td.x, -Math.sin(yawT) * 1).normalize(), sdH = sd0.clone().add(V(0, -rock * .085 * Math.cos(cr), rock * .06 * Math.sin(cr))).normalize(), back = V(0, .7, .7).normalize(); const mid = hip.clone().lerp(neck, .5).add(back.multiplyScalar(.045 + s.crouch * .02)); J.hip = hip; J.mid = mid; J.neck = neck; J.sd = sd0;
     // 手臂
-    const shs = [-1, 1].map((sd, i) => sh0.clone().addScaledVector(sd0, sd * .166).add(V(0, -.012, 0))); if (this.fp) shs.forEach((s, i) => s.lerp(V((i ? 1 : -1) * .27, this.head.position.y - .27, .235), 1 - this.fw)); [0, 1].forEach(i => { const sd = i ? 1 : -1, e = V(0, 0, 0), pole = V(sd * lerp(.75, 1.05, Math.max(s.att, s.crouch)), -.66 + s.att * .10, .30) /* 手肘往外也往下，全朝外時從側面看會只剩一顆球 */; const kk = this.ik(shs[i], grips[i], .285, .262, pole, e); const n = grips[i].clone().sub(shs[i]).normalize().cross(kk).normalize(); J.sh[i] = shs[i]; J.el[i] = e; J.wr[i] = grips[i]; J.an[i] = n; });
+    const shs = [-1, 1].map((sd, i) => sh0.clone().addScaledVector(sd0, sd * .166).add(V(0, -.012, 0))); if (this.fp) shs.forEach((s, i) => s.lerp(V((i ? 1 : -1) * .27, this.head.position.y - .27 - (this.tourDrop || 0), .235 + (this.tourDrop || 0)), 1 - this.fw)); [0, 1].forEach(i => { const sd = i ? 1 : -1, e = V(0, 0, 0), pole = V(sd * lerp(.75, 1.05, Math.max(s.att, s.crouch)), -.66 + s.att * .10, .30) /* 手肘往外也往下，全朝外時從側面看會只剩一顆球 */; const kk = this.ik(shs[i], grips[i], .285, .262, pole, e); const n = grips[i].clone().sub(shs[i]).normalize().cross(kk).normalize(); J.sh[i] = shs[i]; J.el[i] = e; J.wr[i] = grips[i]; J.an[i] = n; });
     // 腳：踏板上，停車時單腳著地
     const gl = this.groundLocal, pw = s.pw = k(s.pw ?? pedal, pedal, 7); [0, 1].forEach(i => { const sd = i ? 1 : -1, ph = cr + (i ? Math.PI : 0); let ankP = lerp(.01, .10, pw) + lerp(.05, .20, pw) * Math.sin(ph - .6) - down * .24 - s.att * .05; /* 滑行與下坡壓腳跟，踩踏才勾腳尖 */ const pc = pd[i]; const G = this.pedal[i]; G.position.copy(pc); G.rotation.x = ankP * .6; const shoe = this.shoe[i]; const base = pc.clone().add(V(sd * .004, .031, .036)); let r = -ankP, fx = 0; if (i === 0 && s.foot > .01) { const f = smooth(0, 1, s.foot), pu = ((p.wheelR * WR / .467) % 1 + 1) % 1, pz = s.pad * (pu < .6 ? lerp(-.14, .14, pu / .6) : lerp(.14, -.14, smooth(.6, 1, pu))), py = s.pad * (pu < .6 ? 0 : Math.sin((pu - .6) / .4 * Math.PI) * .07), gp = V(-.315, .024 + py + (gl || 0), .04 + pz) /* 慢慢挪車時腳會一步一步撐 */.applyAxisAngle(V(0, 0, 1), lean).add(V(0, -WR, 0)); base.lerp(gp, f); base.y += Math.sin(f * Math.PI) * .05; r = lerp(r, 0, f); fx = f * .25; } shoe.position.copy(base); shoe.rotation.set(r, sd * -.10 + fx * .8, i === 0 ? lean * s.foot : 0); const ank = V(0, .066, .062).applyEuler(shoe.rotation).add(base); const hp = hip.clone().addScaledVector(sdH, sd * (.088 + .022 * s.foot)).add(V(0, -.055, -.005)); const kn = V(0, 0, 0), pole = V(sd * (.16 + p.lean * sd * .35 * (1 - pedal)) - fx * .6 + (i ? .62 * s.foot : 0), .35, -1); const kk = this.ik(hp, ank, .425, .415, pole, kn); const n = kk.clone().cross(ank.clone().sub(hp).normalize()).normalize(); J.hp[i] = hp; J.kn[i] = kn; J.ak[i] = ank; J.ln[i] = n.negate(); J.lf[i] = kk; });
     // 頭：看向前方與轉彎方向
     { const h = this.head; const hb = neck.clone().addScaledVector(td, .045).add(V(0, .055, -.012)); h.position.copy(hb); const lookYaw = clamp(-p.steer * .9 - p.lean * .55 - look, -1.1, 1.1); h.quaternion.setFromEuler(new THREE.Euler(clamp(-slope * .55 - .06 - s.crouch * .02, -.6, .5), lookYaw, p.lean * .62, 'YXZ')); const pk = this.pack, uu = neck.clone().sub(mid).normalize(), zz = sd0.clone().cross(uu).normalize(); pk.position.copy(mid).lerp(neck, .16).addScaledVector(zz, .098); pk.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(sd0, uu, zz)); }
     J.hb = this.head.position; J.hq = this.head.quaternion; { const n2 = J.hb.clone().add(V(0, .045, .016)); J.nk2 = n2; J.nk1 = neck.clone().add(n2.clone().sub(neck).normalize().multiplyScalar(.074)); } J.nk0 = 1; if (p.crash) { this.tb = 1; crashPose(this, p, J); const n2 = J.hb.clone().add(V(0, .045, .016).applyQuaternion(J.hq)); J.nk2 = n2; J.nk1 = J.neck.clone().add(n2.clone().sub(J.neck).normalize().multiplyScalar(.074)); } else if (this.tb) { this.tb = 0; for (const m of this.gloves) { m.position.set(0, 0, 0); m.quaternion.identity(); } } if (this.body) this.body.pose(J, sat(p.speed / 14));
+    // 轉向、站姿會改變手肘和握把的夾角。手腕的受光沿前臂走。
+    if(this.armAxis){
+      this.invFork.copy(this.fork.quaternion).invert();
+      for(let i=0;i<2;i++){
+        const axis=this.armAxis[i];
+        if(p.crash)axis.set(0,0,0);
+        else axis.subVectors(J.el[i],J.wr[i]).normalize().applyQuaternion(this.invFork);
+      }
+    }
     // 鏈條
     { const rS = 32 * .0127 / 2 / Math.PI, gT = [51, 45, 39, 33, 28, 24, 21, 18, 16, 14, 12, 10][p.gear], rG = gT * .0127 / 2 / Math.PI, hub = this.wR.position.clone().applyQuaternion(this.swing.quaternion).add(PIV), x0 = .045, x1 = .026 + p.gear * .0033; const A = BB, B = hub, pul = [B.clone().add(V(0, -.050 - .02, -.002)), B.clone().add(V(0, -.110 - .02, -.012))]; const path = []; const arc = (c, r, a0, a1, x, n) => { for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); path.push(V(x, c.y + Math.sin(a) * r, c.z + Math.cos(a) * r)); } }; arc(B, rG, Math.PI * .5, -.25 * Math.PI, x1, 12); path.push(V(x1, pul[0].y, pul[0].z - .021)); path.push(V(x1, pul[1].y + .01, pul[1].z + .021), V(x1, pul[1].y - .021, pul[1].z)); arc(A, rS, -Math.PI * .5, -Math.PI * 1.5, x0, 14); path.push(path[0].clone()); let L = 0; const ls = [0]; for (let i = 1; i < path.length; i++) { L += path[i].distanceTo(path[i - 1]); ls.push(L); } const stp = L / this.NCH, off = ((cr * rS) % stp + stp) % stp; let j = 1; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = V(1, 1, 1); for (let i = 0; i < this.NCH; i++) { const u = L - (i * stp + off) % L; j = 1; while (ls[j] < u && j < ls.length - 1) j++; const a = path[j - 1], b = path[j], t = (u - ls[j - 1]) / Math.max(1e-6, ls[j] - ls[j - 1]); const d = b.clone().sub(a).normalize(); q.setFromUnitVectors(V(0, 0, 1), d); m.compose(a.clone().lerp(b, t), q, e); this.chain.setMatrixAt(i, m); } this.chain.instanceMatrix.needsUpdate = true; }
     this.headPos = this.head.position; g.updateMatrixWorld(true);

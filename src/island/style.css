@@ -1,5 +1,5 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0c1116;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#f4f1e8}
-#view{position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh}
+#view{position:fixed;inset:0;display:block;width:100vw;height:100vh;height:100dvh;--ex-home:env(safe-area-inset-bottom,0px)}
 /* 載入畫面：標題就放在開場標題的位置，交接時字不會跳 */
 #boot{position:fixed;inset:0;z-index:5;background:#0c1116;transition:opacity 1.4s;pointer-events:none}#boot.off{opacity:0}#boot h1{position:absolute;left:6.5%;bottom:calc(11% + 32px);margin:0;font-weight:300;font-size:clamp(34px,5vw,68px);letter-spacing:.24em;animation:boot 1.6s ease-in-out infinite alternate}#boot p{position:absolute;left:6.5%;bottom:11%;margin:0 0 0 4px;font-size:14px;letter-spacing:.12em}#boot.off h1,#boot.bad h1{animation:none}@keyframes boot{from{opacity:.35}to{opacity:.9}}
 #ui{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 6px #0007,0 0 1px #0008;transition:opacity .4s}#ui.off{opacity:0}
@@ -59,6 +59,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0c1116;touch-action:n
   text-shadow:0 1px 4px #000,0 0 8px #000;color:#fff7e5
 }
 .letter-line.awakening:not(:empty) {top:9%;bottom:auto}
+#ui:has(.pads.show) .letter-line.awakening:not(:empty){
+  left:calc(50% - 34px);max-width:calc(100vw - 98px - env(safe-area-inset-right));
+  text-wrap:balance;top:max(9%,env(safe-area-inset-top))
+}
+@media(orientation:landscape) and (max-height:395px){
+  .pads .use{width:54px;height:54px;bottom:145px;right:max(24px,env(safe-area-inset-right))}
+  .pads .grab{width:72px;height:72px;bottom:59px}
+  .pads .jump{right:max(106px,calc(env(safe-area-inset-right) + 88px));bottom:48px}
+  #ui:has(.pads.show) .hint{bottom:52px;font-size:14px}
+}
+@media(orientation:landscape){
+  #ui:has(.pads.show .grab:not(.no)) .hint{
+    left:max(14px,env(safe-area-inset-left));
+    right:max(192px,calc(env(safe-area-inset-right) + 174px));
+    text-wrap:balance
+  }
+}
 .menu-on .letter-line {display:none}
 .toast.low {font-size:clamp(20px,7vw,58px);letter-spacing:.14em}
 @media(max-height:540px) {

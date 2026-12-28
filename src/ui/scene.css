@@ -120,7 +120,7 @@
 @media(orientation:landscape) and (max-height:520px) {
   .speech:has(~.skip.show) {
     left:max(14%,calc(var(--safe-l) + 9px));right:max(14%,calc(var(--safe-r) + 9px));
-    bottom:calc(var(--safe-b) + 22px);padding:12px 8px
+    bottom:calc(max(4.4vh,var(--safe-b) + 6px) + 40px);padding:12px 8px
   }
 }
 

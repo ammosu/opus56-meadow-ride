@@ -45,6 +45,7 @@ function readPage(data,n) {
 export class Records {
   constructor(g) {
     this.keep = g.story.keep && (!g.q.has('autoplay') || g.q.has('keep'));
+    this.progressUnsaved = false;
     const saved = this.keep && readStored(BOOK_KEY);
     const book = saved?.v === 1 ? saved : null;
     this.completed = book?.completed === true;
@@ -102,10 +103,12 @@ export class Records {
         extra.falls = this.falls ?? data.log?.[data.n]?.falls;
       value = { ...data, extra };
     }
+    this.progressUnsaved = true;
     try { localStorage.setItem(key,JSON.stringify(value)); } catch {
       if (value === data) return;
       try { localStorage.setItem(key,JSON.stringify(data)); } catch { return; }
     }
+    this.progressUnsaved = false;
     // 額度恢復時，先確認這趟能存，才補上剛才沒存到的收據。
     if (this.unsaved) this.write();
   }
@@ -130,5 +133,16 @@ export class Records {
   finish() {
     this.completed = true;
     this.write();
+    if (!this.keep) return false;
+    if (!this.unsaved) return true;
+    // 回放塞不下時，只在原簿上補通關記號，避免刪掉已存的收據。
+    try {
+      const raw = localStorage.getItem(BOOK_KEY);
+      const book = raw === null ? { v:1, pages:[] } : JSON.parse(raw);
+      if (book?.v !== 1) return false;
+      if (book.completed !== true)
+        localStorage.setItem(BOOK_KEY,JSON.stringify({ ...book, completed:true }));
+      return true;
+    } catch { return false; }
   }
 }

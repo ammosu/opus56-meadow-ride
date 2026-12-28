@@ -27,7 +27,19 @@ export class Tour {
       const last=this.metres;
       const prev=p.yaw;
       p.step(o);
-      if(p.crash)continue;
+      if(p.crash){
+        // 倒下時仍套用車道邊界。滑行結束後由原物理的扶車動作帶回路中央。
+        const s=clamp(-p.x,last,r.length),center=-r.bend(s);
+        const edge=r.width-.48;
+        p.x=-s;
+        p.z=clamp(p.z,center-edge,center+edge);
+        this.offset=this.lateral=0;
+        p.resume??={};
+        p.resume.x=-s;
+        p.resume.z=center;
+        p.resume.yaw=r.yaw(s);
+        continue;
+      }
       const s=clamp(-p.x,0,r.length);
       const v=Math.max(0,-p.vx);
       const edge=r.width-.48;

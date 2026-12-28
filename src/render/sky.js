@@ -15,12 +15,12 @@ const T_FS = ATM + /* glsl */`void main(){float H=sqrt(Rt*Rt-Rg*Rg),rho=H*vUv.y,
 vec3 o=vec3(0,r,0),v=vec3(sqrt(1.-mu*mu),mu,0),t=vec3(0);float L=raySph(o,v,Rt);for(int i=0;i<40;i++){vec3 p=o+v*L*(float(i)+.5)/40.;vec3 a,e;float m;med(length(p)-Rg,a,m,e);t+=e*L/40.;}oC=vec4(exp(-t),1.);}`;
 const M_FS = ATM + /* glsl */`uniform sampler2D tT;void main(){float mu=vUv.x*2.-1.,h=vUv.y*(Rt-Rg)*.98+.05;vec3 o=vec3(0,Rg+h,0),s=vec3(sqrt(1.-mu*mu),mu,0),L=vec3(0),F=vec3(0);
 for(int i=0;i<8;i++)for(int j=0;j<8;j++){float th=PI*(float(i)+.5)/8.*2.,ph=acos(1.-2.*(float(j)+.5)/8.);vec3 v=vec3(cos(th)*sin(ph),cos(ph),sin(th)*sin(ph));float tg=raySph(o,v,Rg),tt=raySph(o,v,Rt);bool g=tg>0.;float D=g?tg:tt;vec3 T=vec3(1),l=vec3(0),f=vec3(0);
-for(int k=0;k<16;k++){float t=D*(float(k)+.5)/16.;vec3 p=o+v*t;vec3 a,e;float m;med(length(p)-Rg,a,m,e);vec3 st=exp(-e*D/16.);float hs=length(p)-Rg,ms=dot(p,s)/length(p);vec3 up=normalize(p);float sh=raySph(p,s,Rg)>0.?0.:1.;vec3 S=(a+m)*(1./(4.*PI))*texture(tT,tUV(hs,ms)).rgb*sh;l+=T*(S-S*st)/e;f+=T*((a+m)-(a+m)*st)/e;T*=st;}
-if(g){vec3 p=o+v*D;float ms=dot(p,s)/length(p);l+=T*.25/PI*max(ms,0.)*texture(tT,tUV(0.,ms)).rgb;}L+=l/64.;F+=f/64.;}
+for(int k=0;k<16;k++){float t=D*(float(k)+.5)/16.;vec3 p=o+v*t;vec3 a,e;float m;med(length(p)-Rg,a,m,e);vec3 st=exp(-e*D/16.);float hs=length(p)-Rg,ms=dot(p,s)/length(p);vec3 up=normalize(p);float sh=raySph(p,s,Rg)>0.?0.:1.;vec3 S=(a+m)*(1./(4.*PI))*textureLod(tT,tUV(hs,ms),0.).rgb*sh;l+=T*(S-S*st)/e;f+=T*((a+m)-(a+m)*st)/e;T*=st;}
+if(g){vec3 p=o+v*D;float ms=dot(p,s)/length(p);l+=T*.25/PI*max(ms,0.)*textureLod(tT,tUV(0.,ms),0.).rgb;}L+=l/64.;F+=f/64.;}
 oC=vec4(L/(1.-F),1.);}`;
 const S_FS = ATM + /* glsl */`uniform sampler2D tT,tM;uniform vec3 uS,uM;uniform float uE,uEm,uTw;uniform vec3 uNightC;
 vec3 scat(vec3 o,vec3 v,vec3 s,float D,bool g){vec3 T=vec3(1),L=vec3(0);float c=dot(v,s),pr=3./(16.*PI)*(1.+c*c),G=.78,pm=3./(8.*PI)*(1.-G*G)*(1.+c*c)/((2.+G*G)*pow(1.+G*G-2.*G*c,1.5));float t0=0.;
-for(int k=0;k<36;k++){float t1=D*pow((float(k)+1.)/36.,1.7),t=mix(t0,t1,.4),dt=t1-t0;t0=t1;vec3 p=o+v*t;vec3 a,e;float m;med(max(length(p)-Rg,0.),a,m,e);vec3 st=exp(-e*dt);float h=length(p)-Rg,ms=dot(p,s)/length(p);float sh=raySph(p,s,Rg)>0.?0.:1.;vec3 tr=texture(tT,tUV(max(h,0.),ms)).rgb*sh,mm=texture(tM,vec2(ms*.5+.5,h/(Rt-Rg))).rgb;vec3 S=(a*pr+m*pm)*tr+(a+m)*mm;L+=T*(S-S*st)/e;T*=st;}return L;}
+for(int k=0;k<36;k++){float t1=D*pow((float(k)+1.)/36.,1.7),t=mix(t0,t1,.4),dt=t1-t0;t0=t1;vec3 p=o+v*t;vec3 a,e;float m;med(max(length(p)-Rg,0.),a,m,e);vec3 st=exp(-e*dt);float h=length(p)-Rg,ms=dot(p,s)/length(p);float sh=raySph(p,s,Rg)>0.?0.:1.;vec3 tr=textureLod(tT,tUV(max(h,0.),ms),0.).rgb*sh,mm=textureLod(tM,vec2(ms*.5+.5,h/(Rt-Rg)),0.).rgb;vec3 S=(a*pr+m*pm)*tr+(a+m)*mm;L+=T*(S-S*st)/e;T*=st;}return L;}
 void main(){float az=(vUv.x-.5)*2.*PI,q=vUv.y*2.-1.,el=sign(q)*q*q*PI*.5;vec3 v=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)),o=vec3(0,Rg+.12,0);float tg=raySph(o,v,Rg);bool g=tg>0.&&v.y<0.;float D=g?tg:raySph(o,v,Rt);
 vec3 c=scat(o,v,uS,D,g)*uE;if(uEm>0.)c+=scat(o,v,uM,D,g)*uEm;/* 藍調時刻：臭氧吸掉黃橙光，天頂轉深藍，地平線留住暖色 */c*=mix(vec3(1),vec3(.50,.84,1.34),uTw*smoothstep(.02,.42,v.y));c+=uNightC*(.55+.45*exp(-max(v.y,0.)*5.));oC=vec4(c,1.);}`;
 // 六方向輻照（平均輻亮度×PI/PI＝直接乘 albedo）
@@ -54,7 +54,26 @@ export class Sky {
        for(int k=0;k<2;k++){float S=k==0?64.:230.;vec2 q=uv*S;vec2 i=floor(q);vec4 h=h4(uvec2(ivec2(i)+4096*(f+1)+k*999));vec2 e=q-i-.15-.7*h.xy;float b=pow(h.z,k==0?90.:22.);float w=fwidth(q.x)*(k==0?.42+.55*b:.40)+.010;b*=k==0?3.6:.42;float tw=.8+.2*sin(uTime*(2.+5.*h.w)+h.x*40.);c+=b*tw*exp(-dot(e,e)/(w*w))*mix(vec3(1.,.82,.62),vec3(.7,.84,1.),h.w);}
        vec3 gn=normalize(vec3(.3,.55,.78));float g=dot(d,gn);float mw=exp(-g*g*16.);vec3 ga=normalize(cross(gn,vec3(0,0,1))),gb=cross(gn,ga);vec2 mu=vec2(atan(dot(d,gb),dot(d,ga)),g);float n=nzL(mu*vec2(.9,1.2),0.).r*.6+nzL(mu*3.1,0.).g*.4,dk=nzL(mu*2.1+.3,0.).r;c+=mw*(vec3(.34,.42,.66)*.10+vec3(.72,.55,.46)*.11*exp(-g*g*55.))*smoothstep(.25,.75,n)*(1.-.75*smoothstep(.5,.68,dk)*exp(-g*g*90.));return c;}
       void main(){vec3 d=normalize(vD);vec3 c=skyAt(normalize(vec3(d.x,max(d.y,.008),d.z)));/* 從島上往下看，遠山之間會露出地平線以下的天空：那裡是霧，不是深藍的地表 */float mu=dot(d,uTrueSun);float hz=smoothstep(-.012,.004,d.y);
-       c+=uSunDisc*(smoothstep(.99994,.999965,mu)+.0022*pow(max(mu,0.),1800.)+.0004*pow(max(mu,0.),160.))*hz;
+       #ifdef RIVER_SUNSET
+         float glow=smoothstep(.74,1.,mu);
+         c*=mix(vec3(1.04,.86,.76),vec3(.56,.31,.17),glow);
+         // 高空薄雲。沿視線求交，轉頭時留在原來的方向。遠處降低取樣頻率避免閃爍。
+         if(d.y>.012){
+           vec2 q=(d.xz*(6100.-uCam.y)/d.y+uCam.xz+uCloud.yz*2.)/48000.;
+           float lod=clamp(log2(.09/(d.y*d.y)),0.,5.);
+           vec2 warp=nzL(q*.92,lod).rg-.5;
+           vec2 p=q*vec2(1.6,.62)+warp*.15;
+           vec4 a=nzL(p,lod),b=nzL(p*2.9+.31,lod+1.5);
+           float f=a.r*.64+a.g*.16+b.g*.16+b.a*.04;
+           float veil=smoothstep(.45,.66,f)*smoothstep(.025,.14,d.y);
+           float edge=smoothstep(.45,.55,f)*(1.-smoothstep(.56,.71,f));
+           vec3 light=mix(vec3(.36,.24,.25),vec3(1.55,.72,.29),glow);
+           c=mix(c,light*(.66+.62*edge),veil*.58);
+         }
+         c+=uSunDisc*(smoothstep(.99979,.99985,mu)+.0009*pow(max(mu,0.),1800.))*hz;
+       #else
+         c+=uSunDisc*(smoothstep(.99994,.999965,mu)+.0022*pow(max(mu,0.),1800.)+.0004*pow(max(mu,0.),160.))*hz;
+       #endif
        if(uNight>.001){vec3 s=stars(d)*smoothstep(.30,1.,uNight)*smoothstep(.02,.45,d.y)*.13;float mm=dot(d,uMoonDir);float md=smoothstep(.99992,.99995,mm);vec3 mt=normalize(cross(uMoonDir,vec3(0,1,0)));vec2 mq=vec2(dot(d,mt),dot(d,cross(mt,uMoonDir)))*90.;float mr=.62+.5*nzL(mq*.14+.2,0.).r;float ph=smoothstep(-.35,.5,dot(normalize(vec3(mq,.6)),normalize(vec3(.75,.3,.6))));c+=s*(1.-md)+uNight*hz*(md*mr*ph*vec3(.95,.93,.86)*.55+vec3(.5,.6,.8)*(.012*pow(max(mm,0.),700.)+.004*pow(max(mm,0.),60.)));}
        oC=vec4(c,1.);}` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 900;

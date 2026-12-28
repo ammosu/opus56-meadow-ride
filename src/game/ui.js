@@ -1,5 +1,5 @@
 // 介面：騎乘時只在需要時顯示時間、車況和操作提示
-import { PLACES, TRIALS } from '../world/layout.js';
+import { PLACES, TRIALS, ROAM_STARTS } from '../world/layout.js';
 import { NUM } from './delivery.js';
 import { RideInfo } from '../ui/ride.js';
 import { PhotoBar } from '../ui/photo.js';
@@ -48,7 +48,7 @@ export class UI {
     const rows = this.nav;
     let [y, x] = this.at || [rows.length - 1, 0];
     if (dy) {
-      y = (y + dy + rows.length) % rows.length;
+      do y = (y + dy + rows.length) % rows.length; while (rows[y].every(b=>b.disabled));
       x = Math.max(0, rows[y].findIndex(b => b.classList.contains('on')));
     }
     const row = rows[y];
@@ -151,6 +151,7 @@ export class UI {
       g.saveTrip();
       location.assign('./rides.html?route=' + route);
     });
+    this.starts=this.row(rides,'換起點',ROAM_STARTS.map(p=>[p,p.name]),()=>null,p=>g.changeStart(p));
     this.row(audio, '聲音', [[true, '開'], [false, '關']], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); });
     const track = this.row(audio, '配樂', [[true, '開'], [false, '關']], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); });
     this.mute = h('small', 'mute', track, '聲音已關');
@@ -184,6 +185,8 @@ export class UI {
   }
   sync() {
     const g = this.g;
+    this.starts.hidden=g.mode!=='roam'||!!g.trial||g.story.on||g.state!=='ride';
+    for(const b of this.starts.querySelectorAll('button'))b.disabled=this.starts.hidden;
     for (const r of this.rows) {
       const c = r.cur();
       r.bs.forEach(b => {
@@ -220,7 +223,9 @@ export class UI {
     this.place.textContent = g.story.on ? `順風行　第${NUM[d.n]}趟　${d.good.name}`
       : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '全程騎行　' + duration(g.jn.t)
       : `自由探索　${g.stage} / ${PLACES.length}`;
-    this.acts[1].textContent = g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
+    if (g.story.on && !g.extras.rides.active && g.extras.records.progressUnsaved)
+      this.place.textContent = '進度未存，請重開選單再試';
+    this.acts[1].textContent = g.trial ? '退出計時找光' : g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
     this.acts[1].disabled = g.story.on && d.st === 'order';
     this.groups.scrollTop = 0;
     this.showControls();

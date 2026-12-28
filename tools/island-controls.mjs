@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {Input} from '../src/island/game/input.js';
+
+const win=new EventTarget(),el=new EventTarget();
+let pad,now=500;
+Object.assign(globalThis,{addEventListener:win.addEventListener.bind(win),innerWidth:390,innerHeight:844,
+  getComputedStyle:()=>({getPropertyValue:()=>''}),performance:{now:()=>now}});
+Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>[null,pad]}});
+const i=new Input(el);
+const touch=(type,y=530)=>el.dispatchEvent(Object.assign(new Event('touch'+type,{cancelable:true}),
+  {changedTouches:[{clientX:270,clientY:y,identifier:1}]}));
+const key=(code,repeat=false)=>win.dispatchEvent(Object.assign(new Event('keydown'),{code,repeat}));
+touch('start');
+assert(i.read().pedal&&!i.read().sprint);
+now+=1450;
+assert(i.read().sprint,'第一次觸控長按應能衝刺');
+touch('end');
+now+=5000;
+touch('start');
+assert(!i.read().sprint,'兩次長按之間不可沿用累積時間');
+touch('move',652);
+assert(i.read().brake&&!i.read().pedal);
+touch('cancel');
+key('KeyW');
+assert(i.read().pedal);
+win.dispatchEvent(new Event('blur'));
+key('KeyW',true);
+assert.equal(i.read().pedal,0,'切回分頁的自動重複按鍵不應重新踩踏');
+touch('start');touch('end');
+pad={connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
+pad.buttons[2]={pressed:true,value:1};
+assert(i.read().act&&i.take('KeyE')&&i.device==='pad');
+pad.connected=false;
+assert(!i.read().act&&i.device==='touch','拔掉手把時恢復觸控按鈕');
+pad.connected=true;
+pad.buttons[2]={pressed:false,value:0};
+i.read();
+pad.buttons[2]={pressed:true,value:1};
+assert(i.read().act&&i.take('KeyE'));
+console.log('第二章首次長按、短按、煞車、失焦、換回觸控通過');

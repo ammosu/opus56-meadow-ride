@@ -2,6 +2,13 @@
 export const SIZE = 4096, N = 2048, CELL = 2;            // 主地圖
 export const FAR_SIZE = 40960, FAR_N = 512, FAR_CELL = 80; // 遠景地圖
 export const START = { x: 280, z: 740, yaw: 0 };              // yaw 0 = 面向 -z（北）
+// 自由探索可換的出發點，和七道光的收集紀錄分開。
+export const ROAM_STARTS = [
+  {...START,name:'草原稜線'},
+  {x:-953,z:808.5,yaw:5.515,name:'松林坡'},
+  {x:-1173,z:1065,yaw:.15,name:'山腳牧地'}
+];
+export const placeEntry=({x,z})=>({x:x+30,z:z+55,yaw:-.5});
 export const PLACES = [
   { id: 'flowers', name: '花海', x: -430, z: 290, r: 230 },
   { id: 'tree', name: '孤樹丘', x: 390, z: 210, r: 150 },

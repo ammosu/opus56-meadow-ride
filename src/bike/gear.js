@@ -6,13 +6,58 @@ import { sat, lerp, smooth, gnoise } from '../core/noise.js';
 const memo = {}; const once = (k, f) => memo[k] ||= f();
 const geo = (f, lo, hi, h, col, af) => { const g = toGeo(nets(f, V(...lo), V(...hi), h)); if (col) { const p = g.attributes.position, m = g.attributes.normal, c = [], C = {}; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = col(x, y, z), o = af ? occ(af, x, y, z, m.getX(i), m.getY(i), m.getZ(i)) : 1; const k = C[q] ||= new THREE.Color(q); c.push(k.r * o, k.g * o, k.b * o); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); } return g; };
 // 握把座標：x 沿把手向外、y 上、z 朝騎士；四指繞過把手，食指搭在煞車拉桿上
-export const glove = (s, th01 = 0) => once('glove' + s + th01, () => { /* th01：拇指伸過去按車鈴，0 握著、1 半路、2 按到 */
-  const P = (x, y, z) => V(s * x, y, z), W = P(-.004, .036, .062); let parts = [];
+// 變把沿前後方向延伸，手腕要往下彎握位收，手掌仍包住煞把。
+export const gripWrist=(s,style)=>style==='road'?V(s*.024,.026,.062):V(-s*.004,.036,.062);
+// 公路車握變把時虎口朝前。以變把中點為原點，座標軸與前叉平行。
+// 掌骨從腕側散開，食指繞到拉桿前面，其餘三指往把帶底下收。
+function hoodHand(side,press){
+  const p=(x,y,z)=>V(x*side*.001,y*.001,z*.001);
+  const wrist=gripWrist(side,'road');
+  const bones=[cap(wrist,p(12,33,18),.023,.020),
+    cap(p(-10,29,16),p(22,32,-17),.015,.016)];
+  const fingers=[
+    [[30,26,-38],[31,5,-66],[13,-14,-89],[-6,-20,-97]],
+    [[34,22,-16],[33,-6,-25],[20,-25,-25],[3,-30,-21]],
+    [[35,16,5],[33,-13,2],[18,-31,2],[1,-34,6]],
+    [[33,9,26],[31,-14,27],[19,-30,27],[7,-35,28]]
+  ].map((path,i)=>{
+    const [a,b,c,d]=path.map(v=>p(...v)), r=[.010,.0103,.0098,.0087][i];
+    bones.push(cap(p(13,32,28+i*6),a,.016,r*1.23));
+    return [cap(a,b,r*1.08,r),cap(b,c,r,r*.94),cap(c,d,r*.94,r*.85)];
+  });
+  const [base,mid,tip]=[
+    [[-25,21,1],[-32,6,-15],[-30,-10,-22]],
+    [[-26,21,9],[-40,13,3],[-48,2,1]],
+    [[-27,22,16],[-44,15,21],[-56,8,25]]
+  ][press].map(v=>p(...v));
+  bones.push(cap(p(-4,31,27),base,.017,.013),cap(base,mid,.013,.011),cap(mid,tip,.011,.0095));
+  const shape=(x,y,z)=>{
+    let hand=1, digits=1;
+    for(const bone of bones)hand=smin(hand,bone(x,y,z),.009);
+    for(const [a,b,c] of fingers){
+      const finger=smin(smin(a(x,y,z),b(x,y,z),.004),c(x,y,z),.004);
+      digits=Math.min(digits,finger);
+    }
+    return smin(hand,digits,.006);
+  };
+  return geo(shape,[-.075,-.053,-.113],[.075,.070,.096],.003,
+    (x,y,z)=>y<-.01?0xbf8260:0xd19a77,shape);
+}
+export const glove = (s, th01 = 0, style = false) => once('glove' + s + th01 + style, () => {
+  const bare=style==='trail'?false:style; /* th01：拇指伸過去按車鈴，0 握著、1 半路、2 按到 */
+  if(bare==='road')return hoodHand(s,th01);
+  const P = (x, y, z) => V(s * x, y, z), W = gripWrist(s,bare);
   const fx = [.031, .0105, -.0105, -.0315], fr = [.0092, .0102, .0104, .0100];
-  const fingers = fx.map((x, i) => { const r = fr[i], idx = i === 3; const a = P(x, .027, -.013), b = idx ? P(x - .002, .018, -.040) : P(x, .013, -.0325), c = idx ? P(x - .003, -.004, -.060) : P(x, -.013, -.0300), d = idx ? P(x - .003, -.016, -.056) : P(x, -.0255, -.010); const f = [cap(a, b, r * 1.08, r), cap(b, c, r, r * .95), cap(c, d, r * .95, r * .86)]; return (X, Y, Z) => smin(smin(f[0](X, Y, Z), f[1](X, Y, Z), .004), f[2](X, Y, Z), .004); });
-  const meta = fx.map((x, i) => cap(P(x * .55 - .002, .032, .050), P(x, .0265, -.010), .0150, .0128)), kn = fx.map((x, i) => ell(P(x, .0315, -.012), V(.0088, .0062, .0105))), palm = cap(P(-.028, .016, .024), P(.026, .015, .022), .0135, .0125), wr = cap(P(-.003, .034, .046), W.clone().add(P(0, .012, .022)), .0265, .0290), tj = [[[-.047, .006, .014], [-.044, -.014, -.006], [-.026, -.0245, -.018]], [[-.055, .021, .026], [-.070, .023, .012], [-.079, .024, .002]], [[-.057, .025, .029], [-.075, .024, .020], [-.0905, .0215, .013]]][th01].map(q => P(...q)), th = [cap(P(-.030, .022, .036), tj[0], .0145, .0120), cap(tj[0], tj[1], .0118, .0108), cap(tj[1], tj[2], .0106, .0092)];
-  const f = (x, y, z) => { let h = wr(x, y, z); for (const m of meta) h = smin(h, m(x, y, z), .010); h = smin(h, palm(x, y, z), .014); let t = smin(smin(th[0](x, y, z), th[1](x, y, z), .008), th[2](x, y, z), .005); h = smin(h, t, .014); let g = 9; for (const q of fingers) g = Math.min(g, q(x, y, z)); h = smin(h, g, .007); for (const k of kn) h = smin(h, k(x, y, z), .003); return h; };
-  return geo(f, [th01 && s > 0 ? -.110 : -.085, -.055, -.085], [th01 && s < 0 ? .110 : .085, .085, .125], .0030, (x, y, z) => kn.some(k => k(x, y, z) < .0012) ? 0x5e5346 : z > .068 ? 0x4b4a45 : 0x24272b, f); });
+  const fingers = fx.map((x, i) => { const r = fr[i], idx = i === 3; const a = P(x, .027, -.013), b = idx ? P(x - .002, .018, -.040) : P(x, .013, -.0325), c = idx && style ? P(x - .003, -.006, -.072) : idx ? P(x - .003, -.004, -.060) : P(x, -.013, -.0300), d = idx && style ? P(x - .003, -.022, -.0825) : idx ? P(x - .003, -.016, -.056) : P(x, -.0255, -.010); const f = [cap(a, b, r * 1.08, r), cap(b, c, r, r * .95), cap(c, d, r * .95, r * .86)]; return (X, Y, Z) => smin(smin(f[0](X, Y, Z), f[1](X, Y, Z), .004), f[2](X, Y, Z), .004); });
+  const meta = fx.map((x, i) => cap(P(x * .55 - (bare==='road'?.021:.002), .032, .050), P(x, .0265, -.010), .0150, .0128)), kn = fx.map((x, i) => ell(P(x, .0315, -.012), V(.0088, .0062, .0105))), palm = cap(P(-.028, .016, .024), P(.026, .015, .022), .0135, .0125), wr = bare ? cap(P(bare==='road'?-.019:-.003,.032,.043), W,.024,.022) : cap(P(-.003, .034, .046), W.clone().add(P(0, .012, .022)), .0265, .0290), tj = [[[-.047, .006, .014], [-.044, -.014, -.006], [-.026, -.0245, -.018]], [[-.055, .021, .026], [-.070, .023, .012], [-.079, .024, .002]], [[-.057, .025, .029], [-.075, .024, .020], [-.0905, .0215, .013]]][th01].map(q => P(...q)), th = [cap(P(-.030, .022, .036), tj[0], .0145, .0120), cap(tj[0], tj[1], .0118, .0108), cap(tj[1], tj[2], .0106, .0092)];
+  const f = (x, y, z) => { let h = wr(x, y, z); for (const m of meta) h = smin(h, m(x, y, z), .010); h = smin(h, palm(x, y, z), .014); let t = smin(smin(th[0](x, y, z), th[1](x, y, z), .008), th[2](x, y, z), .005); h = smin(h, t, .014); let g = 9; for (const q of fingers) g = Math.min(g, q(x, y, z)); h = smin(h, g, .007); for (const k of kn) h = smin(h, k(x, y, z), .003);
+    if(style==='trail'){
+      const cuff=z+.32*(y-.048);
+      h-=.002*smooth(.061,.065,cuff)*smooth(.089,.085,cuff);
+      h=smax(h,cuff-.094,.006);
+    }
+    return h; };
+  return geo(f, [th01 && s > 0 ? -.110 : -.085, -.055, -.094], [th01 && s < 0 ? .110 : .085, .085, .125], .0030, (x, y, z) => bare ? (y<0 ? 0xbf8260 : 0xd19a77) : style==='trail' ? (z>.058?0x363a40:0x303339) : kn.some(k => k(x, y, z) < .0012) ? 0x5e5346 : z > .068 ? 0x4b4a45 : 0x24272b, f); });
 // 鞋：原點在踏板接觸面上方，腳尖朝 -z
 export const shoe = s => once('shoe' + s, () => {
   const out = z => s * .007 * smooth(.02, -.13, z), hw = z => lerp(.0335, .0475, smooth(.05, -.075, z)) * Math.sqrt(sat(1 - (Math.max(0, -z - .105) / .066) ** 2)) * Math.sqrt(sat(1 - (Math.max(0, z - .070) / .042) ** 2));

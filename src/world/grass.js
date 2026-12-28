@@ -11,6 +11,7 @@ function bladeGeo(seg, per = BL) { // 一層的合併幾何：position = (側向
 }
 const VS = /* glsl */`
 in vec4 iT;uniform float uTile,uDens,uFade0,uFade1,uIn0,uIn1,uMaxL,uPxA,uNR;
+uniform vec3 uGrazed[3];
 out vec3 vW,vN,vTan;out vec4 vC;out vec4 vA;out vec3 vAmb;flat out vec4 vR;out vec3 vCol2;
 float densAt(float d){return uDens*pow(min(1.,uNR/max(d,.01)),1.28);}
 void main(){
@@ -26,6 +27,19 @@ void main(){
  vec3 spc=species(p);float cs=smoothstep(.10,.42,cv.b);float H=cv.b*mix(.99,.62+.75*ch.z,cs)*mix(.26,1.24,pow(r2.x,.85))*mix(1.,.20,path)*(1.+.18*spc.y-.12*spc.x);H*=.62+.78*tk;H=max(H,.045);float bare=0.;if(cv.r<.135){/* 草徑：踩倒的短草，一叢一叢，露土處不長 */float pk=1.-smoothstep(.065,.135,cv.r);bare=bareK(p,cv.r*12.,0.);H=mix(H,(.040+.085*r2.x*r2.x)*(.65+1.25*smoothstep(.50,.68,nzL(p/2.3+.2,0.).r))*mix(1.,.55,smoothstep(8.,45.,dist)),pk);}float ru=rush(p,cv);if(ru>0.)ru*=1.-smoothstep(.05,.36,wkp);/* 騎過的地方莎草也倒了 */H=mix(H,max(H*1.1,.56+.46*r2.x),ru);if(ru>0.){vec4 rc=rushCol(p,cv);rc.rgb=mix(rc.rgb,mix(vec3(.125,.100,.050),vec3(.075,.105,.036),rc.w),step(.78,r2.y)*.8);col=mix(col,rc.rgb,ru*.90);dry=mix(dry,rc.w,ru);}
  /* 前晚多下雨，山上草尖還有水，長得高一些。按實際山坡位置漸變，不影響島面。 */
  H*=1.+.17*uDew*smoothstep(510.,900.,p.y)*(1.-path);
+ // 放牧地有長短不一的草斑，沿用草叢雜訊打散邊界。
+ if(dist<105.){
+   float cropped=0.;
+   for(int i=0;i<3;i++){
+     vec3 field=uGrazed[i];
+     float r=field.z;
+     if(r>0.){
+       vec2 v=p-field.xy;
+       cropped=max(cropped,1.-smoothstep(.32,1.55,dot(v,v)/(r*r)+(r8-.5)*.9));
+     }
+   }
+   H*=1.-cropped*(.76-.23*tk)*(1.-smoothstep(60.,105.,dist));
+ }
  float kind=r2.y;float stalk=step(.965-.05*spc.y,kind)*(1.-path)*step(.22,cv.b)*step(20.+14.*r2.w,dist);float weed=step(kind,.045)*(1.-path);H*=1.+stalk*.55;H*=1.-weed*.35;H*=1.+.45*smoothstep(320.,800.,dist);
  vec3 N0=groundN(p);keep*=smoothstep(.30,.85,dist);vec3 zone=groundZone(p);float wd=zone.x+(tk-.5)*2.6+(r2.x-.5)*.7;if((wd<.60&&r2.y<.94)||zone.x<.0)keep=0.;H*=mix(.40,1.,smoothstep(.7,3.4,wd));if(rockK(p,1.-N0.y-.2*(1.-smoothstep(3.,6.,zone.x)),dist)>.10+.55*r2.w*r2.w||bare>.12+.75*r2.w)keep=0.;
  if(keep<=0.){gl_Position=vec4(2,2,2,1);return;}

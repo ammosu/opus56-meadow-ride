@@ -3,6 +3,7 @@ import { PAD } from '../game/delivery.js';
 import { RAMP } from '../world/skyway.js';
 import { reverse } from '../game/extras/guide.js';
 import { condition } from './format.js';
+import { SurfaceNotice } from './surface.js';
 
 function bearing(p, x, z) {
   const a = Math.atan2(x - p.x, p.z - z) - p.yaw;
@@ -13,7 +14,12 @@ function bearing(p, x, z) {
   return (turn < 0 ? '左' : '右') + (s < 1.15 ? '前方' : s < 2 ? '邊' : '後方');
 }
 
+const damageLabels=new Map([
+  ['顛簸','路面顛簸'],['擦撞','擦撞'],['落地','落地太重'],['摔車','摔車']
+]);
+
 export class RideInfo {
+  surface = new SurfaceNotice();
   constructor(root, h) {
     this.root = root;
     const stack = h('div', 'load-info', root);
@@ -23,8 +29,9 @@ export class RideInfo {
     this.reset();
   }
   reset() {
+    this.surface.clear();
     this.damage = this.hurt = this.hold = this.idle = this.elapsed = 0;
-    this.risk = this.stage = '';
+    this.risk = this.stage = this.cause = '';
   }
   // 只有靠近石桌和放好貨尚未出線時才佔用教學的位置。煞停後要先放開才能倒退。
   table(p, d, device) {
@@ -61,7 +68,10 @@ export class RideInfo {
   }
   // 持續的顛簸共用一條提醒。嚴重時立即顯示，放鬆後等輪胎抓穩再收掉。
   warning(p, d, dt) {
-    if (d && d.dmg > this.damage + .0001) this.hurt = 2.6;
+    if (d && d.dmg > this.damage + .0001) {
+      this.hurt = 2.6;
+      this.cause=damageLabels.get(d.hits?.at(-1)?.[1])||'';
+    }
     if (d) this.damage = d.dmg;
     this.hurt = Math.max(0, this.hurt - dt);
     if (p.crash) { this.risk = ''; this.hold = 0; }
@@ -77,7 +87,7 @@ export class RideInfo {
     }
     // 先讓人讀完提醒。連續顛簸期間不反覆插入舊數字，等穩下來一次顯示最新值。
     if (this.risk) return this.risk;
-    if (d && this.hurt > 0) return '貨物完好 ' + condition(1 - d.dmg);
+    if (d && this.hurt > 0) return (this.cause ? this.cause+'，' : '')+'貨物完好 '+condition(1-d.dmg);
     return '';
   }
   update(g, dt, visible) {
@@ -91,6 +101,9 @@ export class RideInfo {
     let msg = '', time = '';
     if (visible && (!d || carrying)) {
       msg = this.warning(p, carrying ? d : null, dt);
+      if (carrying && !d.job && g.jn.st === 'down' && !g.ui.immediate && !msg && left > 10)
+        msg = this.surface.read(g.data,p,dt,g.jn,d);
+      else this.surface.hold = 0;
       if (!p.crash && left <= 45 && left > -3)
         time = left <= 0 ? '約定時間到了' : '還有 ' + Math.ceil(left) + ' 秒';
     }
@@ -100,7 +113,7 @@ export class RideInfo {
     if (msg !== this.msg) {
       this.msg = msg; this.notice.classList.toggle('show', !!msg);
       if (msg) this.notice.textContent = msg;
-      this.notice.classList.toggle('damage', msg !== this.risk);
+      this.notice.classList.toggle('damage', msg !== this.risk && msg !== this.surface.text);
     }
     if (time !== this.time) {
       this.time = time; this.clock.classList.toggle('show', !!time);

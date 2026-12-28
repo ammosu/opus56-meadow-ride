@@ -1,5 +1,5 @@
 // 高度與覆蓋資料：物理、草、樹、地形網格都從這裡取。瀏覽器與 Node 共用，不依賴 three。
-import { hillsideTrees } from './hillside.js';
+import { hillsideTrees, PointGrid } from './hillside.js';
 import { SIZE, N, CELL, FAR_SIZE, FAR_N, FAR_CELL, DRIFTS, PLACES, TRIALS, START } from './layout.js';
 import { gnoise, smooth } from '../core/noise.js';
 import { makeStrata, strata } from './crags.js';
@@ -45,8 +45,10 @@ export class TerrainData {
     const shrubs = this.makeShrubs();
     const grove = hillsideTrees(this);
     this.world = { ...world, trees: world.trees.concat(grove) };
-    for (const [x,z,size] of grove) add(x,z,.26*size+.05,5,'tree');
-    this.shrubs = shrubs.filter(([x,z]) => !grove.some(([a,b]) => (x-a)**2+(z-b)**2<5.5**2)); for (const s of this.shrubs) add(s[0], s[1], .95 * s[2], 1.9 * s[2], 'bush');
+    for (const [x,z,size,kind] of grove) add(x,z,.26*size+.05,kind===2?9*size:5,'tree');
+    const canopy=new PointGrid(grove,8);
+    this.shrubs=shrubs.filter(([x,z])=>!canopy.near(x,z,5.5));
+    for (const s of this.shrubs) add(s[0], s[1], .95 * s[2], 1.9 * s[2], 'bush');
   }
   // 草徑的細貼圖（.75 公尺一格）：r 離草徑中心幾公尺（×32），g 寬度倍率（×64），b 離捷徑幾公尺（×32）。先用樣條細分，髮夾彎才圓
   // 換路：同一塊記憶體重畫，物理與畫面一起變

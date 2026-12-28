@@ -18,13 +18,23 @@
     <button id="menu">暫停<span> · Esc</span></button>
   </div>
 </header>
+<button id="bell" type="button" aria-label="按車鈴" title="按車鈴">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 15h16a8 8 0 0 0-16 0ZM3 18h18M12 7V4m-1 0h2M5 11 2 9m8 9v2h4v-2"/>
+  </svg>
+</button>
+<button id="look" type="button" aria-label="拖曳環顧，輕點看向前方" title="拖曳環顧，輕點看向前方">
+  <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <path d="M2 12Q12-2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3.1"/>
+  </svg>
+</button>
 <main>
   <div class="kicker">草原騎行　 /　 風景騎行</div>
   <h1>風景騎行</h1>
   <div id="meta"></div>
   <div id="routes" class="options" aria-label="路線"></div>
   <div id="bikes" class="options" aria-label="車款"></div>
-  <p id="hint">W 踩踏　A D 左右移動　S 煞車　Shift 衝刺<br>單車會自動過彎。C 換視角，F 按鈴，H 隱藏介面。</p>
+  <p id="hint">按住 W 或 ↑ 踩踏，加按 Shift 衝刺。A、D 左右移動，S 或 ↓ 煞車。單車會自動過彎。<br>放開空白鍵起跳，C 換視角，F 按鈴，H 切換介面。拖曳滑鼠環顧，按 Home 看向前方。</p>
   <button id="go" disabled>正在準備路線…</button>
 </main>
 <dialog id="change" aria-labelledby="destination" aria-describedby="loss">
@@ -36,8 +46,8 @@
   </form>
 </dialog>
 <footer hidden>
-  <div><strong id="speed">0</strong> km/h</div>
-  <div id="progress"><span></span><progress value="0" max="1"></progress></div>
+  <div><strong id="speed">0</strong> km/h <span id="effort"></span></div>
+  <div id="progress"><span></span><progress value="0" max="1" aria-label="路線進度"></progress></div>
 </footer>
 <script type="module" src="./src/scenic/main.js"></script>
 </body>

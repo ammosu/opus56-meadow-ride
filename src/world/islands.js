@@ -1,3 +1,4 @@
+import {islandShadow} from '../render/island-shadow.js';
 // 漂浮島群。共用的工程邏輯：
 //   一整片高原被「承環」托住——承環是水平的超導環，靠地磁產生浮力；肋骨把環的力傳到高原底盤；
 //   龍骨艙往下垂，重心低才不會翻；核心在龍骨縫裡，熱從最下層的散熱鰭排出；承環外緣是停泊灣，維修艇由此進出。
@@ -136,13 +137,7 @@ function make(I) {
 const VS = /* glsl */`in vec3 color;in vec4 aK;out vec3 vW,vN,vC,vL;out vec4 vK;void main(){vec3 q=position;vec4 k=aK;if(k.x>9.5){k.x-=10.;q.y+=k.w*.42*(1.-cos(uTime*.022*(1.+.35*sin(k.w))+k.w));k.w=.9;}vec4 w=modelMatrix*vec4(q,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;vC=color;vK=k;vL=q;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS = /* glsl */`in vec3 vW,vN,vC,vL;in vec4 vK;uniform vec3 uC0;uniform vec4 uDim;uniform vec4 uSt;uniform float uYaw,uSeed,uIsQ;uniform mat4 uIsM;uniform vec4 uIsT;uniform vec2 uIsT2;uniform highp sampler2DShadow tIsl;
 // 島自己的陰影圖：環、桁架、岩裙、山峰互相投影。uIsT＝圖集裡的位置與大小，uIsQ＝一格幾公尺（0 表示關閉）
-float isl(vec3 p,vec3 n,float dist){vec4 q=uIsM*vec4(p+n*uIsQ*2.2+uSunDir*uIsQ*1.5,1.);vec2 u=q.xy*.5+.5;if(any(lessThan(u,vec2(.004)))||any(greaterThan(u,vec2(.996))))return 1.;float r=max(1.1*uIsQ,dist*.0007)/uIsQ*uIsT.w,s=0.;u=uIsT.xy+u*uIsT2;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)s+=texture(tIsl,vec3(u+vec2(x,y)*r*vec2(1.,4./3.),
-#ifdef REVZ
-q.z
-#else
-q.z*.5+.5
-#endif
-));return s/9.;}
+${islandShadow}
 // 岩壁高度場：大裂隙、柱、碎面、層理；法線在貼圖空間取差分，避免 2×2 像素方塊
 vec4 rockF(vec2 u){float wv=(nz(vec2(u.x/1700.,u.y/1300.)).r-.5)*70.;float px=u.x+wv;float st=nz(vec2(u.x/2600.,(u.y+wv*.6)/170.)).r,c1=nz(vec2(px/420.,u.y/1300.)).g,c2=nz(vec2(px/130.+.3,u.y/420.)).r,c3=nz(vec2(px/46.,u.y/95.)).a;return vec4(c1,c2,c3,st);}
 vec4 rockB(vec2 q){return vec4(nz(q/520.+.13).g,nz(q/150.).r,nz(q/52.).a,.35+.3*nz(q/900.).r);}

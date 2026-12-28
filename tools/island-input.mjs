@@ -1,0 +1,127 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+
+// 使用全新的瀏覽器內容，僅在測試頁提供已通關第一章的記錄。
+const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--mute-audio']});
+try{
+  const p=await browser.newPage({hasTouch:true,viewport:{width:390,height:844}});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await p.addInitScript(()=>localStorage.setItem('ride.book',JSON.stringify({v:1,completed:true})));
+  await p.goto(new URL('chapter2.html?manual=1&q=low',process.env.BASE_URL||'http://127.0.0.1:5199/').href);
+  await p.waitForFunction(()=>window.__game?.ready,null,{timeout:120000});
+  await p.evaluate(()=>{const g=__game.game;g.begin();g.input.device='touch';g.update(.016);g.draw(.016)});
+  const cdp=await p.context().newCDPSession(p);
+  const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:points.map(([x,y],id)=>({x,y,id}))});
+  const read=()=>p.evaluate(()=>({...__game.game.input.read()}));
+  await touch('Start',[260,550]);
+  const initial=await read();
+  assert(initial.pedal&&!initial.sprint);
+  await p.waitForFunction(()=>__game.game.input.read().sprint,null,{timeout:4000});
+  await touch('End');
+  assert(!(await read()).sprint);
+  console.log('第一次按住右側可衝刺，放開會停止');
+  await touch('Start',[68,473],[248,797]);
+  await touch('Move',[129,473],[248,837]);
+  const braking=await read();
+  console.log('雙指底邊',braking.steer,braking.pedal,braking.brake);
+  await touch('Cancel');
+  const after=await read();
+  assert(!after.steer&&!after.brake&&!after.pedal);
+  await p.keyboard.down('w');
+  assert.equal((await read()).pedal,1);
+  await p.keyboard.up('w');
+  await p.keyboard.press('e');
+  const step=frames=>p.evaluate(frames=>{
+    const g=__game.game;
+    for(let i=0;i<frames;i++)g.update(1/60);
+    g.draw(1/60);
+    return {off:g.quest.off,mode:g.quest.man.mode};
+  },frames);
+  const dismounted=await step(90);
+  console.log('E 下車',dismounted);
+  assert(dismounted.off);
+  await touch('Start',[40,514]);
+  await touch('End');
+  await step(2);
+  const grab=p.locator('.pads .grab');
+  await grab.tap();
+  const grabTap=await p.evaluate(()=>{
+    const g=__game.game;
+    return g.quest.touchGrab(g.input,{}).grab;
+  });
+  const crashButton=await p.evaluate(()=>{
+    const g=__game.game;
+    g.phys.crash=1;g.ui.padsUpd(g,true);
+    const visible=!g.ui.pd.act.classList.contains('no');
+    g.phys.crash=0;g.ui.padsUpd(g,true);
+    return visible;
+  });
+  console.log('點抓',grabTap,'摔車時上車鍵',crashButton);
+  await p.screenshot({path:'out/island-foot.jpg',quality:90});
+  const overlap=[];
+  for(const [width,height] of [[320,480],[390,844],[768,1024],[568,320],[640,360],[844,390],[850,400],[900,450],[1024,768],[1366,768]]){
+    await p.setViewportSize({width,height});
+    const bad=await p.evaluate(()=>{
+      const items=[...document.querySelectorAll('.pads.show button:not(.no),.letter-line:not(:empty),.hint.show,.mbtn')];
+      const issues=[];
+      items.forEach((a,i)=>{
+        const r=a.getBoundingClientRect();
+        if(!r.width)return;
+        if(a.matches('button')&&!a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))issues.push('hit '+a.className);
+        for(const b of items.slice(i+1)){
+          const t=b.getBoundingClientRect();
+          if(r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top)issues.push(a.className+' × '+b.className);
+        }
+      });
+      return issues;
+    });
+    if(bad.length)overlap.push({width,height,bad});
+  }
+  await p.setViewportSize({width:390,height:844});
+  console.log('排版問題',JSON.stringify(overlap));
+  await p.locator('.pads .use').tap({timeout:4000});
+  const mounted=await step(145);
+  console.log('觸控上車',mounted);
+  assert(!mounted.off);
+  await touch('Start',[220,602]);
+  await touch('Move',[220,530]);
+  await p.keyboard.press('Escape');
+  await step(2);
+  assert(await p.evaluate(()=>__game.game.ui.menuOn));
+  await touch('Cancel');
+  await p.keyboard.press('Escape');
+  await step(2);
+  const idle=await read();
+  assert(!idle.hop&&!idle.pedal&&!idle.brake);
+  const tips=await p.evaluate(()=>{
+    const g=__game.game, u=g.ui;
+    const messages={};
+    for(const device of ['touch','key','pad']){
+      g.input.device=device;u.seen={};u.dropTip();
+      const m={mode:'foot',p:{x:0,y:0,z:0}};
+      const q={off:true,man:m,phase:'fight',col:{dist:()=>1}};
+      const hint=()=>{g.tips(g.phys,q);return u.hq.at(-1)?.[0]};
+      const grab=hint();m.mode='climb';
+      const hold=hint();m.wk=m.on=true;
+      messages[device]=[grab,hold,hint()];
+    }
+    return messages;
+  });
+  console.log(tips);
+  assert.match(tips.touch[1],/鬆手/);
+  assert.match(tips.key[0],/Shift/);
+  assert.match(tips.pad[2],/X/);
+  await p.evaluate(()=>{
+    Object.defineProperty(navigator,'getGamepads',{value(){throw new DOMException('denied','SecurityError')}});
+    __game.game.input.rumble(.4,25);
+  });
+  await p.keyboard.down('w');
+  assert.equal((await read()).pedal,1);
+  await p.keyboard.up('w');
+  assert.deepEqual(errors,[]);
+  assert(braking.brake>.95&&braking.steer>.8&&!braking.pedal);
+  assert(grabTap&&!crashButton);
+  assert.deepEqual(overlap,[]);
+}finally{await browser.close()}

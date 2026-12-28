@@ -7,13 +7,27 @@ import { smin, smax, cap, ell, tub, rbox, grad, nets, occ } from './sculpt.js';
 import { WR } from './physics.js';
 import { sat, lerp, smooth, gnoise } from '../core/noise.js';
 const mix = (a, b, t) => a.clone().lerp(b, t);
+// 手掌固定在把手上，前臂跟著骨架動。兩端在腕骨附近共用同一圈法線，
+// 避免各自的球形端面在斜光下形成一道深色環。
+export function wristNormals(positions,normals,wrist,axis,offset=0){
+  const delta=new THREE.Vector3(),n=new THREE.Vector3();
+  for(let j=offset*3;j<positions.length;j+=3){
+    delta.fromArray(positions,j).sub(wrist);
+    if(delta.lengthSq()>.0025)continue;
+    const d=delta.dot(axis);
+    delta.addScaledVector(axis,-d);
+    if(delta.lengthSq()<.00008)continue;
+    const blend=smooth(.037,.009,Math.abs(d))*smooth(.046,.025,delta.length());
+    n.fromArray(normals,j).lerp(delta.normalize(),blend*.91).normalize().toArray(normals,j);
+  }
+}
 const frame = (o, dir, side) => { const Y = dir.clone().normalize(), X = side.clone().addScaledVector(Y, -side.dot(Y)).normalize(), Z = X.clone().cross(Y); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(o); };
 // 骨頭：0 骨盆 1 胸 2/3 上臂 4/5 前臂 6/7 大腿 8/9 小腿 10 頭
 function frames(J) { const F = []; F[0] = frame(J.hip, J.mid.clone().sub(J.hip), J.sd); F[1] = frame(J.neck, J.neck.clone().sub(J.mid), J.sd); for (const i of [0, 1]) { F[2 + i] = frame(J.sh[i], J.el[i].clone().sub(J.sh[i]), J.an[i]); F[4 + i] = frame(J.el[i], J.wr[i].clone().sub(J.el[i]), J.an[i]); F[6 + i] = frame(J.hp[i], J.kn[i].clone().sub(J.hp[i]), J.ln[i]); F[8 + i] = frame(J.kn[i], J.ak[i].clone().sub(J.kn[i]), J.ln[i]); } F[10] = new THREE.Matrix4().makeRotationFromQuaternion(J.hq).setPosition(J.hb); return F; }
 let CACHE = null;
 function sculpt(J, C) {
   const out = { p: [], n: [], c: [], c2: [], z: [], m: [], bi: [], bw: [], core: [], limb: [], fp: [] };
-  const push = (g, ca, cb, zf, mat, wf, af) => { const k = out.p.length / 3, A = new THREE.Color(ca), B = new THREE.Color(cb), dom = []; for (let i = 0; i < g.p.length; i += 3) { const x = g.p[i], y = g.p[i + 1], z = g.p[i + 2]; out.p.push(x, y, z); out.n.push(g.n[i], g.n[i + 1], g.n[i + 2]); const o = af ? occ(af, x, y, z, g.n[i], g.n[i + 1], g.n[i + 2]) : 1; out.c.push(A.r * o, A.g * o, A.b * o); out.c2.push(B.r * o, B.g * o, B.b * o); out.z.push(zf(x, y, z)); out.m.push(mat[0], mat[1]); const w = wf(x, y, z).filter(q => q[1] > .004).sort((a, b) => b[1] - a[1]).slice(0, 4); let s = 0; for (const q of w) s += q[1]; for (let j = 0; j < 4; j++) { out.bi.push(w[j] ? w[j][0] : 0); out.bw.push(w[j] ? w[j][1] / s : 0); } let lw = 0; for (const q of w) if (q[0] > 1 && q[0] < 10) lw += q[1] / s; dom.push(lw > .985 ? 2 : lw > .5 ? 1 : 0); } for (let i = 0; i < g.ix.length; i += 3) { const a = g.ix[i], b = g.ix[i + 1], c = g.ix[i + 2]; (dom[a] && dom[b] && dom[c] ? out.limb : out.core).push(a + k, b + k, c + k); if (dom[a] + dom[b] + dom[c] === 6) out.fp.push(a + k, b + k, c + k); } };
+  const push = (g, ca, cb, zf, mat, wf, af, fullFirst=false) => { const k = out.p.length / 3, A = new THREE.Color(ca), B = new THREE.Color(cb), dom = []; for (let i = 0; i < g.p.length; i += 3) { const x = g.p[i], y = g.p[i + 1], z = g.p[i + 2]; out.p.push(x, y, z); out.n.push(g.n[i], g.n[i + 1], g.n[i + 2]); const o = af ? occ(af, x, y, z, g.n[i], g.n[i + 1], g.n[i + 2]) : 1; out.c.push(A.r * o, A.g * o, A.b * o); out.c2.push(B.r * o, B.g * o, B.b * o); out.z.push(zf(x, y, z)); out.m.push(mat[0], mat[1]); const w = wf(x, y, z).filter(q => q[1] > .004).sort((a, b) => b[1] - a[1]).slice(0, 4); let s = 0; for (const q of w) s += q[1]; for (let j = 0; j < 4; j++) { out.bi.push(w[j] ? w[j][0] : 0); out.bw.push(w[j] ? w[j][1] / s : 0); } let lw = 0; for (const q of w) if (q[0] > 1 && q[0] < 10) lw += q[1] / s; dom.push(lw > .985 ? 2 : lw > .5 ? 1 : 0); } for (let i = 0; i < g.ix.length; i += 3) { const a = g.ix[i], b = g.ix[i + 1], c = g.ix[i + 2]; (dom[a] && dom[b] && dom[c] ? out.limb : out.core).push(a + k, b + k, c + k); if (fullFirst || dom[a] + dom[b] + dom[c] === 6) out.fp.push(a + k, b + k, c + k); } };
   const H = J.hip, N = J.neck, u = N.clone().sub(H).normalize(), L = N.distanceTo(H), X = V(1, 0, 0), B = X.clone().cross(u).negate(); if (B.z < 0) B.negate(); // B 朝背
   const T = (x, t, b) => H.clone().addScaledVector(X, x).addScaledVector(u, t * L).addScaledVector(B, b); // 軀幹座標：側、沿脊柱 0..1、背向
   const tl = (x, y, z) => { const px = x - H.x, py = y - H.y, pz = z - H.z; return [px, (px * u.x + py * u.y + pz * u.z) / L, px * B.x + py * B.y + pz * B.z]; };
@@ -23,19 +37,45 @@ function sculpt(J, C) {
   const waist = tub(T(0, -.03, .012), T(0, .30, .030), X, B, .160, .126, .152, .116), ribs = tub(T(0, .30, .034), T(0, .74, .040), X, B, .150, .116, .166, .118), chest = tub(T(0, .74, .030), T(0, .93, .004), X, B, .150, .104, .092, .070), scap = [-1, 1].map(s => ell(T(s * .085, .74, .092), V(.075, .085, .060)));
   const clav = [0, 1].map(i => cap(T((i ? 1 : -1) * .045, .95, .004), J.sh[i].clone().addScaledVector(u, .006), .062, .066)), delt = [0, 1].map(i => cap(J.sh[i], mix(J.sh[i], J.el[i], .30), .0625, .054));
   const torso = (x, y, z) => { let d = smin(waist(x, y, z), ribs(x, y, z), .07); d = smin(d, chest(x, y, z), .07); d = smin(d, scap[0](x, y, z), .05); d = smin(d, scap[1](x, y, z), .05); d = smin(d, clav[0](x, y, z), .055); return smin(d, clav[1](x, y, z), .055); };
-  const slv = [0, 1].map(i => { const a = J.sh[i], b = J.el[i], c = J.wr[i], up = cap(mix(a, b, .15), b, .0525, .0395), lo = cap(b, mix(b, c, .95), .0415, .0335), bic = ell(mix(a, b, .46), V(.0505, .0505, .0505)); return (x, y, z) => smin(smin(smin(delt[i](x, y, z), up(x, y, z), .04), lo(x, y, z), .035), bic(x, y, z), .05); });
+  const slv = [0, 1].map(i => { const a = J.sh[i], b = J.el[i], c = J.wr[i], up = cap(mix(a, b, .15), b, .0525, .0395), lo = cap(b, mix(b, c, C.style==='city' ? 1.032 : .95), .0415, C.style==='city' ? .023 : C.cuff ? .026 : .0335), bic = ell(mix(a, b, .46), V(.0505, .0505, .0505)); return (x, y, z) => smin(smin(smin(delt[i](x, y, z), up(x, y, z), .04), lo(x, y, z), .035), bic(x, y, z), .05); });
   const ridge = (a, b, s) => { const n = gnoise(a, b, s); return Math.exp(-n * n * 14); }; // 0..1，圓脊；太尖會在網格上變鋸齒
   const armFold = (i, x, y, z, s) => { const c = s < 1 ? mix(J.sh[i], J.el[i], sat(s)) : mix(J.el[i], J.wr[i], sat(s - 1)); const ph = Math.atan2((x - c.x) * (i ? 1 : -1), z - c.z + (y - c.y) * .4), k = .22 + .95 * Math.exp(-(((s - .98) / .22) ** 2)) + .75 * Math.exp(-(((s - 1.78) / .14) ** 2)) + .55 * Math.exp(-(((s - .12) / .18) ** 2)); return k * (ridge(s * 4.1 + ph * .42, Math.cos(ph) * .62 + i * 5, 31) - .45) * .0088; };
   // 夾克蓋在短褲外面：下襬沿骨盆與大腿根外側再撐出 1.1 公分，短褲在底下縮進去
   const pel = ell(H.clone().add(V(0, .010, .012)), V(.147, .115, .122)), glu = [-1, 1].map(s => ell(H.clone().add(V(s * .062, -.006, .044)), V(.086, .098, .088))); const pelv = (x, y, z) => smin(smin(pel(x, y, z), glu[0](x, y, z), .05), glu[1](x, y, z), .05), hipE = ell(H.clone().add(V(0, -.030, .010)), V(.176, .112, .112)), skirt = (x, y, z) => smin(pelv(x, y, z), hipE(x, y, z), .03) - .011;
-  const hemT = -.115; const jk = (x, y, z) => { const dT = smin(torso(x, y, z), skirt(x, y, z), .05), a0 = slv[0](x, y, z), a1 = slv[1](x, y, z); let d = smin(smin(dT, a0, .052), a1, .052); if (Math.abs(d) < .03) { const [tx, tt, tb] = tl(x, y, z), i = a0 < a1 ? 0 : 1, da = Math.min(a0, a1), s = sA[i](x, y, z), wa = sat(.5 + (dT - da) / .05); if (wa > 0) d -= armFold(i, x, y, z, s) * wa; if (wa < 1) { const front = sat(-tb * 9), low = Math.exp(-(((tt - .16) / .20) ** 2)); d -= (1 - wa) * ((ridge(tt * 7.5 + Math.abs(tx) * 3, tx * 5 + 3, 33) - .45) * .0085 * (front * low * 1.5 + .28) + (ridge(tt * 4 - Math.abs(tx) * 12, tb * 5, 34) - .5) * .005 * Math.exp(-(((tt - .62) / .2) ** 2))); d -= (1 - wa) * .010 * Math.exp(-(((tt - .03) / .055) ** 2)); d += (1 - wa) * .006 * Math.exp(-(((tt + .075) / .025) ** 2)); } if (s > 1.80) d += wa * .004 * smooth(1.82, 1.86, s) * 1; } return d; };
+  const hemT = -.115; const jk = (x, y, z) => { const dT = smin(torso(x, y, z), skirt(x, y, z), .05), a0 = slv[0](x, y, z), a1 = slv[1](x, y, z); let d = smin(smin(dT, a0, .052), a1, .052); if (Math.abs(d) < .03) { const [tx, tt, tb] = tl(x, y, z), i = a0 < a1 ? 0 : 1, da = Math.min(a0, a1), s = sA[i](x, y, z), wa = sat(.5 + (dT - da) / .05); if (wa > 0) d -= armFold(i, x, y, z, s) * wa * (C.cuff ? 1-smooth(C.cuff-.06,C.cuff,s) : 1);
+    if(C.cuff && wa>.85){
+      // 手肘下方的袖口略厚，露出的前臂保留肌肉輪廓。
+      d-=.005*Math.exp(-(((s-C.cuff+.04)/.055)**2));
+      d-=.003*Math.exp(-(((s-1.29)/.19)**2));
+    } if (wa < 1) { const front = sat(-tb * 9), low = Math.exp(-(((tt - .16) / .20) ** 2)); d -= (1 - wa) * ((ridge(tt * 7.5 + Math.abs(tx) * 3, tx * 5 + 3, 33) - .45) * .0085 * (front * low * 1.5 + .28) + (ridge(tt * 4 - Math.abs(tx) * 12, tb * 5, 34) - .5) * .005 * Math.exp(-(((tt - .62) / .2) ** 2))); d -= (1 - wa) * .010 * Math.exp(-(((tt - .03) / .055) ** 2)); d += (1 - wa) * .006 * Math.exp(-(((tt + .075) / .025) ** 2)); } if (s > 1.80) d += wa * .004 * smooth(1.82, 1.86, s) * 1; } return d; };
   const collO = cap(T(0, .90, -.004), J.nk1, .067, .066), collI = cap(T(0, .90, -.004), mix(J.nk1, J.nk2, .8), .0585, .0585), cd = J.nk1.clone().sub(N).normalize(), ct = J.nk1.clone().addScaledVector(cd, -.002);
   const jacket = (x, y, z) => { let d = smin(jk(x, y, z), collO(x, y, z), .022); d = smax(d, (x - ct.x) * cd.x + (y - ct.y) * cd.y + (z - ct.z) * cd.z, .006); d = smax(d, -collI(x, y, z), .005); const t = tl(x, y, z)[1]; d = smax(d, (hemT - t) * L, .006); return d; };
   const zz = J.sd.clone().cross(N.clone().sub(J.mid).normalize()).normalize(), pu = N.clone().sub(J.mid).normalize(), po = J.mid.clone().lerp(N, .16).addScaledVector(zz, .098), pb = rbox(V(0, 0, .072), V(.118, .180, .062), .052), packP = (x, y, z) => { const a = x - po.x, b = y - po.y, c = z - po.z; return pb(a * J.sd.x + b * J.sd.y + c * J.sd.z, a * pu.x + b * pu.y + c * pu.z, a * zz.x + b * zz.y + c * zz.z); }, sadP = ell(V(0, 1.028 - WR, .325), V(.074, .026, .137)), chinP = ell(J.hb.clone().add(V(0, .060, -.030)), V(.058, .062, .078));
   const spineW = t => smooth(.02, .70, t);
   const wJ = (x, y, z) => { const dT = torso(x, y, z), a = [0, 1].map(i => sat(.5 + (dT - slv[i](x, y, z)) / .150) * lerp(.55, 1, smooth(-.06, .42, sA[i](x, y, z))) /* 肩頭只跟一半，手臂前伸時才不會鼓成一顆球 */), t = tl(x, y, z)[1]; const o = []; let r = 1; for (const i of [0, 1]) { const f = smooth(.80, 1.20, sA[i](x, y, z)), w = a[i] * a[i] * (3 - 2 * a[i]); o.push([2 + i, w * (1 - f)], [4 + i, w * f]); r -= w; } r = Math.max(0, r); const c = spineW(t); o.push([1, r * c], [0, r * (1 - c)]); return o; };
   const lo = V(-.42, Math.min(J.wr[0].y, H.y) - .16, J.wr[0].z - .10), hi = V(.42, J.nk1.y + .06, H.z + .22);
+  const jacketStart=out.p.length/3;
   push(nets(jacket, lo, hi, .0075), C.jacket, C.jacket2, (x, y, z) => { const i = x < 0 ? 0 : 1, s = sA[i](x, y, z), [, t, b] = tl(x, y, z), da = slv[i](x, y, z), dT = torso(x, y, z); const w = smooth(0, 1, sat(.5 + (dT - da) / .10)); /* 軀幹與袖子的界線連續過渡，縫線才不會鋸齒 */ return Math.max(w > .9 ? (s - 1.80) * .26 : -.05, lerp((t - .80 - b * .35) * L, (.13 - s) * .20, w), (-.075 - t) * L); }, [.82, 0], wJ, (x, y, z) => Math.min(jacket(x, y, z), packP(x, y, z), chinP(x, y, z)));
+  if(C.cuff){
+    const skin=new THREE.Color(C.skin),cloth=new THREE.Color(C.jacket);
+    for(let k=jacketStart;k<out.p.length/3;k++){
+      const j=3*k,x=out.p[j],y=out.p[j+1],z=out.p[j+2],i=x<0?0:1;
+      const along=sA[i](x,y,z);
+      if(along<C.cuff-.18||slv[i](x,y,z)>.018)continue;
+      const shade=out.c[j]/cloth.r;
+      out.c2[j]=out.c[j];out.c2[j+1]=out.c[j+1];out.c2[j+2]=out.c[j+2];
+      out.c[j]=skin.r*shade;out.c[j+1]=skin.g*shade;out.c[j+2]=skin.b*shade;
+      // 以袖口的實際距離決定材質分界，避免沿網格的三角形出現鋸齒。
+      out.z[k]=(C.cuff-along)*.26;
+      const arm=smooth(C.cuff-.03,C.cuff+.03,along);
+      out.m[k*2]=lerp(.82,.52,arm);
+      // 前臂另標為 2，避開膝蓋泛紅和小腿的毛髮紋理。
+      out.m[k*2+1]=arm+smooth(C.cuff+.03,C.cuff+.09,along);
+    }
+  }
+  if(C.style==='city'||C.style==='road')for(let i=0;i<2;i++){
+    wristNormals(out.p,out.n,J.wr[i],J.el[i].clone().sub(J.wr[i]).normalize(),jacketStart);
+  }
   // ---- 短褲 ----
   const th = [0, 1].map(i => { const a = J.hp[i], b = J.kn[i], f = J.lf[i]; const m0 = mix(a, b, .05), m1 = mix(a, b, .92), o = cap(m0, m1, .089, .0775), q = cap(mix(a, b, .2).addScaledVector(f, .018), mix(a, b, .7).addScaledVector(f, .010), .080, .070); return (x, y, z) => smin(o(x, y, z), q(x, y, z), .04); }), thI = [0, 1].map(i => cap(mix(J.hp[i], J.kn[i], .5), mix(J.hp[i], J.kn[i], 1.05), .058, .0655));
   const kd = [0, 1].map(i => J.kn[i].clone().sub(J.hp[i]).normalize()), cut = [0, 1].map(i => mix(J.hp[i], J.kn[i], .865));
@@ -43,9 +83,36 @@ function sculpt(J, C) {
   const lc = [0, 1].map(legc); const shorts = (x, y, z) => { const p = pelv(x, y, z) + .014 * smooth(hemT + .02, hemT + .08, tl(x, y, z)[1]); return smin(p, Math.min(lc[0](x, y, z), lc[1](x, y, z)), .045); };
   const wS = (x, y, z) => { const p = pelv(x, y, z), w = [0, 1].map(i => { const k = sat(.5 + (p - th[i](x, y, z)) / .085); return k * k * (3 - 2 * k) * (x * (i ? 1 : -1) > -.03 ? 1 : 0); }), s = w[0] + w[1] > 1 ? 1 / (w[0] + w[1]) : 1; return [[6, w[0] * s], [7, w[1] * s], [0, Math.max(0, 1 - (w[0] + w[1]) * s)]]; };
   const kmin = Math.min(J.kn[0].y, J.kn[1].y), kz = Math.min(J.kn[0].z, J.kn[1].z);
-  push(nets(shorts, V(-.24, kmin - .12, kz - .14), V(.24, H.y + .15, H.z + .19), .0075), C.short, C.short2, (x, y, z) => { const i = x < 0 ? 0 : 1, s = sL[i](x, y, z); return Math.max((s - .825) * .425, .012 - Math.abs(Math.atan2(z - mix(J.hp[i], J.kn[i], sat(s)).z, Math.abs(x) - .088)) * .05 - .004); }, [.86, 0], wS, (x, y, z) => Math.min(shorts(x, y, z), sadP(x, y, z), jacket(x, y, z)));
+  // 直向衝刺時能看見大腿根部，保留短褲與骨盆相接的混合權重面。
+  push(nets(shorts, V(-.24, kmin - .12, kz - .14), V(.24, H.y + .15, H.z + .19), .0075), C.short, C.short2, (x, y, z) => { const i = x < 0 ? 0 : 1, s = sL[i](x, y, z); return Math.max((s - .825) * .425, .012 - Math.abs(Math.atan2(z - mix(J.hp[i], J.kn[i], sat(s)).z, Math.abs(x) - .088)) * .05 - .004); }, [.86, 0], wS, (x, y, z) => Math.min(shorts(x, y, z), sadP(x, y, z), jacket(x, y, z)), !!C.cuff);
   // ---- 腿：膝蓋骨、小腿肚、腳踝；襪子是同一曲面上的加厚段 ----
   for (const i of [0, 1]) { const a = J.hp[i], b = J.kn[i], c = J.ak[i], f = J.lf[i], sd = i ? 1 : -1, sh = c.clone().sub(b).normalize(), bk = f.clone().addScaledVector(sh, -f.dot(sh)).normalize().negate(), sx = V(sd, 0, 0);
+    if(C.style==='city'){
+      // 卡其長褲在膝前留出彎曲的空間，腳踝處收窄並反摺，避開齒盤。
+      const thigh=cap(mix(a,b,.65),b,.072,.074);
+      const calf=cap(b,mix(b,c,.9),.069,.045);
+      const ankle=cap(mix(b,c,.83),c,.032,.031);
+      const trouser=(x,y,z)=>{
+        const s=sL[i](x,y,z);
+        let d=smin(thigh(x,y,z),calf(x,y,z),.025);
+        if(d>.02)return Math.min(d,ankle(x,y,z));
+        const across=(x-b.x)*sd;
+        const front=(x-b.x)*f.x+(y-b.y)*f.y+(z-b.z)*f.z;
+        const crease=smooth(.80,1.06,s)*smooth(1.57,1.12,s)*smooth(.056,.002,front);
+        d-=(.00065+.0042*crease)*(ridge(s*7+across*5,across*6+i,45)-.4);
+        d-=.0035*smooth(1.79,1.81,s)*smooth(1.885,1.865,s);
+        return smin(smax(d,(s-1.89)*.42,.004),ankle(x,y,z),.003);
+      };
+      const mn=mix(a,b,.65).min(b).min(c).addScalar(-.10);
+      const mx=mix(a,b,.65).max(b).max(c).addScalar(.10);
+      push(nets(trouser,mn,mx,.0062),C.short,C.sock,
+        (x,y,z)=>(sL[i](x,y,z)-1.898)*.42,[.86,0],
+        (x,y,z)=>{
+          const w=smooth(.84,1.16,sL[i](x,y,z));
+          return [[6+i,1-w],[8+i,w]];
+        },trouser);
+      continue;
+    }
     const q = cap(mix(a, b, .62), mix(a, b, .97), .066, .053), kn = ell(b.clone().addScaledVector(f, .010), V(.049, .052, .050)), pat = ell(b.clone().addScaledVector(f, .036), V(.027, .031, .024)), shin = cap(mix(b, c, .06), mix(b, c, .95), .046, .0325), c1 = cap(mix(b, c, .20).addScaledVector(bk, .019).addScaledVector(sx, .006), mix(b, c, .40).addScaledVector(bk, .020), .040, .038), c2 = cap(mix(b, c, .24).addScaledVector(bk, .017).addScaledVector(sx, -.012), mix(b, c, .46).addScaledVector(bk, .013), .036, .029), mal = [-1, 1].map(s => ell(c.clone().add(V(s * .023, .004, 0)), V(.011, .014, .012))), ach = cap(mix(b, c, .55).addScaledVector(bk, .012), c.clone().addScaledVector(bk, .015), .026, .013), end = cap(c, c.clone().addScaledVector(sh, .018), .032, .029);
     const fl = (x, y, z) => { let d = smin(q(x, y, z), kn(x, y, z), .035); d = smin(d, pat(x, y, z), .022); d = smin(d, shin(x, y, z), .03); d = smin(d, c1(x, y, z), .030); d = smin(d, c2(x, y, z), .024); d = smin(d, ach(x, y, z), .02); d = smin(d, end(x, y, z), .02); d = smin(d, mal[0](x, y, z), .012); d = smin(d, mal[1](x, y, z), .012); const s = sL[i](x, y, z); if (s > 1.5) { const k = smooth(1.555, 1.568, s); d -= k * (.0028 + .0018 * Math.exp(-(((s - 1.585) / .02) ** 2)) + .0012 * smooth(1.72, 1.8, s) * Math.sin(s * 150)); } return d; };
     const P0 = mix(a, b, .60), mn = P0.clone().min(b).min(c).addScalar(-.10), mx = P0.clone().max(b).max(c).addScalar(.10); push(nets(fl, mn, mx, .0062), C.skin, C.sock, (x, y, z) => (sL[i](x, y, z) - 1.561) * .415, [.52, 1], (x, y, z) => { const s = smooth(.84, 1.16, sL[i](x, y, z)); return [[6 + i, 1 - s], [8 + i, s]]; }, (hem => (x, y, z) => Math.min(fl(x, y, z), hem(x, y, z)))(cap(mix(a, b, .5), mix(a, b, .855), .088, .079))); }
@@ -68,7 +135,7 @@ const VS = /* glsl */`uniform vec4 uFp[6],uFr[6],uFi[6];uniform vec3 uFa[6];out 
  /* 夾克碰到抬高的大腿時被頂到外面，下襬才會搭在腿上，不會讓短褲戳穿。uTh＝髖、膝、往肚子的方向，左右各一組 */
  if(abs(aM.x-.82)<.01&&aI.x<1.5)for(int i=0;i<2;i++){vec3 A=uTh[i*3],D=uTh[i*3+1]-A,e=mp-A;float L=length(D);D/=L;float t=clamp(dot(e,D),-.02,L*.8),R=mix(.113,.098,sat(t/(L*.8)))-.020*smoothstep(.25,.6,-dot(normal,uHm.xyz))*smoothstep(.030,.012,dot(position,uHm.xyz)-uHm.w);vec3 r=e-D*t;float l=length(r);if(l<R){vec3 q=normalize(r+uTh[i*3+2]*.075*(1.-l/R)+1e-5);float k=R-l;mp=A+D*t+q*(R+l*.03);mn=normalize(mix(normalize(mn),q,.75*smoothstep(0.,.035,k)));}}
  /* 短褲在夾克底下的部分縮進去，不然會從下襬上方戳出一排裂縫 */if(abs(aM.x-.86)<.01){float pw=dot(aW,vec4(lessThan(aI,vec4(.5))));mp-=normalize(mn)*.014*pw*pw*smoothstep(.012,.050,dot(position,uHm.xyz)-uHm.w);}
- vec4 w=modelMatrix*vec4(mp,1.);vW=w.xyz;vN=mat3(modelMatrix)*mn;vC=color;vC2=aC2;vP=position;vM=aM;vF=vec4(0);float bw=0.,kd=9.;for(int j=0;j<6;j++){vec3 e=position-uFp[j].xyz;if(j>1&&position.x*uFp[j].x<0.)continue;float r=uFi[j].w,g=uFp[j].w*exp(-dot(e,e)/(r*r))*smoothstep(-.35,.35,dot(e,uFi[j].xyz)/r);if(g>bw){bw=g;vF=vec4(uFa[j],g);vK.x=dot(e,uFr[j].xyz)/uFr[j].w;}}vF.xyz=mat3(modelMatrix)*vF.xyz;for(int j=0;j<2;j++)kd=min(kd,length(position-uKn[j]));vK.y=kd;vK.z=0.;vZ=aZ;gl_Position=projectionMatrix*viewMatrix*w;}`;
+ vec4 w=modelMatrix*vec4(mp,1.);vW=w.xyz;vN=mat3(modelMatrix)*mn;vC=color;vC2=aC2;vP=position;vM=aM;vF=vec4(0);vK=vec3(0);float bw=0.,kd=9.;for(int j=0;j<6;j++){vec3 e=position-uFp[j].xyz;if(j>1&&position.x*uFp[j].x<0.)continue;float r=uFi[j].w,g=uFp[j].w*exp(-dot(e,e)/(r*r))*smoothstep(-.35,.35,dot(e,uFi[j].xyz)/r);if(g>bw){bw=g;vF=vec4(uFa[j],g);vK.x=dot(e,uFr[j].xyz)/uFr[j].w;}}vF.xyz=mat3(modelMatrix)*vF.xyz;for(int j=0;j<2;j++)kd=min(kd,length(position-uKn[j]));vK.y=kd;vK.z=0.;vZ=aZ;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS = /* glsl */`${roomLight}
 in vec4 vF;in vec3 vK;in vec3 vW,vN,vC,vC2,vP,vO;in vec2 vM;in float vZ;
      /* 布料的起伏：小皺加大皺。k 是布面座標 */
@@ -76,7 +143,22 @@ in vec4 vF;in vec3 vK;in vec3 vW,vN,vC,vC2,vP,vO;in vec2 vM;in float vZ;
  uniform vec3 uKn[2],uAk[2];uniform float uEye;void main(){if(distance(vW,uCam)<uEye)discard;/* 第一人稱：貼著眼睛的領口切掉，其餘的軀幹手腳都在 */vec3 n=normalize(vN),v=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;vec3 Ng=n;float fw=max(fwidth(vZ),1e-5),k2=smoothstep(-fw,fw,vZ);vec3 a=mix(vC,vC2,k2);bool skin=vM.y>.5&&k2<.5,sock=vM.y>.5&&!skin;/* 繞小腿骨一圈的角度當座標：直接投影的話，側面會繞成指紋；用法線算會被皺褶帶歪。兩個接縫錯開，挑變化小的那個 */int li=vP.x>0.?1:0;vec3 la=normalize(uKn[li]-uAk[li]),lx=normalize(cross(la,vec3(0,0,1))),lp=vP-uAk[li];float h1=atan(dot(lp,lx),dot(lp,cross(lx,la)))/6.2832,h2=fract(h1),hu=fwidth(h1)<=fwidth(h2)+1e-3?h1:h2;float dist=distance(vW,uCam),r=vM.x;Surf s;s.trans=vec3(0);s.metal=0.;s.emi=vec3(0);
   vec4 q=nz(vP.xy*2.1+vP.zz*1.3),q2=nz(vP.zy*5.3+vP.xx*2.7);
   if(skin){a*=vec3(.95,.94,.93)+vec3(.10,.11,.12)*q2.r;a=mix(a,a*vec3(1.05,.93,.90),smoothstep(.45,.8,q.g)*.5);r=.46+.12*q2.g;
-   /* 皮膚：毛孔起伏、膝蓋泛紅帶橫紋、朝前朝上的地方曬得深，小腿有細毛 */float nr=1.-smoothstep(1.2,4.,dist);vec3 t=normalize(cross(n,vec3(.1,1.,.2)));float kr=exp(-vK.y*vK.y/.0042);a=mix(a,a*vec3(1.10,.80,.72),kr*(.45+.4*q2.b));a*=mix(1.,.80,smoothstep(.1,.9,-vO.z*.7+vO.y*.6+.25*(q.b-.5)));n=normalize(n+cb(vP.zy*vec2(9.,9.)+vP.x*3.,n,t)*.10*nr);float hl=smoothstep(.56,.70,nz(vec2(hu*3.,vP.y*.95+q.b*.06)).a)*smoothstep(.055,.11,vK.y)*step(vP.y,.75);a*=1.-.19*hl*nr;float ln=smoothstep(.30,.0,abs(fract(vP.y*62.+(q2.g-.5)*2.2)-.5))*kr*nr;a*=1.-.07*ln;r+=.10*hl+.05*q2.a;}
+   /* 皮膚：毛孔起伏、膝蓋泛紅帶橫紋、朝前朝上的地方曬得深，小腿有細毛 */float nr=1.-smoothstep(1.2,4.,dist);vec3 t=normalize(cross(n,vec3(.1,1.,.2)));float leg=1.-smoothstep(1.,2.,vM.y),kr=leg*exp(-vK.y*vK.y/.0042);a=mix(a,a*vec3(1.10,.80,.72),kr*(.45+.4*q2.b));// 手與上臂的局部座標不同，前臂用與手背相同的法線方向計算膚色。
+   float limb=smoothstep(1.,2.,vM.y);
+   float tanLine=smoothstep(.1,.9,-vO.z*.7+vO.y*.6+.25*(q.b-.5));
+   a*=mix(1.-.20*tanLine,.95-.12*smoothstep(-.42,.64,Ng.y),limb);
+   if(limb>0.){
+     // 細斑固定在手臂的三維座標。斜看或轉腕時不會被拉成長條。
+     vec3 cell=vP*80.;
+     vec3 seed=fract(floor(cell)*vec3(.1031,.11369,.13787));
+     seed+=dot(seed,seed.yzx+19.19);
+     vec3 center=fract((seed.xxy+seed.yxx)*seed.zyx);
+     float d=length(fract(cell)-(.16+.68*center));
+     float mark=1.-smoothstep(.034,.092,d);
+     a*=1.-limb*nr*mark*.35*(1.-smoothstep(.55,1.15,dist));
+     r+=.06*limb;
+   }
+   n=normalize(n+cb(vP.zy*vec2(9.,9.)+vP.x*3.,n,t)*.10*nr);float hl=leg*smoothstep(.56,.70,nz(vec2(hu*3.,vP.y*.95+q.b*.06)).a)*smoothstep(.055,.11,vK.y)*step(vP.y,.75);a*=1.-.19*hl*nr;float ln=smoothstep(.30,.0,abs(fract(vP.y*62.+(q2.g-.5)*2.2)-.5))*kr*nr;a*=1.-.07*ln;r+=.10*hl+.05*q2.a;}
   else{/* 前後面用 xy、側面用 zy 投影：只用一種再斜拉，胸口與背後會出現絨毛般的斜刮痕 */vec3 t=normalize(cross(n,vec3(.1,1.,.2)));n=normalize(n+(sock?.22:1.)*mix(cb(vP.zy*vec2(3.2,4.)+vP.x*.6,n,t),cb(vP.xy*vec2(3.2,4.)+vP.z*.6+.37,n,t),smoothstep(.40,.75,abs(vO.z))));float near=1.-smoothstep(1.5,5.,dist);vec2 wv=vec2(vP.x+vP.z*.7,vP.y-vP.z*.4)*900.;a*=1.+near*(1.-smoothstep(.35,1.1,max(fwidth(wv.x),fwidth(wv.y))))*.10*sin(wv.x)*sin(wv.y);a*=.87+.24*q.g;a=mix(a,a*vec3(1.10,1.04,.92)+vec3(.006,.005,.003),smoothstep(.45,.75,q2.r));/* 縫線：配色交界留一道暗槽 */a*=1.-.45*smoothstep(.0035,.0008,abs(vZ))*near;r=.97;
    if(sock){/* 襪子：直向羅紋，襪口一道色條 */float w=hu*46.,g=(1.-smoothstep(.25,.8,fwidth(w)))*near;a*=1.-.34*g*smoothstep(.1,.9,.5+.5*cos(6.2832*w));a*=1.-.06*near*smoothstep(.3,.5,abs(fract(vP.y*260.)-.5))*(1.-smoothstep(.3,.9,fwidth(vP.y*260.)));a=mix(a,vec3(.060,.105,.100),smoothstep(-fw,fw,min(vZ-.0050,.0092-vZ)));}
    if(vF.w>.004){float ph=vK.x+(nz(vP.xy*1.3+vP.z*.9).r-.5)*1.6+(q2.g-.5)*.12,cw=.5+.5*cos(6.2832*ph),am=vF.w*(1.-smoothstep(6.,14.,dist))*(.55+.9*nz(vP.zy*2.7+vP.x).b);n=normalize(n+vF.xyz*min(am,.62)*2.9*cw*sin(6.2832*ph));a*=1.-.26*min(am,1.)*(1.-cw)*(1.-cw);}}
@@ -86,11 +168,20 @@ in vec4 vF;in vec3 vK;in vec3 vW,vN,vC,vC2,vP,vO;in vec2 vM;in float vZ;
   float gl=dot(Ng,uSunDir),fs=farShade(vW)*csm(vW+Ng*(skin?.014:.026),Ng,dist);s.shade=fs*smoothstep(.0,.24,gl);vec3 c=light(s,vW);if(skin)c+=a*vec3(.26,.085,.05)/PI*uSunCol*fs*smoothstep(-.22,.10,gl)*(1.-smoothstep(.10,.50,gl))*.13;/* 皮下散射：交界帶微紅 */float rim=pow(1.-max(dot(n,v),0.),3.);c+=rim*a*ambient(-v)*(skin?.25:.7);if(!skin){c=mix(c,a*(max(dot(n,uSunDir),0.)/PI*uSunCol*s.shade+ambient(n)*s.ao),.72);c=min(c,a*6.+.006*uSunCol);}/* 深色布的鏡面項比本色還亮，會像皮革，只留兩成多 *//* 布料沒有鏡面反光，掠射角不准超過漫射 *//* 布的亮邊只留窄窄一圈，跟著織紋深淺；鋪太寬會像皮褲 */float ez=1.-sat(dot(Ng,v));c+=backRim(a,Ng,v,rimShade(vW,Ng,v,dist))*(skin?2.:3.*smoothstep(.38,.92,ez)*(.55+.9*q2.a*q.b+.25*q2.r));oC=vec4(localLight(aerial(glint(c),vW),s,v,vW),1.);}`;
 export class Body {
   constructor(J, C, ghostFS) {
-    if (!CACHE) { const o = sculpt(J, C), mk = ix => { const g = new THREE.BufferGeometry(); g.setIndex(ix); return g; }, at = { position: [o.p, 3], normal: [o.n, 3], color: [o.c, 3], aC2: [o.c2, 3], aZ: [o.z, 1], aM: [o.m, 2], aI: [o.bi, 4], aW: [o.bw, 4] }, core = mk(o.core), limb = mk(o.limb), fp = mk(o.fp); for (const k in at) { const A = new THREE.Float32BufferAttribute(at[k][0], at[k][1]); core.setAttribute(k, A); limb.setAttribute(k, A); fp.setAttribute(k, A); } CACHE = { core, limb, fp, hem: (() => { const u = J.neck.clone().sub(J.hip), L = u.length(); u.normalize(); return new THREE.Vector4(u.x, u.y, u.z, J.hip.dot(u) - .115 * L); })(), inv: frames(J).map(m => m.invert()), n: o.p.length / 3 }; }
+    if (!CACHE || CACHE.style!==C.style) { const o = sculpt(J, C), mk = ix => { const g = new THREE.BufferGeometry(); g.setIndex(ix); return g; }, at = { position: [o.p, 3], normal: [o.n, 3], color: [o.c, 3], aC2: [o.c2, 3], aZ: [o.z, 1], aM: [o.m, 2], aI: [o.bi, 4], aW: [o.bw, 4] }, core = mk(o.core), limb = mk(o.limb), fp = mk(o.fp); for (const k in at) { const A = new THREE.Float32BufferAttribute(at[k][0], at[k][1]); core.setAttribute(k, A); limb.setAttribute(k, A); fp.setAttribute(k, A); } CACHE = { style:C.style, core, limb, fp, hem: (() => { const u = J.neck.clone().sub(J.hip), L = u.length(); u.normalize(); return new THREE.Vector4(u.x, u.y, u.z, J.hip.dot(u) - .115 * L); })(), forearms: J.el.map((e,i)=>e.distanceTo(J.wr[i])), inv: frames(J).map(m => m.invert()), n: o.p.length / 3 }; }
+    this.bindPose=CACHE;
     this.B = CACHE.inv.map(() => new THREE.Matrix4()); if (!CACHE.f0) CACHE.f0 = Array.from({ length: FJ }, (_, i) => folds(J, i)), CACHE.kn = J.kn.map(k => k.clone()), CACHE.ak = J.ak.map(k => k.clone()); const V4 = f => CACHE.f0.map((o, i) => { const q = f(o, i); return new THREE.Vector4(q[0].x, q[0].y, q[0].z, q[1]); }); const u = this.u = { ...roomUniforms, uFp: { value: V4(o => [o.o, 0]) }, uFr: { value: V4(o => [o.ax, FL[o.k][0]]) }, uFi: { value: V4(o => [o.inn, FL[o.k][1]]) }, uFa: { value: CACHE.f0.map(o => o.ax.clone()) }, uKn: { value: CACHE.kn }, uAk: { value: CACHE.ak }, uHm: { value: CACHE.hem }, uTh: { value: Array.from({ length: 6 }, () => V(0, 0, 0)) }, uBn: { value: this.B }, uFlap: { value: 0 }, uEye: { value: 0 } };
     const mat = worldMat({ vs: VS, fs: ghostFS || FS, uniforms: u, side: THREE.DoubleSide, ...(ghostFS ? { transparent: true, depthWrite: false } : {}) }); mat.shadowMat = worldMat({ vs: VS, fs: 'void main(){oC=vec4(0);}', uniforms: u, side: THREE.BackSide }); // 只投背面：受光面的衣褶才不會被自己的陰影咬出碎洞
    
     this.core = new THREE.Mesh(CACHE.core, mat); this.limb = new THREE.Mesh(CACHE.limb, mat); this.fp = new THREE.Mesh(CACHE.fp, mat); this.fp.visible = false; this.meshes = [this.core, this.limb, this.fp]; this.meshes.forEach(m => m.frustumCulled = false);
   }
-  pose(J, flap) { frames(J).forEach((m, i) => this.B[i].multiplyMatrices(m, CACHE.inv[i])); this.u.uFlap.value = flap; const up = J.neck.clone().sub(J.hip).normalize(); for (const i of [0, 1]) { const T = this.u.uTh.value, d = J.kn[i].clone().sub(J.hp[i]).normalize(); T[i * 3].copy(J.hp[i]); T[i * 3 + 1].copy(J.kn[i]); T[i * 3 + 2].copy(up).addScaledVector(d, .35).addScaledVector(d, -up.clone().addScaledVector(d, .35).dot(d)).normalize(); } for (let i = 0; i < FJ; i++) { const f = folds(J, i), k = f.k; this.u.uFa.value[i].copy(f.ax); this.u.uFp.value[i].w = k === 0 ? smooth(.25, 1.5, f.bend) : k === 1 ? smooth(.75, 2.0, f.bend) : .55 * smooth(.6, 1.7, f.bend); } }
+  pose(J, flap) {
+    const bones=frames(J);
+    // 俯身時肩膀與握把的距離可能超出 IK 的靜止臂長。只沿前臂軸補足袖長。
+    if(this.fitSleeves)for(let i=0;i<2;i++){
+      const ratio=J.el[i].distanceTo(J.wr[i])/this.bindPose.forearms[i];
+      bones[4+i].scale(V(1,ratio,1));
+    }
+    bones.forEach((m, i) => this.B[i].multiplyMatrices(m, this.bindPose.inv[i]));
+    this.u.uFlap.value = flap; const up = J.neck.clone().sub(J.hip).normalize(); for (const i of [0, 1]) { const T = this.u.uTh.value, d = J.kn[i].clone().sub(J.hp[i]).normalize(); T[i * 3].copy(J.hp[i]); T[i * 3 + 1].copy(J.kn[i]); T[i * 3 + 2].copy(up).addScaledVector(d, .35).addScaledVector(d, -up.clone().addScaledVector(d, .35).dot(d)).normalize(); } for (let i = 0; i < FJ; i++) { const f = folds(J, i), k = f.k; this.u.uFa.value[i].copy(f.ax); this.u.uFp.value[i].w = k === 0 ? smooth(.25, 1.5, f.bend) : k === 1 ? smooth(.75, 2.0, f.bend) : .55 * smooth(.6, 1.7, f.bend); } }
 }

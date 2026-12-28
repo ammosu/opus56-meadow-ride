@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { open } from './lib.mjs';
 import { PAD, TIPS } from '../src/game/delivery.js';
+import { home } from '../src/game/words.js';
 const {b,p,errs}=await open('?manual=1&mode=story&keep=1&q=mid',1280,720,{page:{hasTouch:true}});
 const tag=process.argv[2], chip=await p.context().newCDPSession(p);
 const snap=async k=>{ if(tag) await p.screenshot({path:'shots/'+tag+'_'+k+'.jpg',animations:'disabled',type:'jpeg',quality:90}); };
@@ -61,7 +62,9 @@ try {
     s=await state();assert(s.fov>23);await snap('paid'+n);
     if(device==='pad') await key(device,null);
     await run(1.54);assert.equal((await state()).light,0);
-    await run(2.7);s=await state();assert(s.show&&s.step==='scene'&&s.order.includes('早到')&&s.words.includes('客人有多給'));
+    await run(2.7);s=await state();
+    assert(s.show&&s.step==='scene'&&s.order.includes('早到'),s.order);
+    assert(s.words.includes(home({early:true,n})[0][2]),s.words);
     if(n<3)assert(s.order.includes(TIPS[n]));else assert(!s.order.includes('小費'));
     await snap('paper'+n);
     await run(n===3?7.55:6.35);s=await state();assert.equal(s.n,n+1);assert.equal(s.up,Math.min(3,n+1));assert(s.pads);

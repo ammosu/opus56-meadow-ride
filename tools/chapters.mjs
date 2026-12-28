@@ -5,8 +5,8 @@ try {
 const p=await b.newPage({viewport:{width:800,height:450}});
 const errors=[];
 p.on('pageerror',e=>{console.log(e); errors.push(e.message)});
-p.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(-900));errors.push(m.text())}});
-const url='http://127.0.0.1:5199/';
+p.on('console',m=>{if(m.type()==='error'||(process.argv.includes('--strict')&&m.type()==='warning')){console.log(m.text().slice(-900));errors.push(m.text())}});
+const url=process.env.BASE_URL||'http://127.0.0.1:5199/';
 async function ready(){await p.waitForFunction(()=>window.__game?.ready,null,{timeout:90000});console.log(p.url())}
 await p.goto(url+'chapter2.html');await p.waitForURL(url);await ready();
 assert(await p.locator('.island-link').isHidden());
@@ -26,6 +26,10 @@ assert(bounds.herds>=6 && bounds.sheep>58);
 assert(bounds.min-bounds.max>140);
 assert.equal(bounds.mode,'journey');
 await p.waitForTimeout(1000);
+// 固定湖邊測試鏡位時遊戲停在標題狀態，暫時隱藏選單，保留原有光影。
+const cover=await p.addStyleTag({content:'#ui{visibility:hidden!important}'});
+await p.screenshot({path:'out/chapter-lake.jpg',quality:95,animations:'disabled'});
+await cover.evaluate(el=>el.remove());
 await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
  for(const [t,line] of [[2,'燈罩'],[7,'一箱'],[12,'寄來的信'],[26,'長鳴'],[31,'第一章'],[36,'']]){
    g.look.t=t;
@@ -67,12 +71,18 @@ const result=await p.evaluate(()=>{
  until(27);
  if(!g.ui.dialogue.textContent.includes('一封信') || !g.reunion.group.visible)throw Error('Missing letter');
  g.draw(1/60);
- until(40);
- if(!g.finaleDone || g.reunion.group.visible || g.fade!==1)throw Error('Finale did not clear');
- return [phases,JSON.parse(localStorage.getItem('ride.book')).completed];
+ return phases;
 });
-console.log(result);
-assert.deepEqual(result,[['intro','fight','travel','intro','fight','end'],true]);
+await p.screenshot({path:'out/chapter-letter.jpg',quality:95,animations:'disabled'});
+const completed=await p.evaluate(()=>{
+ const g=__game.game;
+ for(let i=0;i<900&&g.state==='finale';i++)g.update(1/60);
+ if(!g.finaleDone || g.reunion.group.visible || g.fade!==1)throw Error('Finale did not clear');
+ return JSON.parse(localStorage.getItem('ride.book')).completed;
+});
+console.log(result,completed);
+assert.deepEqual(result,['intro','fight','travel','intro','fight','end']);
+assert.equal(completed,true);
 await p.goto(url);await ready();await p.locator('.island-link').click();await p.waitForURL(url+'chapter2.html');await ready();
 assert.equal(errors.length,0);
 }finally{await b.close()}

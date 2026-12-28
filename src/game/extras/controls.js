@@ -11,10 +11,29 @@ export function touchFloor(el) {
   return innerHeight - (bottom || 0);
 }
 
-function firstPad() {
-  const pads = navigator.getGamepads?.();
+// 以秒計算上滑的蓄力長度。保留 60 Hz 時原本 8 格的手感。
+export function touchHop(touch,dt){
+  if(!(touch.hopTime>0))return false;
+  const left=touch.hopTime-dt;
+  touch.hopTime=left>dt*.5?left:0;
+  return true;
+}
+
+export function cancelHop(bike){
+  if(!bike)return;
+  bike._hop=false;
+  bike.hopBuf=bike.hopHold=0;
+}
+
+export function firstPad() {
+  let pads;
+  try { pads = navigator.getGamepads?.(); } catch { return; }
   if (pads) for (let i = 0; i < pads.length; i++)
     if (pads[i] && pads[i].connected !== false) return pads[i];
+}
+export function padInUse(pad){
+  return pad.buttons.some(b => b.pressed || b.value > .20) ||
+    pad.axes.some((a,n) => n < 4 && Math.abs(a) > .4);
 }
 
 export class RideControls {
@@ -36,10 +55,6 @@ export class RideControls {
     // A 直接確認時只忽略這次跳躍。下坡先捏好的 LT 和轉向要立刻有效。
     if (i.gamepad?.buttons[0]?.pressed) i.waitForJumpRelease = true;
     i.letGo();
-    i.pressed.clear();
-    i.touch.hopF = i.mx = i.my = i.panX = i.panY = i.wheel = 0;
-    i.any = false;
-    i.tap = null;
   }
   menu(on) {
     const g = this.g;
@@ -50,8 +65,7 @@ export class RideControls {
       this.hidden = g.hideUI;
       g.hideUI = false;
       // 蓄力時中斷，鬆開按鈕不該留下一次待發的跳躍。
-      g.phys._hop = false;
-      g.phys.hopBuf = g.phys.hopHold = 0;
+      cancelHop(g.phys);
     } else {
       g.hideUI = this.hidden;
       this.note.hidden = true;
@@ -95,7 +109,7 @@ export class RideControls {
     if (pad && this.release) {
       // 接回來那一刻，還壓著的 A、B、扳機或搖桿都不是一次新的輸入。
       // 只等遊戲有讀取的兩支搖桿。有的手把其他軸靜止時也不會歸零。
-      if (pad.buttons.some(b => b.pressed || b.value > .20) || pad.axes.some((a,n) => n < 4 && Math.abs(a) > .4)) {
+      if (padInUse(pad)) {
         const text = '先放開手把按鈕和搖桿';
         if (!this.note.hidden && this.note.textContent !== text) this.note.textContent = text;
         i.gamepad = null;

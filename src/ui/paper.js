@@ -48,7 +48,7 @@ export class Paper {
       h('small', '', p, '順風行　' + o.head);
       h('b', o.main.length > 6 ? 'long' : '', p, o.main);
       this.unit = h('span', 'unit', p);
-      this.note = o.note && h('p', o.picks?.includes(1) ? 'note extra' : 'note', p);
+      this.note = o.note && h('p', multi ? 'note extra' : 'note', p);
       if (o.rules) {
         const r = h('ol', '', p);
         for (const t of o.rules) h('li', '', r, t);
@@ -57,7 +57,7 @@ export class Paper {
         const term = h('div', 'term', p);
         const limit = h('span', '', term, '早到　' + duration(o.par) + '前');
         h('i', '', limit, '送到');
-        h('span', '', term, '貨要有七成完好');
+        h('span', '', term, '貨物至少七成完好');
       }
       if (o.requested) h('p', 'asked', p, '請同一個人送');
       this.buttons = [];
@@ -95,7 +95,7 @@ export class Paper {
       duration(o.t, this.g.story.dl.trip.par) + '　完好 ' + condition(o.q));
     const d = h('div', 'drops', p);
     for (let i = 0; i < 6; i++) h('i', i < o.drops ? 'on' : '', d);
-    h('div', 'pay', d, o.early ? '今晚多下雨' : '今晚的雨');
+    h('div', 'pay', d, o.early ? '今晚雨量加碼' : '今晚的雨量');
     if (o.tip) h('p', 'tip', p, '小費　' + o.tip + '，下趟換上');
     h('u', '', p, o.early ? '早到' : '已收');
   }

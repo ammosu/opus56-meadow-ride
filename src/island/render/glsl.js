@@ -37,7 +37,12 @@ vec4 bspl(sampler2D t,vec2 uv,float n){vec2 p=uv*n-.5,i=floor(p),f=p-i,f2=f*f,f3
 /* 輪廓：前面三根趾、邊緣歪歪扭扭；uDentA 是腳的朝向，-9 是沒有趾的坑 */float dentR(vec2 p,int i){vec4 D=uDent[i];vec2 v=p-D.xy;float r=length(v)/D.z;if(r>1.75||r<.4)return r;float R=1.+.035*sin(p.x*1.3+p.y*.9)+.030*sin(p.y*1.9-p.x*1.1),A=uDentA[i];if(A>-8.){float s=sin(A),c=cos(A),f=v.x*s-v.y*c,t=atan(v.x*c+v.y*s,f);R+=smoothstep(1.25,.75,abs(t))*(.05+.15*cos(t*9.24));}return r/R;}
 float dentH(vec2 p){if(distance(p,uDentB.xy)>uDentB.z)return 0.;float s=0.;for(int i=0;i<10;i++){vec4 D=uDent[i];if(D.w<=0.)continue;float r=dentR(p,i);if(r<1.6&&D.w>0.)s+=D.w*(.34*smoothstep(.84,1.02,r)*smoothstep(1.6,1.06,r)-smoothstep(1.04,.62,r));}return s;}
 float dentK(vec2 p){if(distance(p,uDentB.xy)>uDentB.z)return 0.;float s=0.;for(int i=0;i<10;i++){vec4 D=uDent[i];if(D.w>0.)s=max(s,smoothstep(1.12,.94,dentR(p,i))*sat(D.w*5.));}return s;}
-float macroH(vec2 p){vec2 u=p/${SIZE}.+.5;vec2 q=abs(p);if(max(q.x,q.y)<${SIZE / 2 - 8}.)return bspl(tH,u,${N}.).r+dentH(p);return bspl(tF,p/${FAR_SIZE}.+.5,${FAR_N}.).r;}
+float macroH(vec2 p){
+ float h=0.;
+ if(max(abs(p.x),abs(p.y))<${SIZE / 2 - 8}.)h=bspl(tH,p/${SIZE}.+.5,${N}.).r+dentH(p);
+ else h=bspl(tF,p/${FAR_SIZE}.+.5,${FAR_N}.).r;
+ return h;
+}
 float detH(vec2 p){return textureLod(tD,p/${DET_SIZE}.,0.).r;}
 float groundH(vec2 p){return macroH(p)+detH(p);}
 vec3 groundN(vec2 p){vec2 q=abs(p);vec2 s;if(max(q.x,q.y)<${SIZE / 2 - 8}.){s=textureLod(tSlope,p/${SIZE}.+.5,0.).rg;if(distance(p,uDentB.xy)<uDentB.z)s+=vec2(dentH(p+vec2(.2,0))-dentH(p-vec2(.2,0)),dentH(p+vec2(0,.2))-dentH(p-vec2(0,.2)))/.4;}else{float e=60.;s=vec2(macroH(p+vec2(e,0))-macroH(p-vec2(e,0)),macroH(p+vec2(0,e))-macroH(p-vec2(0,e)))/(2.*e);}return normalize(vec3(-s.x,1.,-s.y));}
