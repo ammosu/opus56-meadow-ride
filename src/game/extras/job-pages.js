@@ -73,6 +73,8 @@ function page(detail,book,slot) {
     book.best ? betterName(job) : rides.active===slot?'這次':'上次';
   el(f,'div','ex-folio',job.label+'　'+which+(r.more?'　多載一袋':''));
   const stamp = active?'續送':job.passed(r)?'達成':'再試';
+  f.classList.toggle('ex-running',active);
+  f.classList.toggle('ex-passed',!active&&job.passed(r));
   result(f,r,GOODS[job.good].name,stamp,active?progress(job,r):verdict(job,r));
   if (!active) el(f,'p','ex-what',label(job));
   else if (best) el(f,'p','ex-what',record(slot));
@@ -85,14 +87,29 @@ function controls(detail,book,slot) {
   const row = el(detail,'div','ex-record ex-actions');
   const play = run ? here?'繼續騎':'接著送' : last?'再試一次':'接這張';
   if (run) {
+    const header = detail.querySelector('.ex-folio');
+    const title = header.textContent;
+    let armed = false;
     const reset = button(row,'ex-reset','重新接單',()=>{
-      if (book.confirm) return rides.start(book.job,true);
-      book.confirm = true;
-      const header = detail.querySelector('.ex-folio');
+      if (armed) return rides.start(book.job,true);
+      // 觸控瀏覽器點按時不一定會移動焦點。離開此鍵就撤銷確認。
+      book.focus(reset);
+      armed = true;
+      header.setAttribute('role','alert');
       header.textContent = '會放棄這張單的進度';
       header.classList.add('ex-confirm');
+      reset.classList.add('ex-danger');
       reset.textContent = '再按一次重來';
     });
+    reset.onblur = ()=>{
+      if (!armed) return;
+      armed = false;
+      header.removeAttribute('role');
+      header.textContent = title;
+      header.classList.remove('ex-confirm');
+      reset.classList.remove('ex-danger');
+      reset.textContent = '重新接單';
+    };
   } else if (best && best!==last) {
     button(row,'ex-toggle',book.best?'看上次':'看'+betterName(job),()=>{
       book.best = !book.best;
@@ -133,7 +150,7 @@ export function drawJobs(book,spread,index,top) {
     const { job } = slot;
     const b = button(nav,'ex-index-item ex-offer','',()=>{
       if (i===book.job) return book.focus(book.dialog.querySelector('.ex-start'));
-      book.job = i;book.confirm = book.best = false;
+      book.job = i;book.best = false;
       book.browsing = true;
       book.draw();book.focus(book.active);
     });
@@ -151,7 +168,7 @@ export function drawJobs(book,spread,index,top) {
   const slot = rides.slots[n];
   button(index,'ex-close',rides.active?rides.home:'合上',()=>rides.active?rides.leave():book.close());
   const detail = el(spread,'article','ex-detail ex-receipt ex-job');
-  if (slot.unsaved) el(detail,'p','ex-warning','挑戰進度儲存失敗，關閉遊戲後可能會遺失。');
+  if (slot.unsaved) el(detail,'p','ex-warning','挑戰進度儲存失敗。請先別關閉遊戲，重開送貨簿可再試一次。').setAttribute('role','alert');
   if (rides.active && !rides.ended) {
     const note = book.extras.controls.note;
     detail.append(note);

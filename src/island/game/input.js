@@ -5,7 +5,13 @@ export class Input {
   constructor(el,bike) {
     this.k = new Set(); this.pressed = new Set(); this.any = false; this.mx = 0; this.my = 0; this.wheel = 0; this.drag = false; this.out = { pedal: 0, brake: 0, rear: 0, steer: 0, sprint: false, hop: false, pitch: 0 }; this.device = globalThis.matchMedia?.('(pointer:coarse)').matches ? 'touch' : 'key'; this.touch = { steer: 0, pedal: 0, brake: 0, fwd: 0, hop: false, on: false, ids: new Map() }; this.btn = { grab: false, act: false }; this.walk = false; /* walk：離開單車中，由 quest.js 設定 */ this.fallback = this.device; this.padPrev = []; this.lookX = 0; this.lookY = 0;
     /* 瀏覽器只准在真正的手勢裡開聲音（iOS 要等手指放開） */ for (const n of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(n, () => this.gesture?.(), { capture: true, passive: true }); addEventListener('gamepadconnected', () => { this.device = 'pad'; });
-    addEventListener('keydown', e => { if (e.target.closest?.('input')) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.pressed.add(e.code); this.any = true; this.k.add(e.code); this.fallback = this.device = 'key'; } });
+    addEventListener('keydown', e => {
+      if (e.target.closest?.('input')) return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      if (e.code==='Tab') this.tabBack=e.shiftKey;
+      this.pressed.add(e.code); this.any = true; this.k.add(e.code); this.fallback = this.device = 'key';
+    });
     addEventListener('keyup', e => this.k.delete(e.code)); this.letGo = () => { this.k.clear(); this.drag = false; this.rmb = false; this.touch.ids.clear();
       this.pressed.clear();
       cancelHop(bike);
@@ -33,14 +39,18 @@ export class Input {
   read(dt=1/60) {
     const k = this.k, o = this.out, d = (...c) => c.some(x => k.has(x)) ? 1 : 0; o.pedal = d('KeyW', 'ArrowUp'); o.brake = d('KeyS', 'ArrowDown'); o.rear = d('KeyX', 'ControlLeft'); o.steer = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'); o.sprint = !!d('ShiftLeft', 'ShiftRight'); o.hop = !!d('Space') || this.pressed.has('Space'); this.pressed.delete('Space'); /* 兩格之間按放的跳也算 */ o.pitch = o.brake ? .6 : 0; this.lookX = this.lookY = 0;
     const T = this.touch; if(touchHop(T,dt)) o.hop=true; if (T.on) { o.pedal = Math.max(o.pedal, T.pedal); o.brake = Math.max(o.brake, T.brake); if (T.pedal && performance.now() - T.pt > 1400) o.sprint = true; if (T.steer) o.steer = T.steer; }
-    const gp = firstPad();
+    const gp = 'gamepad' in this ? this.gamepad : firstPad();
     if (!gp) {
       if (this.device === 'pad') this.device = this.fallback;
       this.padPrev.length=0;
       this.axPrev=null;
     }
-    if (gp) { const b = i => gp.buttons[i]?.value || 0, a = i => { const v = gp.axes[i] || 0; return Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88; }; if (a(0) || b(7) || b(0) || b(6)) this.device = 'pad'; if (a(0)) o.steer = Math.sign(a(0)) * Math.pow(Math.abs(a(0)), 1.35); o.pedal = Math.max(o.pedal, b(7)); o.brake = Math.max(o.brake, b(6)); o.rear = Math.max(o.rear, b(4)); o.sprint ||= b(5) > .5 || b(10) > .5; o.hop ||= b(0) > .5; if (a(1)) o.pitch = a(1); this.lookX = a(2); this.lookY = a(3); const map = { 0: 'Any', 3: 'KeyC', 8: 'KeyP', 9: 'Escape', 1: 'KeyR', 2: 'KeyE', 12: 'KeyF' }, nav = { 0: 'PadA', 1: 'PadB', 12: 'PadU', 13: 'PadD', 14: 'PadL', 15: 'PadR' }; gp.buttons.forEach((q, i) => { if (q.pressed && !this.padPrev[i]) { this.any = true; if (i < 17) this.device = 'pad'; if (map[i]) this.pressed.add(map[i]); if (nav[i]) this.pressed.add(nav[i]); } this.padPrev[i] = q.pressed; }); /* 選單裡左搖桿推過一半算一格 */ const ax = [Math.round(gp.axes[0] || 0), Math.round(gp.axes[1] || 0)], A0 = this.axPrev || [0, 0]; if (ax[0] && ax[0] !== A0[0]) this.pressed.add(ax[0] > 0 ? 'PadR' : 'PadL'); if (ax[1] && ax[1] !== A0[1]) this.pressed.add(ax[1] > 0 ? 'PadD' : 'PadU'); this.axPrev = ax; }
+    if (gp) { const b = i => gp.buttons[i]?.value || 0, a = i => { const v = gp.axes[i] || 0; return Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88; }; if (a(0) || a(1) || Math.abs(a(2)) > .4 || Math.abs(a(3)) > .4 || b(7) || b(0) || b(6)) this.device = 'pad'; if (a(0)) o.steer = Math.sign(a(0)) * Math.pow(Math.abs(a(0)), 1.35); o.pedal = Math.max(o.pedal, b(7)); o.brake = Math.max(o.brake, b(6)); o.rear = Math.max(o.rear, b(4)); o.sprint ||= b(5) > .5 || b(10) > .5; o.hop ||= b(0) > .5; if (a(1)) o.pitch = a(1); this.lookX = a(2); this.lookY = a(3); const map = { 0: 'Any', 3: 'KeyC', 8: 'KeyP', 9: 'Escape', 1: 'KeyR', 2: 'KeyE', 12: 'KeyF' }, nav = { 0: 'PadA', 1: 'PadB', 12: 'PadU', 13: 'PadD', 14: 'PadL', 15: 'PadR' }; gp.buttons.forEach((q, i) => { if (q.pressed && !this.padPrev[i]) { this.any = true; if (i < 17) this.device = 'pad'; if (map[i]) this.pressed.add(map[i]); if (nav[i]) this.pressed.add(nav[i]); } this.padPrev[i] = q.pressed; }); /* 選單裡左搖桿推過一半算一格 */ const ax = [Math.round(gp.axes[0] || 0), Math.round(gp.axes[1] || 0)], A0 = this.axPrev || [0, 0]; if (ax[0] && ax[0] !== A0[0]) this.pressed.add(ax[0] > 0 ? 'PadR' : 'PadL'); if (ax[1] && ax[1] !== A0[1]) this.pressed.add(ax[1] > 0 ? 'PadD' : 'PadU'); this.axPrev = ax; }
     /* 離開單車後用的：抓（Shift、滑鼠右鍵、手把 RT／RB）、動作（E、手把 X）、跳的瞬間 */ const pr = this.pressed; o.act = !!d('KeyE') || this.btn.act; o.grab = !!this.rmb || this.btn.grab; if (gp) { o.act ||= !!gp.buttons[2]?.pressed; o.grab ||= (gp.buttons[7]?.value || 0) > .4 || !!gp.buttons[5]?.pressed; } const hop = !!o.hop; this.jumpEdge = hop && !this._hop; this._hop = hop; const gr = o.grab || o.sprint; this.graspEdge = gr && !this._gr; this._gr = gr;
+    if(this.waitForJumpRelease){
+      this.waitForJumpRelease=o.hop;
+      this.jumpEdge=this._hop=o.hop=false;
+    }
     o.back = o.brake > .5; return o;
   }
 }

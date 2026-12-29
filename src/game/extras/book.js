@@ -22,20 +22,7 @@ export class Book {
     this.jobs.setAttribute('aria-label','送貨挑戰');
     this.title.setAttribute('aria-keyshortcuts','L');
     this.jobs.setAttribute('aria-keyshortcuts','J');
-    // 標題的 Tab 不可順便開始騎乘，按鈕原生 Enter 也只收一次。
-    addEventListener('keydown',e=>{
-      if (g.state !== 'title' || this.dialog.open || this.title.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
-      const active = document.activeElement;
-      if (e.code === 'Tab') {
-        e.preventDefault(); e.stopImmediatePropagation();
-        g.input.device = 'key';
-        const next = !this.jobs.hidden && (active === this.title || e.shiftKey && active !== this.jobs);
-        (next ? this.jobs : this.title).focus();
-      } else if (cover.contains(active) && ['Space','Enter','NumpadEnter'].includes(e.code)) {
-        e.preventDefault(); e.stopImmediatePropagation();
-        if (!e.repeat) active.click();
-      }
-    },true);
+    // 標題的入口共用 UI 的 Tab 順序。翻開後由對話框自己接手。
     const dialog = this.dialog = el(document.body,'dialog','ex-book');
     dialog.setAttribute('aria-label',NAME);
     dialog.addEventListener('cancel',e=>{e.preventDefault();this.close();});
@@ -60,7 +47,8 @@ export class Book {
     if (this.dialog.open) {
       if (this.advice && this.adviceDevice !== i.device) this.tips(this.advice);
       if (this.switchKey && this.switchDevice !== i.device) this.showKey();
-      for (const k of ['Escape','PadB','PadA','PadU','PadD','PadL','PadR','PadX']) {
+      // 同一幀移動與確認時，只移動焦點，避免執行上一個按鈕的重接單。
+      for (const k of ['Escape','PadB','PadU','PadD','PadL','PadR','PadX','PadA']) {
         if (i.take(k)) { this.navigate(k); break; }
       }
       i.pressed.clear();
@@ -98,7 +86,7 @@ export class Book {
     this.n = this.data.recent;
     this.practice = !!this.rides.active || jobs || this.n<0 && this.rides.available;
     this.job = this.rides.recent;
-    this.browsing = this.confirm = false;
+    this.browsing = false;
     this.help = this.n < 0;
     this.best = false;
     this.draw();
@@ -119,6 +107,10 @@ export class Book {
     this.focusButton = null;
     this.switchKey = this.advice = null;
     this.dialog.replaceChildren();
+  }
+  cancelReset() {
+    if (this.dialog.open && this.dialog.querySelector('.ex-reset.ex-danger'))
+      this.focus(this.dialog.querySelector('.ex-start'));
   }
   focus(b) {
     if (!b) return;
@@ -191,7 +183,7 @@ export class Book {
     const close = button(index,'ex-close','合上',()=>this.close());
     close.setAttribute('aria-label','合上送貨簿');
     const detail = el(spread,'article','ex-detail');
-    if (this.data.unsaved) el(detail,'p','ex-warning','紀錄儲存失敗，關閉遊戲後可能會遺失。');
+    if (this.data.unsaved) el(detail,'p','ex-warning','紀錄儲存失敗。請先別關閉遊戲，重開送貨簿可再試一次。').setAttribute('role','alert');
     if (this.help) this.tips(detail);
     else showReceipt(detail,this.g,this.data.pages[this.n],this.best,()=>{
       this.best = !this.best;
@@ -202,7 +194,7 @@ export class Book {
   switcher(top,title) {
     const swap = button(top,'ex-switch',title,()=>{
       this.practice = !this.practice;
-      this.confirm = this.best = this.help = false;
+      this.best = this.help = false;
       this.draw();
       this.focus(this.active);
     });
@@ -227,7 +219,8 @@ export class Book {
       const row = el(parent,'div','ex-lesson');
       el(row,'b','',title);
       if (guide.done[key]) el(row,'small','','學會了');
-      el(row,'p','',words[dev]);
+      const tip = el(row,'p');
+      for (const phrase of words[dev].split(/(?<=，)/)) el(tip,'span','',phrase);
     }
   }
 }

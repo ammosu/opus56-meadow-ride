@@ -90,7 +90,7 @@ await user('touch',dir,async({p,c,read,reload,action,go,choose})=>{
     await p.screenshot({path:dir+'/live-'+i+'-'+size[0]+'.jpg',type:'jpeg',quality:85,scale:'css'});
     assert(await p.evaluate(()=>!__game.game.lost&&__game.game.state==='title'));
   }
-  const light=JSON.parse(execFileSync('python3',['-c',`
+  const light=JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',['-c',`
 from PIL import Image
 from pathlib import Path
 import json,sys

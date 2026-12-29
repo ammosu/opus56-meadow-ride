@@ -13,7 +13,7 @@ try{
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
     const url=new URL('rides.html',process.env.BASE_URL||'http://127.0.0.1:5199/');
-    url.search=new URLSearchParams({route,m:{coast:103,forest:835,river:0}[route]});
+    url.search=new URLSearchParams({route,m:{coast:103,forest:835,river:0,glacier:416}[route]});
     await p.goto(url.href);
     await p.waitForSelector('#go:enabled',{timeout:90000});
     await p.locator('#go').click();

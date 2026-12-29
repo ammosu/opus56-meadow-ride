@@ -37,10 +37,14 @@ export function padInUse(pad){
 }
 
 export class RideControls {
-  constructor(game) {
+  constructor(game, pauseOnDrop = () => true) {
     this.g = game;
+    this.pauseOnDrop = pauseOnDrop;
     this.fallback = game.input.device;
-    const note = this.note = document.createElement('div');
+    // 從另一頁按 A 進來時，同一次確認不可接著開始章節。
+    this.release = !!firstPad()?.buttons[0]?.pressed;
+    if (this.release) game.input.device = 'pad';
+    const note = this.note = document.createElement('span');
     note.className = 'ex-pause';
     note.setAttribute('role','status');
     note.hidden = true;
@@ -73,10 +77,17 @@ export class RideControls {
   }
   pause(lost = false) {
     const g = this.g;
+    // 標題和暫停選單都能翻開送貨簿。
+    g.extras?.book?.cancelReset();
     if (g.auto || g.simInput || g.state !== 'ride') return;
     if (g.input.gamepad || lost) this.release = true;
     if (g.ui.menuOn) {
       this.clear();
+      // 切回視窗或接回手把後，第一次確認不可直接重設章節。
+      if (g.ui.sure) {
+        g.ui.at = null;
+        g.ui.move(0, 0);
+      }
       if (!lost && !this.note.hidden) return;
     } else g.toggleMenu(true);
     this.note.hidden = false;
@@ -89,7 +100,8 @@ export class RideControls {
     i.padPrev = [];
     i.axPrev = null;
     if (i.device === 'pad') i.device = this.fallback;
-    this.pause(true);
+    if (this.pauseOnDrop()) this.pause(true);
+    else this.release = true;
   }
   // 放在 keys 之前。就算瀏覽器漏了斷線通知，也要在物理更新前停好。
   poll() {

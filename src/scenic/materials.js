@@ -10,7 +10,7 @@ in float tone;
 #ifdef TIMBER
 out vec3 vTimber;
 #endif
-#ifdef LEAF
+#if defined(LEAF) || defined(ICE)
 uniform float uBreeze;
 #endif
 #if defined(RIVER_ROAD) || defined(COAST_ROAD) || defined(SOIL)
@@ -28,6 +28,12 @@ void main(){
   #ifdef USE_INSTANCING
     w=instanceMatrix*w;
     mat3 m=mat3(instanceMatrix);
+    #ifdef ICE
+      // 只有浮冰使用實例化。上下起伏以公尺計，不放大長寬或偏離水面輪廓。
+      vec2 origin=instanceMatrix[3].xz;
+      float swell=sin(dot(origin,vec2(.09,.072))+uTime*.87);
+      w.y+=uBreeze*min(.082,length(m[1])*.087)*swell;
+    #endif
     #ifdef TIMBER
       vTimber=position*vec3(length(m[0]),length(m[1]),length(m[2]))+instanceMatrix[3].xyz*.37;
     #endif
@@ -204,6 +210,27 @@ void main(){
     col*=mix(vec3(.32,.39,.19),vec3(1.52,1.29,.78),smoothstep(.26,.71,tufts));
     n=normalize(n+.62*(stems-.5)+.8*(speck-.5));
     rough=.89;
+  #elif defined(MORAINE)
+    vec2 slope=vec2(vW.x+.46*vW.z,vW.y+.17*vW.x-.13*vW.z);
+    vec3 rock=texture(tN,slope*vec2(.047,.093)).rgb;
+    vec3 shale=texture(tN,slope*vec2(.11,.29)+rock.gb*.06).rgb;
+    float face=1.-smoothstep(.64,.98,abs(n.y));
+    float vein=smoothstep(.12,.86,shale.y+.55*(rock.r-.5));
+    col*=mix(vec3(.52,.55,.63),vec3(1.14,1.07,.98),mix(.55,vein,face));
+    col*=.39+.55*speck.b+.36*grain+.23*rock.b;
+    n=normalize(n+.43*(shale-.5)*face+.36*(rock-.5)+.38*(speck-.5));
+    col*=.55+.45*smoothstep(.1,2.6,vW.y+rock.g);
+    rough=.92;
+  #elif defined(ICE)
+    vec2 face=vec2(vW.x+.59*vW.z+.12*vW.y,vW.y-.16*vW.z);
+    vec3 strata=texture(tN,face*vec2(.012,.067)).rgb;
+    vec3 veins=texture(tN,face*vec2(.086,.012)+.08*strata.xy).rgb;
+    float seam=smoothstep(.56,.8,veins.r+.33*(strata.g-.5));
+    col*=mix(vec3(1.),vec3(.32,.62,.77),seam);
+    col*=.64+.41*strata.r+.28*speck.b;
+    n=normalize(n+.57*(veins-.5)+.31*(speck-.5));
+    rough=.55;
+    emit=col*vec3(.012,.043,.066);
   #elif defined(ROCK)
     col*=.5+speck.g*.55+grain*.32+texture(tN,(vW.xz+vW.y)*.05).g*.42;
     float wet=1.-smoothstep(.3,1.75,vW.y+speck.r*.65);
@@ -248,15 +275,16 @@ void main(){
 export function material(kind){
   const defines={[kind]:1};
   if(kind==='FERN')defines.LEAF=1;
-  const uniforms=defines.LEAF?{uBreeze:{value:1}}:{};
+  const uniforms=defines.LEAF||defines.ICE?{uBreeze:{value:1}}:{};
   return worldMat({vs:vertex,fs:base,defines,uniforms,side:T.DoubleSide});
 }
 export const shadow=(foliage,wind=false)=>worldMat({vs:vertex,defines:wind?{LEAF:1}:{},uniforms:wind?{uBreeze:{value:1}}:{},fs:foliage?
   leaves+'in vec3 vW;void main(){if(canopy(vW)<.51)discard;oC=vec4(0.);}':
   'void main(){oC=vec4(0.);}',side:T.DoubleSide});
-export function waterMaterial(river){
-  return worldMat({vs:vertex,side:T.DoubleSide,uniforms:river?{tProfile:{value:null}}:{tCape:{value:null}},fs:`
-    ${river?reflections:'uniform sampler2D tCape;'}
+export function waterMaterial(river,glacier=false){
+  const sampler=river?'tProfile':glacier?'tIce':'tCape';
+  return worldMat({vs:vertex,side:T.DoubleSide,uniforms:{[sampler]:{value:null}},fs:`
+    ${river?reflections:'uniform sampler2D '+sampler+';'}
     in vec3 vColor,vW,vN;
     void main(){
       vec2 p=vW.xz;
@@ -271,10 +299,28 @@ export function waterMaterial(river){
       vec3 sky=skyAt(normalize(vec3(reflected.x,max(.009,reflected.y),reflected.z)));
       float glint=pow(max(0.,dot(reflected,uTrueSun)),560.);
       vec3 deep=${river?'vec3(.018,.066,.064)':'vec3(.007,.114,.229)'};
-      float coast=${river?'vColor.r':'max(vColor.r,textureLod(tCape,'+capeUV+',0.).r)'};
+      float coast=${river||glacier?'vColor.r':'max(vColor.r,textureLod(tCape,'+capeUV+',0.).r)'};
       vec3 shallow=${river?'vec3(.053,.082,.048)':'vec3(.018,.39,.42)'};
       vec3 col=mix(deep,shallow,coast*.72)*uSunCol*.27;
-      ${river?`
+      ${glacier?`
+        float ripple=texture(tN,p*vec2(.038,.23)+vec2(.01,.021)*uTime).a-.5;
+        vec2 uv=(vec2(128.5,60.5)-p)/vec2(1600.,380.);
+        vec3 profile=texture(tIce,uv).rgb;
+        float gap=profile.r*392.31-60.+p.y;
+        float chop=ripple*.61+wave.g*.29+fine.x*.28;
+        vec3 lake=mix(vec3(.009,.133,.157),vec3(.069,.39,.32),coast);
+        col=lake*uSunCol*(.24+.17*chop+.07*wave.g);
+        // 由眼高和入射方向估算倒影在冰壁上的高度，波紋打散上下邊界。
+        float travel=max(0.,gap)/max(.12,eye.z);
+        vec2 sampleUV=uv+vec2(eye.x*travel/1600.,0.);
+        vec2 wall=texture(tIce,sampleUV).rg;
+        float h=(travel+(wall.r-profile.r)*392.31)*eye.y+chop*24.;
+        float reflectedIce=smoothstep(.08,.5,eye.z)*(1.-smoothstep(-6.,8.,h-wall.g*85.));
+        vec3 mirror=mix(sky*vec3(.45,.65,.79),uSunCol*vec3(.052,.127,.16)*(.75+chop),reflectedIce);
+        col=mix(col,mirror,.1+.31*fres)+uSunCol*glint;
+        col*=mix(.46,1.,smoothstep(-2.,36.,gap+chop*4.))*(1.-.69*profile.b);
+        col*=.83+.17*csm(vW,n,d);
+      `:river?`
         float ripple=texture(tN,p*vec2(.092,.41)+vec2(.03,.14)*uTime).r-.5;
         float chop=ripple*.54+fine.g*.28+wave.r*.18;
         vec2 dir=normalize(-eye.xz+vec2(wave.r,fine.g)*.048);

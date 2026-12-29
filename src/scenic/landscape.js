@@ -1,4 +1,4 @@
-import {cuts,floorY} from './ground.js';
+import {groundCuts,floorY} from './ground.js';
 import * as T from 'three';
 import {Props} from '../world/props.js';
 import {rng, smooth} from '../core/noise.js';
@@ -10,6 +10,7 @@ import {buildCape} from './headland.js';
 import {cedarTrunk,cedarBoughs,distantCedar} from './cedars.js';
 import {lighthouse,forestStation,walkOffset} from './landmarks.js';
 import {reducedMotion} from '../render/motion.js';
+import {icefield,shore} from './glacier.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z), up=V(0,1,0);
 const palette=new Map();
 const trailCols=17,trailStep=.5;
@@ -216,7 +217,7 @@ export class Landscape {
     this.depth=shadow();
     this.leafDepth=shadow(true);
     this.windDepth=shadow(false,true);
-    this.mats={WATER:waterMaterial(route.river)};
+    this.mats={WATER:waterMaterial(route.river,route.glacier)};
     this.chunks=[];
     this.trees=[]; this.bushes=[];
     this.rand=rng(1229);
@@ -228,13 +229,15 @@ export class Landscape {
         m.visible=m.userData.inRange&&level<levels;
       }
     }});
-    this.distant();
+    if(route.glacier)icefield(this,strip);
+    else this.distant();
     this.flush();
     for(let start=-80;start<route.length+80;start+=80){
       this.chunk={start,objects:[]};
       this.chunks.push(this.chunk);
       this.surface(start,start+80);
-      this.verge(start,start+80);
+      if(route.glacier)shore(this,start,start+80);
+      else this.verge(start,start+80);
       if(start===route.length){
         if(route.forest)forestStation(this);
         if(route.id==='coast')lighthouse(this);
@@ -270,7 +273,7 @@ export class Landscape {
     if(items)items.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,c)});
     this.scene.add(m);
     this.chunk?.objects.push(m);
-    if(!['WATER','RIVER_ROAD','COAST_ROAD','SOIL','TOWER','FAR','CLIFF','SCRUB','REEF','GROVE'].includes(kind)){
+    if(!['WATER','ICE','RIVER_ROAD','COAST_ROAD','SOIL','TOWER','FAR','CLIFF','SCRUB','REEF','GROVE'].includes(kind)){
       const sh=m.clone(); sh.material=kind==='CROWN'?this.leafDepth:kind==='LEAF'||kind==='FERN'?this.windDepth:this.depth;
       if(g===shapes.fern)sh.geometry=shapes.fernShadow;
       if(g===shapes.reeds)sh.geometry=shapes.reedShadow;
@@ -297,6 +300,7 @@ export class Landscape {
     this.windDepth.uniforms.uBreeze.value=wind;
     if(this.mats.LEAF)this.mats.LEAF.uniforms.uBreeze.value=wind;
     if(this.mats.FERN)this.mats.FERN.uniforms.uBreeze.value=wind;
+    if(this.mats.ICE)this.mats.ICE.uniforms.uBreeze.value=wind;
     this.props.update(camera);
     for(const {start,objects} of this.chunks){
       const d=Math.abs(start+40-s);
@@ -312,11 +316,12 @@ export class Landscape {
   }
   surface(a,b){
     const r=this.route, w=r.width, forest=r.forest;
+    const cuts=groundCuts(r);
     this.add(strip(a,b,1,cuts.length,(s,i)=>{
       const u=cuts[i];
-      const c=!forest&&u>5&&!r.river?0x78796f:forest?0x47512a:r.river?0x829239:0x69853b;
+      const c=r.glacier?0x625c58:!forest&&u>5&&!r.river?0x78796f:forest?0x47512a:r.river?0x829239:0x69853b;
       return [this.at(s,u,-.08),color(c).clone().multiplyScalar(.84+.15*Math.sin(s*.46+i*1.22))];
-    }),r.river?'BANK':'ROCK');
+    }),r.glacier?'MORAINE':r.river?'BANK':'ROCK');
     if(forest){
       // 踩實的中央土徑沿路幅變化，兩邊落葉層漸深，不另外疊兩條胎痕。
       const lane=[];
@@ -344,6 +349,7 @@ export class Landscape {
     });
     asphalt.setAttribute('lane',new T.Float32BufferAttribute(lane,3));
     this.add(asphalt,r.river?'RIVER_ROAD':'COAST_ROAD');
+    if(r.glacier)return;
     if(!r.river){
       const wall=[[-.37,-.21],[-.37,1.05],[.37,1.05],[.37,-.21]];
       this.add(strip(a,b,.8,wall.length,(s,i)=>{

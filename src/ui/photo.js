@@ -29,6 +29,13 @@ export class PhotoBar {
     button(files, '存圖', 'Enter', () => g.savePhoto()).className = 'main';
     button(files, '離開', 'P', () => g.togglePhoto());
     this.buttons = [...bar.querySelectorAll('button')];
+    // 切換提示會改變工具列寬度。等點擊已命中再切換，避免按下和放開落在不同按鈕。
+    bar.addEventListener('click', e => {
+      if (!e.pointerType) return;
+      const input = this.g.input;
+      input.device = e.pointerType === 'touch' ? 'touch' : 'key';
+      if ('fallback' in input) input.fallback = input.device;
+    }, true);
     addEventListener('blur', () => this.stop());
     addEventListener('keydown', e => this.key(e), true);
     addEventListener('keyup', e => { if (this.source === 'key' && e.code === this.keyHeld) this.stop(); }, true);
@@ -49,11 +56,14 @@ export class PhotoBar {
   }
   describe() {
     const d = this.device = this.g.input.device;
+    const focused = this.root.contains(document.activeElement);
     this.root.classList.toggle('keys', d === 'key');
     this.tip.textContent = {
       touch: '單指轉向　雙指縮放與平移　點畫面對焦',
-      pad: this.root.contains(document.activeElement) ? '十字鍵左右選擇　A 操作　B 返回' : '搖桿移動與轉向　A 存圖　十字鍵選取　View 離開'
-    }[d] || 'WASD QE 移動　拖曳轉向　滾輪變焦　點畫面對焦';
+      pad: focused ? '十字鍵左右選擇　A 操作　B 返回' : '搖桿移動與轉向　A 存圖　十字鍵選取　View 離開'
+    }[d] || (focused
+      ? 'Tab 選擇　' + (document.activeElement.code ? '按住空白鍵調整' : 'Enter 確認') + '　P 離開'
+      : 'WASD QE 移動　拖曳轉向　滾輪變焦　點畫面對焦　Tab 選擇');
   }
   stop(b = this.held) {
     if (!b || b !== this.held) return;
@@ -66,6 +76,7 @@ export class PhotoBar {
   }
   move(dx) {
     this.stop();
+    this.g.hideUI = false;
     const bs = this.buttons, i = bs.indexOf(document.activeElement);
     const next = i < 0 ? (dx < 0 ? bs.length - 1 : 0) : (i + dx + bs.length) % bs.length;
     bs[next].focus({ preventScroll: true }); this.describe();
@@ -85,9 +96,19 @@ export class PhotoBar {
     if (i.device !== 'pad') return;
     // 左搖桿也會產生方向事件，選相片按鈕只接受十字鍵。
     const left = i.take('PadL') && i.padPrev[14], right = i.take('PadR') && i.padPrev[15];
-    if (left || right) this.move(left ? -1 : 1);
+    if (i.take('PadB')) {
+      i.take('PadA');
+      this.stop();
+      if (this.root.contains(document.activeElement)) document.activeElement.blur();
+      this.describe();
+      return;
+    }
+    if (left || right) {
+      i.take('PadA');
+      this.move(left ? -1 : 1);
+      return;
+    }
     if (!this.root.contains(document.activeElement)) return;
-    if (i.take('PadB')) { this.stop(); document.activeElement.blur(); this.describe(); }
     if (i.take('PadA')) this.start(document.activeElement, 'pad');
   }
 }

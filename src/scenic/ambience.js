@@ -19,7 +19,11 @@ export class Ambience {
     right.set(1,0,0).applyQuaternion(camera.quaternion);
     const slope=(route.bend(s+4)-route.bend(s-4))/8;
     env.waterPan=.64*(right.x*slope-right.z)/Math.hypot(1,slope);
-    if(route.river){
+    if(route.glacier){
+      env.cold=1;
+      env.gust=.32+.42*gust;
+      env.nearWater=.31;
+    }else if(route.river){
       let bridge=0;
       for(const mid of crossings)bridge=Math.max(bridge,1-smooth(4,14,Math.abs(s-mid)));
       env.gust=(.23+.22*gust)*(1-.74*bridge);

@@ -57,6 +57,25 @@ try{
   await p.reload();
   assert.match((await ready())[0],/繼續第二章/);
   await capture('title');
+  const cdp=await p.context().newCDPSession(p);
+  for(const [width,height,top,right,bottom,left] of [
+    [320,480,40,0,34,0],[390,844,47,0,34,0],[480,320,0,32,24,32],
+    [520,320,0,44,32,0],[844,390,0,47,34,47],[768,1024,24,0,20,0],[1280,720,0,0,0,0]
+  ]){
+    await p.setViewportSize({width,height});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,right,bottom,left}});
+    assert(await p.evaluate(({top,right,bottom,left})=>{
+      const title=document.querySelector('.title');
+      return [...title.querySelectorAll('small,h1,.last-order,.last-order>*,p')].every(e=>{
+        const r=e.getBoundingClientRect();
+        return r.left>=left&&r.right<=innerWidth-right&&r.top>=top&&r.bottom<=innerHeight-bottom&&
+          e.scrollWidth<=e.clientWidth+1;
+      });
+    },{top,right,bottom,left}),width+' 訂單與繼續提示應留在安全區內');
+  }
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,right:0,bottom:0,left:0}});
+  await cdp.detach();
+  await p.setViewportSize({width:844,height:430});
   await run('start');
   const b=await run('step',135);
   console.log('重載',b);
@@ -100,6 +119,34 @@ try{
   assert.equal(e.save,null);
   assert.equal(e.cols,1);
   assert.deepEqual((await run('restart-site')).distant,[1,1,1]);
+  // 最後才模擬容量不足，避免干擾前面的完整劇情與重讀。
+  await run('reset');
+  await p.evaluate(()=>{
+    window.originalSet=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='ride.island.quest')throw new DOMException('full','QuotaExceededError');
+      window.originalSet.call(this,key,value);
+    };
+  });
+  assert.equal((await run('valve',1)).save,null);
+  assert.match(await p.locator('.toast.show').innerText(),/無法儲存第二章進度/);
+  const remaining=await p.evaluate(()=>{
+    const g=__game.game;
+    g.toggleMenu(true);
+    return g.ui.tT;
+  });
+  await run('step',390);
+  assert.equal(await p.evaluate(()=>__game.game.ui.tT),remaining);
+  await p.evaluate(()=>{
+    Storage.prototype.setItem=window.originalSet;
+    const g=__game.game;
+    g.toggleMenu(false);
+    g.manual=false;
+    try{g.save()}finally{g.manual=true}
+  });
+  assert.deepEqual((await run('step',1)).save.open,[1]);
+  assert.equal(await p.evaluate(()=>__game.game.saveFailed),false);
+  assert.equal(await p.locator('.toast.show').innerText(),'第二章進度已儲存');
   assert.deepEqual(await p.evaluate(()=>['ride.book','ride.island.roam'].map(k=>localStorage.getItem(k))),[book,legacy]);
   assert.deepEqual(errors,[]);
   console.log('重玩、舊檔、章節紀錄通過');

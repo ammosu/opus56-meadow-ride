@@ -68,5 +68,48 @@ try{
     assert(r.active&&r.text.startsWith(cause+'，貨物完好')&&r.right<=266);
     if(key==='落地')await p.screenshot({path:'out/notice-load.jpg',quality:94});
   }
+  // 計時的地名和成績也使用同一個訊息框。切換裝置時不可蓋住倒數。
+  const cdp=await p.context().newCDPSession(p);
+  for(const [width,height,side=0,bottom=0] of [[320,480,0,20],[568,320],[640,320,44,21],[844,390,47,21],[768,1024],[1280,720]]){
+    await p.setViewportSize({width,height});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:side,right:side,bottom}});
+    const issues=await p.evaluate(({side,bottom})=>{
+      const g=__game.game,u=g.ui,errors=[];
+      g.setMode('t1');
+      const check=(phase)=>{
+        for(const device of ['key','touch','pad']){
+          g.input.device=device;
+          u.update(1/60,g);
+          const label=phase+' '+device;
+          const box=u.toast.getBoundingClientRect();
+          if(!u.toast.classList.contains('show')||getComputedStyle(u.toast).visibility==='hidden'||
+             box.left<side||box.right>innerWidth-side||box.bottom>innerHeight-bottom||box.top<0)
+            errors.push(label+' 訊息超界');
+          if(phase!=='成績'&&u.cnt.textContent!==phase)errors.push(label+' 倒數未顯示');
+          for(const e of [u.cnt,u.menuBtn,u.bellB,u.time]){
+            if(e===u.cnt&&!e.classList.contains('show')||!e.offsetWidth||getComputedStyle(e).visibility==='hidden')continue;
+            const r=e.getBoundingClientRect();
+            if(box.top<r.bottom&&box.bottom>r.top&&box.left<r.right&&box.right>r.left)
+              errors.push(label+' 訊息遮擋 '+e.className);
+          }
+          if(phase==='成績'){
+            const keys={touch:'選單',pad:'B 再騎一次',key:'Esc'};
+            if(!u.toast.innerText.includes(keys[device])||getComputedStyle(u.time).visibility!=='hidden')
+              errors.push(label+' 秒表或按鍵提示');
+          }
+        }
+      };
+      check('3');
+      g.updTrial(3.01);
+      check('出發');
+      g.trial.state='done';
+      u.trialResult(222.67,222.674);
+      check('成績');
+      u.update(9.1,g);
+      if(getComputedStyle(u.time).visibility==='hidden')errors.push('結算後秒表未恢復');
+      return errors;
+    },{side,bottom});
+    assert.deepEqual(issues,[],width+' 計時介面 '+issues.join(', '));
+  }
   assert.deepEqual(errs,[]);
 }finally{await b.close()}

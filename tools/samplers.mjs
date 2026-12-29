@@ -44,13 +44,19 @@ try{
       return [...lines];
     };
   });
-  const scenic=process.argv.includes('--scenic');
+  const glacier=process.argv.includes('--glacier');
+  const scenic=glacier||process.argv.includes('--scenic');
   const island=process.argv.includes('--island');
   if(island)await page.addInitScript(()=>localStorage.setItem('ride.book',JSON.stringify({v:1,completed:true})));
-  const path=scenic?'rides.html?route=coast':island?'chapter2.html?manual=1&q=low':'?manual=1&mode=journey';
+  const path=glacier?'rides.html?route=glacier&m=959':
+    scenic?'rides.html?route=coast':island?'chapter2.html?manual=1&q=low':'?manual=1&mode=journey';
   await page.goto(new URL(path,process.env.BASE_URL||'http://127.0.0.1:5199/').href);
   if(scenic)await page.waitForSelector('#go:enabled',{timeout:90000});
   else await page.waitForFunction(()=>window.__game?.ready,null,{timeout:120000});
+  if(glacier){
+    await page.waitForSelector('#viewer img',{state:'attached'});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  }
   const names=await page.evaluate(()=>window.countSamplers());
   for(const list of new Set(names))console.log(list.split(',').length,list);
   if(island)assert(new URL(page.url()).pathname.endsWith('chapter2.html'));

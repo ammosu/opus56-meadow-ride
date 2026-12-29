@@ -7,11 +7,12 @@ const suites={
     'cedar-ground','deer-feet','river-bank','river-clearance','cape-ground','scenic-geometry','scenic-floor'],
   handling:['bike-grip','hop-timing','scenic-edge','scenic-framing --all','scenic-framing --all --finish',
     'checkpoint','story-lines','surface-notice','test-physics'],
-  inputs:['scenic-input','scenic-pad','scenic-resume','scenic-recovery','scenic-layout','order-input','island-controls','island-input'],
+  inputs:['scenic-input','scenic-pad','scenic-menu','scenic-resume','scenic-recovery','scenic-layout','order-input',
+    'island-controls','island-input','ui-navigation','pause-input','photo-controls'],
   saves:['trial-save','progress-save','storysave','island-save'],
-  graphics:['samplers --strict','samplers --strict --island','samplers --strict --scenic','scenic-perf'],
+  graphics:['samplers --strict','samplers --strict --island','samplers --strict --scenic','samplers --strict --glacier','scenic-perf'],
   story:['surface-ui','captions','roam-starts','ride-tips','flock-bell','sheep-step'],
-  final:['scenic','scenic-play','chapters --strict']
+  final:['scenic','scenic-play','glacier','chapters --strict']
 };
 const groups=process.argv.slice(2);
 if(!groups.length||groups.some(g=>!Object.hasOwn(suites,g))){

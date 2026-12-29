@@ -66,9 +66,14 @@ export class Reunion {
     const close=smooth(16,21,t), push=smooth(21,29,t);
     c.position.lerp(point(-2.4+push*.65,2.9,1.65),close);
     const target=c.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(c.position);
-    target.lerp(point(.95+.35*push,.38,1.48),close);
+    // 窄直幅也要同時看得到車手和遞出的信，保留原來的推鏡節奏。
+    const portrait=1-smooth(.48,.72,c.aspect);
+    target.lerp(point(.95+(.35-.20*portrait)*push,.38,1.48),close);
     c.lookAt(target);
-    c.fov += ((c.aspect<1 ? 58 : 42)-c.fov)*close;
+    const fov=c.aspect<.62
+      ? 2*Math.atan(Math.tan(29*Math.PI/180)*.62/c.aspect)*180/Math.PI
+      : c.aspect<1 ? 58 : 42;
+    c.fov += (fov-c.fov)*close;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     g.fade = 1-smooth(29,31,t);

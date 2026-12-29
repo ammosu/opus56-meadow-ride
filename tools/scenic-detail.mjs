@@ -1,8 +1,9 @@
 // 固定時步比較行進中的煞車線、車架和手，避免不同截圖取到不同路段。
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import {routes} from '../src/scenic/route.js';
 const [tag='detail',route='river',...ratios]=process.argv.slice(2);
-assert(/^[-a-z0-9_]+$/i.test(tag)&&['river','coast','forest'].includes(route));
+assert(/^[-a-z0-9_]+$/i.test(tag)&&Object.hasOwn(routes,route));
 const b=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try{
   for(const dpr of ratios.length?ratios.map(Number):[1,1.4]){
@@ -25,6 +26,7 @@ try{
     url.search=new URLSearchParams({route,m:20});
     await p.goto(url.href);
     await p.waitForSelector('#go:enabled',{timeout:90000});
+    assert.equal(await p.locator('h1').textContent(),routes[route].name);
     await p.keyboard.down('w');
     await p.keyboard.press('h');
     await p.evaluate(()=>step(28));

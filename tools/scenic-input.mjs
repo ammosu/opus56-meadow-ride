@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import {checkRideTap} from './ride-tap.mjs';
 
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try{
@@ -94,6 +95,18 @@ try{
   });
   await page.screenshot({path:'out/controls-forward.jpg'});
   await speed(0,1);
+  await checkRideTap(page,'#bell');
+  const camera=page.locator('#camera');
+  const original=await camera.getAttribute('title');
+  await checkRideTap(page,'#camera');
+  assert.notEqual(await camera.getAttribute('title'),original);
+  await camera.tap();
+  assert.equal(await camera.getAttribute('title'),original);
+  await checkRideTap(page,'#sound');
+  await page.locator('#sound').tap();
+  await checkRideTap(page,'#menu');
+  await page.waitForSelector('main:visible');
+  await page.tap('#go');
   await page.locator('#menu').tap();
   await page.waitForSelector('main:visible');
   assert.deepEqual(errors,[]);

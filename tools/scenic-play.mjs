@@ -1,10 +1,13 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import {routes} from '../src/scenic/route.js';
 const b=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try {
- for (const k of process.argv.length>2?process.argv.slice(2):['coast','river','forest']){
+ for (const k of process.argv.length>2?process.argv.slice(2):Object.keys(routes)){
  const p=await b.newPage({viewport:{width:840,height:540},hasTouch:true});
  const errors=[];
+ const photos=[];
+ p.on('request',r=>{if(/glacier[^/]*\.png/.test(r.url()))photos.push(r.url())});
  p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&m.text().includes('GL_')){if(errors.length<2)console.log(m.text().slice(-750));errors.push(m.text())}});
  p.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)});
  const url=(process.env.BASE_URL||'http://127.0.0.1:5199/')+'rides.html?route='+k;
@@ -62,7 +65,19 @@ try {
    await p.locator('#go').click();
    await p.waitForFunction(()=>document.querySelector('progress').value<.01);
    console.log('swap, pause, audio toggle, finish and restart OK');
+ }else if(k!=='glacier'){
+   await p.goto(url+'&m='+(routes[k].length-1));
+   await p.waitForSelector('#go:enabled');
+   await p.keyboard.down('w');
+   await p.waitForFunction(finish=>document.querySelector('h1').textContent==='抵達'+finish,routes[k].finish);
+   await p.keyboard.up('w');
+   assert.equal(await p.locator('#go').textContent(),'再騎一次');
+   assert.equal(await p.locator('#postcard').count(),0);
+   await p.screenshot({path:'out/'+k+'-finish.jpg'});
+   await p.locator('#go').tap();
+   await p.waitForFunction(()=>document.querySelector('progress').value<.01);
  }
+ assert.deepEqual(photos,[]);
  await p.close();
  assert.equal(errors.length,0);
  }

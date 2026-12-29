@@ -36,7 +36,9 @@ try{
   assert.match(await p.locator('#hint').textContent(),/斷線/);
   await set([0,7]);await frames();
   assert(await p.locator('main').isVisible());
+  assert.match(await p.locator('#hint').textContent(),/已接回.*放開/);
   await set([]);await frames();
+  assert.doesNotMatch(await p.locator('#hint').textContent(),/斷線|接回/);
   await set([0]);await play();
   await set([9]);await paused();
   await set('blocked');await frames();

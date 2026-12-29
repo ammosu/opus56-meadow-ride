@@ -6,6 +6,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--
 try{
   const page=await browser.newPage({viewport:{width:720,height:450},hasTouch:true});
   const errors=[];
+  const photos=[];
+  page.on('request',r=>{if(/glacier[^/]*\.png/.test(r.url()))photos.push(r.url())});
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('texture units'))errors.push(m.text().slice(-480))});
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(60000);
@@ -16,8 +18,8 @@ try{
     url.search=new URLSearchParams({route,m:Math.floor(data.length*.4)});
     await page.goto(url.href);
     const first=choices.indexOf(data.bike);
-    for(let i=0;i<3;i++){
-      const bike=choices[(first+i)%3];
+    for(let i=0;i<choices.length;i++){
+      const bike=choices[(first+i)%choices.length];
       await wait();
       assert.equal(await page.locator('#routes [aria-pressed=true]').textContent(),data.name);
       assert.equal(await page.locator('#bikes [aria-pressed=true]').textContent(),bikes[bike]);
@@ -32,8 +34,8 @@ try{
       await page.waitForSelector('main:visible');
       const actual=await page.locator('#progress span').textContent();
       console.log(data.name,bikes[bike],actual);
-      if(i<2){
-        const next=choices[(first+i+1)%3];
+      if(i+1<choices.length){
+        const next=choices[(first+i+1)%choices.length];
         await page.locator('#bikes button').getByText(bikes[next],{exact:true}).tap();
         await page.waitForURL(u=>u.searchParams.get('bike')===next);
         const resumed=Number(new URL(page.url()).searchParams.get('m'));
@@ -41,5 +43,6 @@ try{
       }
     }
   }
+  assert.deepEqual(photos,[],'原路線及冰川湖岸前半段不應載入照片');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

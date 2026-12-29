@@ -43,6 +43,19 @@ try{
   await p.reload();
   await ready();
   assert.equal(await p.locator('#go').innerText(),'出發');
+  const before=await p.evaluate(()=>history.length);
+  for(const [group,label,next] of [['routes','冰川湖岸','公路車'],['bikes','公路車','城市車']]){
+    const option=p.locator('#'+group+' button',{hasText:label});
+    await option.focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#'+group+' button[aria-pressed=true]:focus-visible',{timeout:30000});
+    await ready();
+    assert(await option.evaluate(b=>b===document.activeElement),label+' 重載後保留焦點');
+    assert.equal(new URL(p.url()).hash,'');
+    assert.equal(await p.evaluate(()=>history.length),before);
+    await p.keyboard.press('Tab');
+    assert.equal(await p.locator('button:focus').innerText(),next);
+  }
   assert.equal(await p.evaluate(()=>localStorage.getItem('ride.story')),'untouched');
   console.log('續騎',paused,'m，車款、瀏覽歷程、終點清除與主線隔離通過');
   assert.deepEqual(errors,[]);

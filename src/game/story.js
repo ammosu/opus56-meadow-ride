@@ -215,7 +215,11 @@ export class Story {
         this.dl.over = true;
         const saved=this.g.extras.records.finish();
         // 通關記號和接續點至少保留一份。這次仍可透過 history 進第二章。
-        if (saved && this.keep) try { localStorage.removeItem(KS); } catch { }
+        if (saved && this.keep) {
+          try { localStorage.removeItem(KS); } catch { }
+          // 若剛才只存得下通關記號，釋出接續點空間後再補寫末張收據。
+          if (g.extras.records.unsaved) g.extras.records.write();
+        }
       }
       if (f > 31.74 && !L.pawl) { L.pawl = true; g.sound.event({ type: 'freewheel' }); }
       if (f > 35.4) {

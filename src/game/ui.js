@@ -2,15 +2,12 @@
 import { PLACES, TRIALS, ROAM_STARTS } from '../world/layout.js';
 import { NUM } from './delivery.js';
 import { RideInfo } from '../ui/ride.js';
+import { bindRideTap, pressMenuButton } from '../ui/ride-tap.js';
 import { PhotoBar } from '../ui/photo.js';
 import { Paper } from '../ui/paper.js';
-import { duration } from '../ui/format.js';
+import { duration, trialTime as fmt } from '../ui/format.js';
+export { fmt };
 const h = (t, c, p, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; p?.append(e); return e; };
-export const fmt = s => {
-  if (s == null) return '—';
-  const t = Math.round(s * 100);
-  return `${Math.floor(t / 6000)}:${((t % 6000) / 100).toFixed(2).padStart(5, '0')}`;
-};
 export class UI {
   constructor(g) {
     this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.flow = h('i', 'flow', this.hud); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r);
@@ -23,6 +20,35 @@ export class UI {
     this.scenic.hidden = true;
     this.scenic.onclick = () => location.assign('./rides.html');
     this.island.onclick = () => location.assign('./chapter2.html');
+    this.scenic.setAttribute('aria-keyshortcuts','3');
+    this.island.setAttribute('aria-keyshortcuts','2');
+    // 標題畫面以 Tab 選入口時，不讓「任意鍵開始」先接走按鍵。
+    addEventListener('keydown',e=>{
+      const book=g.extras?.book;
+      if(g.state!=='title'||g.hideUI||book?.dialog.open)return;
+      // Shift 早於 Tab 送達，瀏覽器快捷鍵也不該觸發「任意鍵開始」。
+      if(e.key==='Shift'||e.altKey||e.ctrlKey||e.metaKey||e.isComposing){
+        e.stopPropagation();
+        return;
+      }
+      const entries=this.titleEntries();
+      if(!entries.length)return;
+      const index=entries.indexOf(document.activeElement);
+      if(e.code==='Tab'||index>=0&&e.code.startsWith('Arrow')){
+        e.stopPropagation();
+        e.preventDefault();
+        g.input.device='key';
+        this.stepTitle(entries,index,e.code==='Tab'?e.shiftKey:e.code==='ArrowUp'||e.code==='ArrowLeft');
+      }else if(index>=0&&['Enter','NumpadEnter','Space','Escape'].includes(e.code)){
+        e.stopPropagation();
+        e.preventDefault();
+        g.input.device='key';
+        if(!e.repeat){
+          if(e.code==='Escape')entries[index].blur();
+          else entries[index].click();
+        }
+      }
+    },true);
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
@@ -64,7 +90,7 @@ export class UI {
     if (b !== document.activeElement) b.focus({ preventScroll: true });
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  press() { if (this.at) this.nav[this.at[0]][this.at[1]].click(); }
+  press() { if (this.at) pressMenuButton(this.nav[this.at[0]][this.at[1]]); }
   menuKey(e) {
     if (!this.menuOn || this.g.extras.book.dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
     // 瀏覽器也會替已聚焦的按鈕送 click。只派送一次，並隔開騎乘的快捷鍵。
@@ -76,7 +102,7 @@ export class UI {
     this.navigate(k, e.shiftKey);
   }
   menuPad(i) {
-    for (const k of ['Escape', 'PadB', 'PadA', 'PadL', 'PadR', 'PadU', 'PadD']) {
+    for (const k of ['Escape', 'PadB', 'PadL', 'PadR', 'PadU', 'PadD', 'PadA']) {
       if (i.take(k)) return this.navigate(k);
     }
   }
@@ -113,6 +139,7 @@ export class UI {
     menu.id = 'ride-menu'; menu.setAttribute('role', 'dialog');
     menu.setAttribute('aria-modal', 'true'); menu.setAttribute('aria-labelledby', 'pause-title');
     this.menuBtn.setAttribute('aria-controls', menu.id); this.menuBtn.setAttribute('aria-expanded', 'false');
+    bindRideTap(this.menuBtn,()=>!this.menuOn && !this.menuBtn.inert);
     const panel = h('div', 'panel', menu), header = h('header', '', panel);
     h('i', 'ridge', header); h('h2', '', header, '暫停').id = 'pause-title';
     this.place = h('div', 'place', header);
@@ -122,6 +149,8 @@ export class UI {
       const height = groups.clientHeight, total = groups.scrollHeight;
       groups.style.setProperty('--thumb', total > height ? (100 * height / total) + '%' : '0%');
       groups.style.setProperty('--pos', 100 * groups.scrollTop / Math.max(1, total - height) + '%');
+      groups.classList.toggle('above',groups.scrollTop>1);
+      groups.classList.toggle('below',total-height-groups.scrollTop>1);
     };
     groups.onscroll = scroll;
     // 轉向或收起網址列會改變可視列數。只在尺寸改變時帶回焦點，
@@ -147,7 +176,7 @@ export class UI {
     this.row(settings, '畫質', [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); });
     const auto = this.rows[4].bs[0]; auto.setAttribute('aria-label', '自動'); auto.setAttribute('aria-describedby', 'actual-quality');
     this.quality = h('small', 'current', auto); this.quality.id = 'actual-quality';
-    this.row(rides, '風景騎行', [['coast','海岸'],['river','河濱'],['forest','杉林']], () => null, route => {
+    this.row(rides, '風景騎行', [['coast','海岸'],['river','河濱'],['forest','杉林'],['glacier','冰川']], () => null, route => {
       g.saveTrip();
       location.assign('./rides.html?route=' + route);
     });
@@ -335,6 +364,7 @@ export class UI {
     this.hT = text ? this.hT - dt : 0;
   }
   say(t, sec = 3.4, sub = '', low = false) {
+    this.toast.classList.remove('trial-result');
     this.toast.classList.toggle('low', low);
     this.toast.replaceChildren(); h('div', '', this.toast, t);
     this.toastDevice = this.g.input.device;
@@ -342,12 +372,17 @@ export class UI {
     if (sub) this.subtitle = h('small', '', this.toast, this.toastText ? sub(this.toastDevice) : sub);
     this.toast.classList.add('show'); this.tT = sec;
   }
-  trialResult(time, best) {
+  trialResult(time, best, saveFailed = false) {
     const gap = time - best, diff = Math.abs(gap);
     const result = best == null ? '第一筆紀錄' : !gap ? '追平最佳時間' :
-      (gap < 0 ? '新的最佳時間，快' : '慢') + (diff < .005 ? '不到 0.01 秒' : '了 ' + diff.toFixed(2) + ' 秒');
-    this.say(fmt(time), 9, device => result + '　' +
+      (gap < 0 ? '新的最佳時間，快' : '慢') + (diff < .005 ? '不到\u00a00.01\u00a0秒' : '了\u00a0' + diff.toFixed(2) + '\u00a0秒');
+    this.say(fmt(time), 9, device => result + '\n' +
       ({ touch: '從選單可以再騎一次', pad: 'B 再騎一次' }[device] || 'R 再騎一次　Esc 換路線'));
+    this.toast.classList.add('trial-result');
+    if (saveFailed) {
+      const warning=h('span','save-error',this.toast.firstElementChild,'成績未儲存');
+      warning.setAttribute('role','alert');
+    }
   }
   slip(o) { this.ticket.slip(o); }
   receipt(o) { this.ticket.receipt(o); }
@@ -408,16 +443,46 @@ export class UI {
       this.flow.style.transform = `scaleX(${f})`; this.flow.style.opacity = f > .04 ? .35 + .55 * f : 0; this.lastF = f;
     }
   }
+  titleEntries() {
+    const book=this.g.extras?.book;
+    return [this.res,this.island,this.scenic,book?.title,book?.jobs].filter(b=>b?.offsetWidth);
+  }
+  stepTitle(entries,index,back) {
+    const n=entries.length;
+    const next=index<0?(back?n-1:0):(index+(back?-1:1)+n)%n;
+    entries[next].focus({preventScroll:true});
+  }
+  titlePad(i) {
+    if(!i.pressed.size||this.g.hideUI)return false;
+    const back=i.pressed.has('PadU')||i.pressed.has('PadL');
+    const move=back||i.pressed.has('PadD')||i.pressed.has('PadR');
+    if(!move&&!i.pressed.has('PadA')&&!i.pressed.has('PadB'))return false;
+    const entries=this.titleEntries(),index=entries.indexOf(document.activeElement);
+    // 未選入口時按 A 仍直接開始第一章。移動與確認同時發生時只移動。
+    if(!entries.length||(!move&&index<0&&!i.pressed.has('PadB')))return false;
+    i.device='pad';
+    if(i.pressed.has('PadB'))entries[index]?.blur();
+    else if(move)this.stepTitle(entries,index,back);
+    else entries[index].click();
+    i.pressed.clear();
+    i.any=false;
+    return true;
+  }
   titleInfo(g) {
     this.scenic.hidden = g.hideUI || g.state !== 'title';
     this.island.hidden = g.hideUI || g.state !== 'title' || !g.extras.records.completed;
     this.title.classList.toggle('show', !g.hideUI && g.state === 'title');
     if (g.state !== 'title') return;
     const name = g.trip0 ? g.story.name() : '', device = g.input.device;
+    this.root.classList.toggle('title-keys',device==='key');
+    this.root.classList.toggle('title-pad',device==='pad');
     // 自由騎乘有舊進度時，Enter 和手把 Y 會接續，不能說任意鍵。
-    const s = name ? ({ touch: '點一下畫面，接續', pad: '按任意鈕，接續' }[device] || '按任意鍵，接續') + name
-      : g.trip ? ({ touch: '點空白處從山頂出發', pad: '按 A 從山頂出發' }[device] || '按 W 從山頂出發')
-      : { touch: '點一下畫面開始', pad: '按任意鈕開始' }[device] || '按任意鍵或點一下開始';
+    const choosing=document.activeElement?.matches('.res,.island-link,.scenic-link,.ex-cover button');
+    const s = choosing && device!=='touch'
+      ? device==='pad'?'十字鍵切換　A 確認　B 返回':'↑↓ 選擇　Enter 確認　Esc 返回'
+      : name ? ({ touch: '點一下畫面，接續', pad: '按 A 接續' }[device] || '按任意鍵，接續') + name
+      : g.trip ? ({ touch: '點空白處從山頂出發', pad: '按 A 從山頂出發　十字鍵選擇' }[device] || '按 W 從山頂出發')
+      : { touch: '點一下畫面開始', pad: '按 A 開始　十字鍵選擇' }[device] || '按任意鍵或點一下開始';
     if (s !== this.sT) this.start.textContent = this.sT = s;
     const r = g.trip ? `接續上次：${g.tripName()}` + ({ touch: '', pad: '　Y' }[device] ?? '　Enter') : '';
     if (r !== this.rT) { this.res.textContent = this.rT = r; this.res.classList.toggle('on', !!r); }

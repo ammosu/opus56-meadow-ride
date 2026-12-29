@@ -23,7 +23,7 @@ export function frameRide(cam,rig,bike,tour){
   camera.translateZ(-.084*(standing-upright));
   if(bike==='road')camera.translateZ(-.070*portrait*forward);
   // 燈塔進入視線後，寬螢幕逐漸抬頭；手動轉頭沿用原本的視角。
-  const arrival=route.river?0:route.forest?smooth(920,960,tour.metres)*.105:
+  const arrival=route.glacier?.126:route.river?0:route.forest?smooth(920,960,tour.metres)*.105:
     smooth(1290,1440,tour.metres)*(bike==='road'?.18:.112);
   const tilt=(route.river?.165:.09)+arrival*(1-.42*standing);
   camera.rotateX((-.215+tilt*wide+.083*portrait)*forward-.035*standing-.22*overBar-(bike==='road'?.005:.051)*upright);

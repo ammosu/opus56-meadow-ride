@@ -1,3 +1,10 @@
+// 兩章的計時先四捨五入到百分之一秒，再拆分分秒，避免顯示 0:60.00。
+export function trialTime(seconds) {
+  if (seconds == null) return '—';
+  const ticks = Math.round(seconds * 100);
+  return Math.floor(ticks / 6000) + ':' + ((ticks % 6000) / 100).toFixed(2).padStart(5, '0');
+}
+
 // 訂單、收據和騎乘中的數字沿用同一份交割資料。
 export const duration = (time, par) => {
   if (!Number.isFinite(par)) return Math.floor(time / 60) + ' 分 ' + String(Math.floor(time % 60)).padStart(2, '0') + ' 秒';

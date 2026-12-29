@@ -74,6 +74,24 @@ const result=await p.evaluate(()=>{
  return phases;
 });
 await p.screenshot({path:'out/chapter-letter.jpg',quality:95,animations:'disabled'});
+// 片尾推近時，直向也要看得見兩人，字幕不能遮到遞信的手。
+for(const [width,height] of [[390,844],[320,568],[320,480],[768,1024],[800,450]]){
+ await p.setViewportSize({width,height});
+ await p.waitForFunction(aspect=>Math.abs(__game.game.camera.aspect-aspect)<.005,width/height);
+ const frame=await p.evaluate(()=>{
+   const g=__game.game;
+   g.update(1/60);
+   const v=g.reunion.visitor;
+   const points=[g.rig.head,v.head,v.sides[1].hand].map(o=>{
+     const p=o.getWorldPosition(o.position.clone()).project(g.camera);
+     return [(p.x+1)/2,(1-p.y)/2];
+   });
+   const box=g.ui.dialogue.getBoundingClientRect();
+   return {points,subtitle:box.top/innerHeight,inside:box.x>=0&&box.right<=innerWidth&&box.bottom<=innerHeight};
+ });
+ assert(frame.inside&&frame.points.every(([x,y])=>x>.06&&x<.94&&y>.04&&y<frame.subtitle-.04),
+   width+'×'+height+' '+JSON.stringify(frame));
+}
 const completed=await p.evaluate(()=>{
  const g=__game.game;
  for(let i=0;i<900&&g.state==='finale';i++)g.update(1/60);

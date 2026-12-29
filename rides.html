@@ -29,14 +29,22 @@
   </svg>
 </button>
 <main>
-  <div class="kicker">草原騎行　 /　 風景騎行</div>
+  <div class="kicker">草原騎行　／　風景騎行</div>
   <h1>風景騎行</h1>
   <div id="meta"></div>
-  <div id="routes" class="options" aria-label="路線"></div>
-  <div id="bikes" class="options" aria-label="車款"></div>
-  <p id="hint">按住 W 或 ↑ 踩踏，加按 Shift 衝刺。A、D 左右移動，S 或 ↓ 煞車。單車會自動過彎。<br>放開空白鍵起跳，C 換視角，F 按鈴，H 切換介面。拖曳滑鼠環顧，按 Home 看向前方。</p>
-  <button id="go" disabled>正在準備路線…</button>
+  <div id="routes" class="options" role="group" aria-label="路線"></div>
+  <div id="bikes" class="options" role="group" aria-label="車款"></div>
+  <p id="hint" aria-live="polite"><span><kbd>W / ↑</kbd> 踩踏</span> <span><kbd>Shift</kbd> 衝刺</span> <span><kbd>S / ↓</kbd> 煞車</span> <span><kbd>A D</kbd> 左右移動</span> <span>放開<kbd>空白鍵</kbd>起跳</span> <span><kbd>C</kbd> 換視角</span> <span><kbd>F</kbd> 按鈴</span> <span><kbd>H</kbd> 切換介面</span> <span>拖曳環顧</span> <span><kbd>Home</kbd> 看向前方</span> <span>單車自動過彎</span></p>
+  <div class="ride-actions">
+    <button id="go" disabled>正在準備路線…</button>
+    <button id="help" aria-haspopup="dialog" hidden>操作說明</button>
+  </div>
 </main>
+<dialog id="controls" aria-labelledby="control-title">
+  <h2 id="control-title"></h2>
+  <p id="control-text"></p>
+  <form method="dialog"><span>單車自動過彎</span><button autofocus>回到路線選單</button></form>
+</dialog>
 <dialog id="change" aria-labelledby="destination" aria-describedby="loss">
   <h2 id="destination"></h2>
   <p id="loss"></p>
