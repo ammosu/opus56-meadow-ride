@@ -95,8 +95,13 @@ try {
         for(const el of options)pointer(el,false,'收單後被擋');
         if(n===4)break;
         d.t=d.trip.par-33;d.settle();
-        g.state='scene';u.receipt({head:'第二趟',main:d.good.name,state:'完好',t:d.t,q:1,drops:5,early:true,tip:d.res.tip});
+        g.state='scene';u.receipt({storyTrip:n,head:'第二趟',main:d.good.name,unit:d.good.unit,state:'完好',t:d.t,q:1,drops:5,early:true,tip:d.res.tip});
+        if(n===2)u.paper.classList.add('reveal');
         for(const q of home)test('收據'+n,q);
+        if(n===3){
+          u.receipt({storyTrip:n,head:'第四趟',main:'車鈴一個',state:'全毀',t:280,q:0,drops:1});
+          test('裂鈴',[5.95,'阿桂嬸','聽見了。跟你小時候一樣，到了就按一下。']);
+        }
         u.speak(home[0]);parcel(d.res.tip);
         d.next();g.state='ride';
       }

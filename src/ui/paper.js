@@ -1,6 +1,19 @@
 // 只有單據使用芫荽。時間與完好度照交割當下的值，不改判定。
+import { cracked } from '../game/words.js';
 import { condition, duration } from './format.js';
 
+// 同一筆補訂，印在第三張收據、第四張單與簿子背面。
+export function sketch(parent) {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 64 42');
+  svg.setAttribute('class','bell-sketch');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','客人畫的小圓頂、短柄和兩道彎線');
+  const path=document.createElementNS(ns,'path');
+  path.setAttribute('d','M8 29Q9 9 26 9T45 29Q26 31 8 29ZM7 32Q26 34 47 31M23 9Q22 3 27 4T30 9M42 20L52 17 54 20 44 24M20 34L21 39 32 38 33 33M44 8Q50 9 51 13M47 3Q55 4 57 12');
+  svg.append(path);parent.append(svg);
+}
 export class Paper {
   constructor(g, page, h) {
     this.g = g; this.page = page; this.h = h;
@@ -45,7 +58,12 @@ export class Paper {
     if (!same) {
       p.replaceChildren(); p.className = 'slip show'; p.inert = false;
       p.setAttribute('aria-label', '訂單');
-      h('small', '', p, '順風行　' + o.head);
+      const heading=h('small', '', p, '順風行　' + o.head);
+      if(o.storyTrip<4){
+        heading.className='with-price';
+        h('span','price',heading,'貨款　今晚的雨');
+      }
+      if(o.storyTrip===3)sketch(p);
       h('b', o.main.length > 6 ? 'long' : '', p, o.main);
       this.unit = h('span', 'unit', p);
       this.note = o.note && h('p', multi ? 'note extra' : 'note', p);
@@ -90,12 +108,14 @@ export class Paper {
     p.setAttribute('aria-label', '收據');
     h('small', '', p, '順風行　' + o.head);
     h('b', '', p, o.main);
-    h('span', 'unit', p, o.state + (o.late ? '，遲了' : ''));
+    h('span', 'unit', p, (o.unit ? o.unit+'・' : '') + o.state + (o.late ? '，遲了' : ''));
     if (o.t != null) h('div', 'term', p,
       duration(o.t, this.g.story.dl.trip.par) + '　完好 ' + condition(o.q));
     const d = h('div', 'drops', p);
     for (let i = 0; i < 6; i++) h('i', i < o.drops ? 'on' : '', d);
-    h('div', 'pay', d, o.early ? '今晚雨量加碼' : '今晚的雨量');
+    h('div', 'pay', d, o.early ? '貨款・雨量加碼' : '貨款・今晚的雨');
+    if(o.storyTrip===2)sketch(p);
+    if(o.storyTrip===3 && o.q===0)h('p','tip',p,cracked);
     if (o.tip) h('p', 'tip', p, '小費　' + o.tip + '，下趟換上');
     h('u', '', p, o.early ? '早到' : '已收');
   }

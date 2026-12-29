@@ -31,7 +31,7 @@ const cover=await p.addStyleTag({content:'#ui{visibility:hidden!important}'});
 await p.screenshot({path:'out/chapter-lake.jpg',quality:95,animations:'disabled'});
 await cover.evaluate(el=>el.remove());
 await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
- for(const [t,line] of [[2,'燈罩'],[7,'一箱'],[12,'寄來的信'],[26,'長鳴'],[31,'第一章'],[36,'']]){
+ for(const [t,line] of [[2,'燈罩'],[7,'車轍'],[12,'一封信'],[16,'阿桂嬸'],[21,'我到了'],[26,'長鳴'],[31,'第一章'],[36,'']]){
    g.look.t=t;
    g.story.ending(.016);
    if(!g.ui.ln.textContent.includes(line))throw Error('Missing '+line);

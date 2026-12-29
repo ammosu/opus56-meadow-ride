@@ -147,7 +147,18 @@ export class Sound {
       case 'charge': { const f = 146.8 * Math.pow(2, [0, 0, 2, 4, 7, 9, 12, 14, 16][e.k] / 12); this.glass(f, .05, 2.6, .07); this.glass(f * 1.5, .16, 2.0, .035); B({ f: 90, f2: 150, q: 1.2, d: .55, g: .9, type: 'lowpass', buf: 'brown' }); B({ f: 1700, q: 2.2, d: .05, g: .9, at: .42 }); break; }
       case 'gate': B({ f: 70, f2: 48, q: 1, d: 2.6, g: 1.3, type: 'lowpass', buf: 'brown' }); B({ f: 420, f2: 700, q: .8, d: 2.2, g: .35, buf: 'crunch', rate: .6 }); B({ f: 180, f2: 80, q: .9, d: .35, g: 1.4, type: 'lowpass', buf: 'brown', at: 2.2 }); break;
       case 'freewheel': freewheel(this); break;
-      /* 車鈴：兩下黃銅。遠的那一聲慢、低、帶長長的殘響 */ case 'bell': for (const [at, k] of [[0, 1], [.13, .8]]) { [2093, 3140, 4710, 6280].forEach((f, i) => this.glass(f * (1 + .002 * i), at, 1.7 - i * .3, .10 * k / (1 + i * .9))); B({ f: 5200, q: 2, d: .02, g: .35 * k, at }); } break; case 'bellFar': [523.3, 784.9, 1046.5, 1568].forEach((f, i) => this.glass(f, i * .05, 6 - i * .8, .055 / (1 + i * .6))); this.glass(261.6, .1, 6, .05); break;
+      /* 車鈴：兩下黃銅。遠的那一聲慢、低、帶長長的殘響 */ case 'bell': for (const [at, k] of [[0, 1], [.13, .8]]) { [2093, 3140, 4710, 6280].forEach((f, i) => this.glass(f * (1 + .002 * i), at, 1.7 - i * .3, .10 * k / (1 + i * .9))); B({ f: 5200, q: 2, d: .02, g: .35 * k, at }); } break;
+      case 'buckle':
+        B({f:4200,q:2,d:.24,g:.11,at:0});
+        this.glass(1670,.2,.16,.105);this.glass(2490,.22,.11,.055);break;
+      case 'bucket':
+        for(const at of (e.knock ? [0,.23] : [0,.48,.83])){
+          this.glass(394,at,.26,.09);this.glass(808,at,.14,.058);
+          B({f:1800,q:2,d:.028,g:.08,at});
+        }break;
+      case 'bellFar':
+        if(e.cracked)B({f:2600,q:1,d:.23,g:.13,at:0});
+        [523.3, 784.9, 1046.5, 1568].forEach((f, i) => this.glass(f, i * .05, 6 - i * .8, .055 / (1 + i * .6))); this.glass(261.6, .1, 6, .05); break;
       case 'clink': for (let i = 0; i < 5; i++) this.glass(2600 + 2400 * R(), i * .045 + R() * .03, .35, .05 + .10 * sat(e.k * 3)); break; case 'rattle': if (e.glass) { this.glass(2900 + 1700 * R(), 0, .22, .018 + .045 * sat(e.k)); if (R() < .5) this.glass(3600 + 1900 * R(), .03 + .03 * R(), .18, .012 + .03 * sat(e.k)); } else B({ f: 320 + 160 * R(), f2: 180, q: .9, d: .07, g: .10 + .25 * sat(e.k), type: 'lowpass', buf: 'brown' }); break; /* 綁帶繃緊：短短一聲往上扯的吱嘎 */ case 'strain': B({ f: 300 + 80 * R(), f2: 620 + 160 * e.k, q: 5, d: .20, g: .5 + .6 * sat(e.k), buf: 'crunch', rate: .7 }); B({ f: 1500, f2: 2300, q: 7, d: .13, g: .14 + .2 * sat(e.k), at: .05 }); if (e.glass) this.glass(3100 + 900 * R(), .06, .2, .03); break; case 'jolt': B({ f: 210, f2: 90, q: .8, d: .18, g: .5 + sat(e.k * 3), type: 'lowpass', buf: 'brown' }); B({ f: 900, q: .5, d: .12, g: .25, buf: 'crunch' }); break;
       case 'hoop': B({ f: 260, f2: 1900, q: .7, d: .42, g: 1.3, rev: .3 }); B({ f: 1500, f2: 320, q: .7, d: .60, g: .9, at: .22, rev: .3 }); this.glass(293.7 * Math.pow(2, [0, 2, 4, 7, 9][e.k % 5] / 12), .08, 2.4, .05); break;
     }

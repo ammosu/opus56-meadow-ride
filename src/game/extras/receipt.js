@@ -1,4 +1,6 @@
 import { GOODS, NUM, TRIPS, EARLY_Q } from '../delivery.js';
+import { journal, cracked } from '../words.js';
+import { sketch } from '../../ui/paper.js';
 import { routeMap } from './map.js';
 import { REASONS } from './trace.js';
 
@@ -41,7 +43,7 @@ function rain(parent,r) {
   const gifts = el(parent,'div','ex-gifts');
   if (r.rain != null) {
     const count = Math.min(6,Math.round(r.rain/.29) + (r.early ? 1 : 0));
-    el(gifts,'span','','雨量');
+    el(gifts,'span','','貨款・雨量');
     const row = el(gifts,'span','ex-drops');
     row.setAttribute('role','img');
     row.setAttribute('aria-label',count+' 滴');
@@ -113,6 +115,31 @@ export function showReceipt(parent,g,page,best,swap) {
   el(info,'div','ex-folio','第'+NUM[r.n]+'趟　送過 '+page.count+' 次'+which);
   result(info,r,GOODS[r.good].name,receiptStamp(r),marginNote(r));
   if (r.n !== 4) rain(info,r);
+  // 送到第五趟的櫃檯已有收據，崖頂章卡出現前不揭曉信的意思。
+  if(r.n<4 || g.extras.records.completed){
+    const back=el(parent,'section','ex-journal');
+    back.hidden=true;
+    const flip=button(info,'ex-flip','翻看背面',()=>{
+      back.hidden=!back.hidden;
+      flip.textContent=back.hidden?'翻看背面':'看回正面';
+      flip.setAttribute('aria-expanded',String(!back.hidden));
+      for(const part of parent.querySelectorAll('.ex-course,.ex-record'))part.hidden=!back.hidden;
+      if(!back.hidden)back.scrollIntoView({block:'nearest'});
+    });
+    flip.setAttribute('aria-expanded','false');
+    el(back,'h3','','送貨員手記　／　第'+NUM[r.n]+'趟');
+    el(back,'p','',journal[r.n]);
+    if(r.n===0)el(back,'p','','貨保得越好，換來的雨越多。提早送到，至少得保住七成才有加碼。');
+    if(r.n===2){sketch(back);el(back,'p','','客人在收據背面畫的。這個……是鍋蓋嗎？')}
+    if(r.n===3 && r.q===0)el(back,'p','',cracked);
+    if(r.more)el(back,'p','','多載了一袋泥土，重 24 公斤。顧得好，能多換點雨。');
+    if(r.felt)el(back,'p','','羊毛氈是村裡送來的，墊著比較不怕震。');
+    if(r.tip)el(back,'p','',({
+      '煞車皮':'小費　煞車皮。老闆說，明早替我換上。',
+      '綁帶':'小費　綁帶。這回連扣環都是新的。',
+      '草地胎':'小費　草地胎。下回走草坡試試。'
+    })[r.tip]);
+  }
   trail(parent,g,r,TRIPS[r.n].route);
   const row = el(parent,'div','ex-record');
   if (!fast) el(row,'span','','完好七成以上才記最快');

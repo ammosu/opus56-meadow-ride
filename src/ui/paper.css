@@ -269,3 +269,29 @@
   .touchRide .slip .stub span {display:none}
   .slip:not(.paid):not(:has(.pick,ol)) .stub {position:static}
 }
+
+.bell-sketch {width:3.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;color:#304967;transform:rotate(-10deg)}
+.slip .bell-sketch {position:absolute;right:var(--pad);top:3em}
+.slip.paid .bell-sketch {right:4.6em;top:2.6em;width:2.6em}
+.slip small.with-price::after {display:none}
+.slip small.with-price {letter-spacing:.03em}
+.slip .price {float:right;color:#234963;letter-spacing:0}
+.slip .long~.note {white-space:normal}
+.slip .drops {gap:.24em}
+.slip .pay {font-size:.89em;letter-spacing:0;white-space:nowrap}
+@media(max-width:630px) and (orientation:landscape) {
+ .slip.paid .bell-sketch {right:1em;top:2.4em}
+}
+@media(orientation:portrait) and (max-height:712px),(orientation:landscape) and (max-width:555px){
+ .slip .price {display:block;float:none;text-align:right}
+ .slip:not(.paid) .bell-sketch {top:.42em;left:43%;width:2.1em}
+ .slip .long~.note,.slip:not(.paid) .asked {grid-column:1/-1;grid-row:auto;justify-self:start}
+ .slip:not(.paid) .asked {font-size:.92em}
+ .slip:not(.paid) .long+.unit {white-space:normal}
+}
+
+.slip.paid:not(.reveal) .bell-sketch {visibility:hidden}
+@media(prefers-reduced-motion:no-preference) {
+  .slip.paid.reveal .bell-sketch {animation:turn-sketch .65s ease-out}
+  @keyframes turn-sketch {from {transform:rotate(170deg);opacity:0}}
+}

@@ -10,6 +10,8 @@ const shot = async n => {
   await p.screenshot({ path: `shots/${tag}_${n}.jpg`, type: 'jpeg', quality: 89 });
 };
 try {
+  // 軟體繪圖環境可略過中間影格，保留原有物理、鏡頭與介面更新。
+  if (!tag && process.argv.includes('--no-draw')) await p.evaluate(()=>{ __game.game.draw=()=>{}; });
   // 直接在出發後煞停，讓四趟都遲到。時間、貨損、收據、後四趟的配備仍由遊戲自己算。
   if (late) await p.evaluate(()=>{
     const g=__game.game, d=g.story.dl, usual=g.autoInput.bind(g);
@@ -28,7 +30,7 @@ try {
     if (s.cue !== cueWas) { cueWas = s.cue; cues.push(`${s.n + 1}:${s.cue || '無'}`); }
     if (!Number.isFinite(s.hour)) throw Error('時刻失效');
     if (s.res && s.st==='paid') receipts.set(s.n,s.res);
-    if (s.state==='scene' && s.words?.startsWith('遲到了')) boss.add(s.n);
+    if (s.state==='scene' && /^(晚了一點|貨傷了，時間也過了|這趟全壞了)/.test(s.words)) boss.add(s.n);
     if (late && (s.upgrades || s.requested)) throw Error('遲到卻給了零件或指名');
     const k = `${s.n + 1} ${s.state === 'scene' ? '過場' : s.st} ${s.js} ${s.room}`;
     if (k !== last) {

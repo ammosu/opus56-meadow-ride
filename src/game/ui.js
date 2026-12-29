@@ -52,7 +52,7 @@ export class UI {
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
-    this.where = h('div', 'where', r); h('small', '', this.where, '地上國　山頂村'); h('b', '', this.where, '送貨員的家');
+    this.where = h('div', 'where', r); h('small', '', this.where, '地上國　山頂村'); h('b', '', this.where, '順風行　山頂貨行');
     this.skip = h('div', 'skip', r);
     this.paper = h('div', 'slip', r); this.ticket = new Paper(g, this.paper, h);
     this.ln = h('div', 'line', r); this.lT = 0; this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
@@ -399,7 +399,7 @@ export class UI {
     this.caption.classList.toggle('show', !!text);
   }
   intro(t, device) {
-    this.where.classList.toggle('show', t > .35 && t < 4.1);
+    this.where.classList.toggle('show', t > .2 && t < 2.25);
     this.skip.classList.toggle('show', t > .3 && t < 25.3);
     const skip = { pad:'按 A 略過', touch:'點一下略過' }[device] || '按任意鍵略過';
     if (t >= 0 && this.skip.textContent !== skip) this.skip.textContent = skip;

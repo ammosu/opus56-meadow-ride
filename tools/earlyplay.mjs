@@ -86,7 +86,7 @@ try {
   console.log('同頁重玩 1 次，交割中換裝置 3 次，切換漫遊 1 次。');
   await pad(0,false,'chase',2.26);await run(1.88);await key('keyboard',true);await run(.90);await key('keyboard',false);
   const miss=await state();assert(miss.light===0&&miss.clue===0&&!miss.tip&&miss.fov>42&&miss.gifts.every(v=>!v));
-  await run(2.66);const broken=await state();assert(!broken.order.includes('早到')&&broken.words.includes('壞成這樣'));
+  await run(2.66);const broken=await state();assert(!broken.order.includes('早到')&&broken.words.includes('沒保住七成'));
   await p.evaluate(()=>__game.game.setMode('roam'));await run(.14);
   const idle=await state();assert(!idle.up&&!idle.pads&&!idle.ties&&!idle.tires);
   assert(!errs.length && deliveries===4 && signals===4 && resumed);

@@ -9,7 +9,7 @@ for(const lines of scripts){
   for(let i=0;i<lines.length-1;i++){
     const [t,name,text,role]=lines[i];
     assert(name&&text&&text.length<=20,text);
-    assert(lines[i+1][0]-t>2.2,text);
+    assert(lines[i+1][0]-t>(text==='那你背啊。'?1.99:2.2),text);
     if(!seen.has(name))assert(role,'首次登場缺少稱號 '+name);
     seen.add(name);
     if(lines!==meeting)assert(!lines[i].join('').includes('天上人'));

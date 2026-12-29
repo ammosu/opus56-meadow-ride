@@ -1,5 +1,6 @@
 // 《順風行》：五趟送貨。訂單、綁在車上的貨、損傷、交割、雨量與存檔。不依賴畫面，Node 模擬用同一份。
 import { clamp, sat, lerp, smooth, damp } from '../core/noise.js';
+import { leaving } from './words.js';
 import { RELEASE } from './city-ride.js';
 // 在約定秒數前放妥、完整七成以上。七成沿用玻璃燈罩破掉的分界，壓線算準時。
 export const EARLY_Q = .70, TIPS = ['煞車皮', '綁帶', '草地胎'];
@@ -18,11 +19,11 @@ export const GOODS = {
 };
 // route 走哪條下山路（terrain-data.js 的 routes）、hour 出發時刻、span 下山途中走過幾小時、par 準時（秒）、wx 天氣
 export const TRIPS = [
-  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: '送到谷底的交貨台', rules: ['不帶引擎', '放下貨，退到線外', '不夾帶字條'] },
-  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: '怕震' },
+  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: '收貨處　谷底石桌', rules: ['車不裝引擎', '貨不夾紙條', '放好貨，退到白線外'] },
+  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: '怕震。碎石彎前先減速。' },
   { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: '下坡前，先試煞車' },
-  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: '不在訂單上' },
-  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: '請送一個人上來', note: '' }
+  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: '加訂，照上張收據配貨。' },
+  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: '請送一個人上來', note: '想當面問問信的事。' }
 ];
 export const NUM = ['一', '二', '三', '四', '五'];
 export class Delivery {
@@ -47,7 +48,7 @@ export class Delivery {
   setMore(v) { if (this.canMore) this.setPick(v ? 1 : 0); }
   apply() { const g = this.good, on = this.st === 'order' || this.st === 'ride'; this.p.upgrades = this.upgrades; this.p.load = on ? { m: g.m + (g.xm || 0) * this.more, sway: Math.min(1.5, g.sway + .5 * this.more) } : null; }
   // 站在山頂；按下踩踏才算出發
-  go() { this.opened = true; this.said = 4; this.st = 'ride'; this.on('go'); }
+  go() { this.opened = true; this.said = leaving[this.n].length - 1; this.st = 'ride'; this.on('go'); }
   hurt(k, why) { if (this.felt) k *= .6; k = Math.min(k, .30); /* 一次再重也留得下大半 */ if (k <= .004) return; k *= this.ties; const a = this.dmg; this.dmg = sat(a + k); this.sh.r = clamp(this.sh.r + (k * 1.3 + .02) * (this.hits.length % 2 ? 1 : -1), -.32, .32); this.sh.x = clamp(this.sh.x + k * .12 * (this.hits.length % 3 - 1), -.05, .05); this.hits.push([+this.t.toFixed(0), why, +k.toFixed(3)]); this.on('hurt', k); }
   update(dt, ev = []) {
     const p = this.p, j = this.jn, g = this.good;
@@ -90,12 +91,14 @@ export class Delivery {
       const n = this.n, r = Array.isArray(o.log) && o.log[n];
       if (!r || typeof r !== 'object') continue;
       const q = N(r.q) ? sat(r.q) : 1, t = N(r.t) && r.t > 0 ? r.t : TRIPS[n].par;
-      const early = r.early === true && N(r.q) && r.q >= 0 && r.q <= 1 && qualifies(n, t, q);
-      this.log[n] = { n, good: TRIPS[n].good, q, t, early, late: t > TRIPS[n].par, rain: N(r.rain) ? clamp(r.rain, 0, 2.2) : 0,
+      // 舊檔缺少完好度時沿用原有數值預設，但不在南崖聲稱送達的是自己的貨。
+      const unknown = r.unknown === true || !N(r.q) || r.q < 0 || r.q > 1;
+      const early = r.early === true && !unknown && qualifies(n, t, q);
+      this.log[n] = { n, good: TRIPS[n].good, q, t, early, ...(unknown ? {unknown} : {}), late: t > TRIPS[n].par, rain: N(r.rain) ? clamp(r.rain, 0, 2.2) : 0,
         tip: early ? TIPS[this.earlyCount] || null : null, clue: early ? n + 1 : 0, requested: this.requested,
         more: +(r.more === 1), felt: +(r.felt === 1), falls: Math.max(0, r.falls | 0) };
     }
-    this.setup(); this.opened = o.opened !== false || o.n > 0 || o.st !== 'order'; this.said = clamp(o.said | 0, 0, 4);
+    this.setup(); this.opened = o.opened !== false || o.n > 0 || o.st !== 'order'; this.said = clamp(o.said | 0, 0, leaving[this.n].length - 1);
     if (o.st === 'order') this.setPick(o.felt ? 2 : o.more ? 1 : 0);
     else if (o.j && typeof o.j === 'object' && ['ride','leave','paid'].includes(o.st)) {
       this.st = this.n === 4 ? 'ride' : o.st; this.dmg = N(o.dmg) ? sat(o.dmg) : 0;

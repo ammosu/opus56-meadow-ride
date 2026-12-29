@@ -128,7 +128,7 @@ export class Book {
       this.dialog.querySelector('.ex-switch')?.click();
       return;
     }
-    const list = [...this.dialog.querySelectorAll('button:not([disabled])')];
+    const list = [...this.dialog.querySelectorAll('button:not([disabled])')].filter(b=>!b.closest('[hidden]'));
     const current = this.dialog.contains(document.activeElement) && document.activeElement.matches('button')
       ? document.activeElement : this.focusButton;
     if (['PadA','Enter','NumpadEnter','Space'].includes(code)) { current?.click(); return; }

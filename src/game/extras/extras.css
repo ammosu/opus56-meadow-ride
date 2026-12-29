@@ -423,3 +423,13 @@
     max-width:clamp(150px,(100dvh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*2.38,100%);
   }
 }
+
+.ex-receipt [hidden] {display:none!important}
+.ex-receipt .ex-figures {position:relative}
+.ex-book .ex-flip {position:absolute;right:0;top:-.6em;min-height:32px;padding:0 .58em;font-size:13px;color:var(--leaf);background:#e1e5cd;border:1px solid #63725366}
+.ex-figures:has(.ex-flip) .ex-folio {padding-right:6em;min-height:29px}
+.ex-journal {color:#423922;font-family:var(--paper);line-height:1.8;align-self:stretch}
+.ex-journal h3 {margin:.7em 0;color:var(--leaf);font-size:1em}
+.ex-journal p {margin:.55em 0}
+.ex-journal .bell-sketch {width:5em;float:right}
+@media(orientation:landscape) and (max-height:550px){.ex-journal{grid-column:2;grid-row:1/3}.ex-book .ex-flip{top:-.4em}}

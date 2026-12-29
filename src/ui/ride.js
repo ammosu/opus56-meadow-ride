@@ -45,6 +45,7 @@ export class RideInfo {
       }
       return reverse[device];
     }
+    if (d.st === 'paid' && !d.job) return '已退到白線外，等客人收貨。';
     if (d.st !== 'ride') return '';
     if (dist <= PAD.r) return (touch ? '右側往下拉' : '按住 ' + key) + '，在石桌旁煞停';
     if (dist < 40 || p.speed < 2 || dist > 82)
@@ -80,7 +81,7 @@ export class RideInfo {
       const front = p.wash > .25 || p.wash > .1 && p.ov > .55;
       const rear = p.skid > .66 && Math.abs(p.vf) > 2.5;
       const load = d && !this.hurt && d.dmg < 1 && d.rat > .88;
-      const next = front ? '前輪打滑，回正一點' : rear ? '後輪打滑' : load ? '貨在晃，放慢一點' : '';
+      const next = front ? '前輪打滑，回正一點' : rear ? '後輪打滑' : load ? (d.n===1 && !d.job ? '燈罩在晃，放慢一點' : '貨在晃，放慢一點') : '';
       if (next && (!this.hold || front || this.risk === next)) { this.risk = next; this.hold = 1; }
       this.hold = Math.max(0, this.hold - dt);
       if (!this.hold) this.risk = '';

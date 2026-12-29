@@ -68,7 +68,8 @@ function person(add,root,boss) {
     for(let i=0;i<7;i++) ell(torso,[Math.cos(i)*.105,.064,Math.sin(i)*.105-.37],[.068,.054,.061],m(i%2?0x92a946:0xdd9639));
   }
   add(legs,man);add(torso,upper);add(head,headRoot);
-  return (t,scene,insert) => {
+  return (t,scene,insert,turnIn=0) => {
+    man.rotation.y=w.yaw+turnIn*1.6;
     // 特寫只拍桌面。在屋簷外的下一鏡才安排人站到桌邊。
     man.visible=!insert;
     if(insert)return;
@@ -124,5 +125,34 @@ function bind(add,load) {
 export function villagers(g,root) {
   const add = (b,o) => g.story.world.add(b.build(),o,g.story.cargo.M.seed.m.material);
   const boss=person(add,root,true), aunt=person(add,root,false), tie=bind(add,g.story.cargo.load);
-  return (t,scene,insert) => { boss(t,scene,insert); aunt(t,scene,insert); tie(scene?t:-1); };
+  const scoop=group(root,-2.96,HOUSE.h+.2,.98), dip=new Builder();
+  ell(dip,[0,0,0],[.096,.06,.09],m(0xbc8547));
+  limb(dip,[0,0,0],[-.36,.26,.04],.023,.018,m(0x86542a));
+  add(dip,scoop);
+  const bags=[.44,.91].map(z=>{
+    const sack=group(root,-4.32,HOUSE.h,z), rim=group(sack,0,0,0);
+    const cloth=new Builder(), edge=new Builder();
+    limb(cloth,[0,0,0],[0,.51,0],.19,.15,m(0xb09263));
+    ell(cloth,[0,.51,0],[.15,.018,.15],m(0x4d3220));
+    for(let i=0;i<3;i++)limb(edge,[0,i*.032,0],[0,i*.032+.035,0],.17,.164,m(i===1?0xb89c70:0xddbf88));
+    add(cloth,sack);add(edge,rim);
+    return {sack,rim};
+  });
+  return (t,scene,insert) => {
+    const {sc,lines,dl}=g.story, night=sc?.kind==='rain', f=sc?.t||0;
+    boss(t,scene,insert);
+    aunt(t,scene,insert,night && dl.n===3?smooth(7.6,9.3,f):0);
+    tie(scene?t:-1);
+    const a=dl.st==='order' && lines?.said===0?lines.t:20;
+    scoop.position.y=HOUSE.h+.18+(dl.n===0 && !scene ?
+      .12*Math.cos((Math.min(.695,Math.max(.235,a))-.235)*Math.PI/.115) :
+      dl.n===1 && !night ? .29*(1-smooth(11,12,a)):0);
+    bags.forEach(({sack,rim},i)=>{
+      sack.visible=dl.n>=2 || night && dl.n===1;
+      const k=dl.n>=2?1:smooth(5+i,6.6+i,f);
+      sack.scale.y=1.27-.27*k;
+      rim.position.y=.504-.09*k;
+      rim.scale.y=.12+.88*k;
+    });
+  };
 }

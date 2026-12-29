@@ -23,7 +23,8 @@ export class Village {
     const [a,b,h,v]=[
       [V(2.04-.71*k,1.35+.11*k,-5.9+.58*k),V(-3.27,1.37,-1.2),41,65],
       [V(-11.8+k*.79,1.76+.32*k,-9.23),V(-7.54,1.25,-2.74),48,71],
-      [V(5.5-1.76*k,6.2+k,-10.4-.9*k),V(-6.3,1.27,-1.5),45,61]
+      [V(5.5-1.76*k,6.2+k,-10.4-.9*k),V(-6.3,1.27,-1.5),45,61],
+      [V(-.6-.45*k,1.89,2.6),V(-3.91,1.7,1.06),43,64]
     ][n];
     c.position.copy(this.root.localToWorld(a));c.up.set(0,1,0);
     c.lookAt(this.root.localToWorld(b));c.fov=tall?v:h;c.updateProjectionMatrix();c.updateMatrixWorld();
