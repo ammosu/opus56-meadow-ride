@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
-import {extendHerds, followFlock, avoidBike,listenForBell,hearBell} from '../src/world/herds.js';
+import {extendHerds, followFlock, avoidBike,listenForBell,hearBell,hearLake,lakeAttention} from '../src/world/herds.js';
 import {glance} from '../src/world/sheep.js';
 
 const flat={world:{},water:()=>-1,height:()=>0,normal:()=>({y:1}),
   coverAt:()=>({pathDist:10}),obstacles(){}};
+const group=['graze','walk','run','follow','return'].map(st=>({st,x:5,z:4,sc:1}));
+hearLake(group,{x:0,z:0},{x:-40,z:0},12);
+assert(!lakeAttention(group[0],12));
+assert(lakeAttention(group[0],13));
+assert(lakeAttention(group[1],13));
+assert(group.slice(2).every(s=>!lakeAttention(s,13)));
+avoidBike(group[0],0,12,3,3,0);
+assert(!lakeAttention(group[0],13.1) && group[0].st==='run');
+assert(!lakeAttention(group[1],18));
 const sheep=[];
 const homes=extendHerds(flat,{x:0,z:0},sheep);
 const young=sheep.filter(s=>s.sc<.84);

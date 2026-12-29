@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lakeUniforms, lakeWeather, lightShaft } from './lake-weather.js';
 import { Hill } from '../island/colossus/hill.js';
 import { boneGeo } from '../island/colossus/skin.js';
 import { worldMat } from '../render/glsl.js';
@@ -7,6 +8,8 @@ import { worldMat } from '../render/glsl.js';
 export class LakeWatcher {
   constructor(lake, scene) {
     this.lake = lake;
+    this.uniforms=lakeUniforms();
+    this.nextWave=0;
     this.group = new THREE.Group();
     this.group.visible = false;
     scene.add(this.group);
@@ -16,7 +19,10 @@ export class LakeWatcher {
     const { x, z, level } = this.lake;
     const hill = this.hill = new Hill({ height: () => level - 3 });
     hill.reset(x, z, 1.9);
+    this.shaft=lightShaft(this.uniforms);
+    this.group.add(this.shaft);
     const material = worldMat({
+      uniforms:this.uniforms,
       vs: `in vec4 aMt;
         out vec4 vMt;
         out vec3 vW,vN;
@@ -27,13 +33,18 @@ export class LakeWatcher {
           vW=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fs: `in vec4 vMt;
+      fs: `uniform vec4 uShaft;
+        in vec4 vMt;
         in vec3 vW,vN;
         void main(){
           vec3 a=mix(vec3(.14,.13,.095),vec3(.54,.49,.38),vMt.x);
           a=mix(a,vec3(.12,.21,.05),vMt.w);
           Surf s=Surf(a,normalize(vN),.85,vMt.y,.85,vec3(0),vec3(.4,1.,1.)*vMt.z,farShade(vW));
-          oC=vec4(aerial(light(s,vW),vW),1.);
+          float altitude=vW.y-uShaft.z;
+          float edge=dot(vW.xz-uShaft.xy,vec2(.735,-.678))+.45*(altitude-21.);
+          float lit=uShaft.w*(1.-smoothstep(6.,32.,abs(edge)))*smoothstep(3.,26.,altitude);
+          vec3 sun=a*vec3(1.,.77,.42)*lit*(.19+.65*max(normalize(vN).y,0.));
+          oC=vec4(aerial(light(s,vW)+sun,vW),1.);
         }`
     });
     for (const bone of hill.bones) {
@@ -65,9 +76,14 @@ export class LakeWatcher {
     // 第三趟雨後的長直線離湖心約兩公里，回山的收據鏡頭也要看得見。
     const east=game?.story?.on && game.story.dl.n===2 && !game.extras.rides.active;
     this.group.visible = distance < (east ? 2700 : 1800);
-    if (!this.group.visible) return;
+    if (!this.group.visible) {
+      this.uniforms.uShaft.value.w=0;
+      for(const wave of this.uniforms.uSteps.value)wave.z=10;
+      return;
+    }
     if (!this.hill) this.build();
     this.hill.update(dt);
+    lakeWeather(this,dt,game);
     this.hill.ev.length = 0;
   }
 }

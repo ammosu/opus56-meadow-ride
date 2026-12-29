@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, smooth, damp } from '../core/noise.js';
+import { hearLake } from '../world/herds.js';
 import { birdGeometry } from '../world/flight.js';
 
 // 東坡第一段湖景被浮游城遮住，等出彎後，讓鳥群掠過雨後的長直線。
@@ -14,6 +15,7 @@ export class LakeGuide {
     this.seen=this.spoke=false;
     this.elapsed=this.stable=this.offset=this.pitch=0;
     if(this.flock)this.flock.visible=false;
+    if(this.herd){for(const s of this.herd)s.lake=null;this.herd=null;}
   }
   visible(camera){
     const {data,watcher}=this.g, h=watcher.hill;
@@ -53,6 +55,8 @@ export class LakeGuide {
       this.stable=clear && safe ? this.stable+dt : 0;
       if(this.stable>.45){
         this.seen=true;
+        this.herd=g.life.sheep;
+        hearLake(this.herd,p,g.watcher.hill,g.time);
         g.sound.event({type:'watcherSteps',near:false});
         g.watcher.stepsIn=67;
         if(!rig.reduced)this.takeOff(c);

@@ -63,6 +63,8 @@ export function extendHerds(data, pasture, sheep) {
     flock(1298,-218,7,10,-.27);
     flock(525,999,6,9,1.12);
   }
+  // 東坡出林後的上坡側草地。離開騎行線，保留一段讓車空間。
+  flock(141,592,8,7,.59);
   pairLambs(sheep);
   return homes;
 }
@@ -75,6 +77,27 @@ export function listenForBell(sheep,bell){
     if(d>Math.min(38,bell.R*sensitivity)||s.st!=='graze'||s.detour>0)continue;
     s.hearIn=.09+.33*Math.abs(Math.sin(4.31*i)) + d*.008;
   }
+}
+
+// 近處的羊先停下來。仍由原本的避車和跟群狀態決定能否抬頭。
+export function hearLake(sheep,p,hill,time){
+  for(const [i,s] of sheep.entries()){
+    const d=Math.hypot(s.x-p.x,s.z-p.z);
+    if(d>72 || s.detour>0 || !['graze','walk','look'].includes(s.st))continue;
+    const start=time+.06+(i%5)*.12+(s.sc<.8?.23:0);
+    s.lake={start,end:start+3.2+.5*Math.sin(i),x:hill.x,z:hill.z};
+  }
+}
+
+export function lakeAttention(s,t){
+  const a=s.lake;
+  if(!a || t<a.start)return false;
+  if(t>=a.end || s.detour>0 || !['graze','walk','look'].includes(s.st)){
+    s.lake=null;
+    return false;
+  }
+  s.st='look';s.t=a.end-t;
+  return true;
 }
 
 export function hearBell(s,dt,distance){

@@ -1,5 +1,5 @@
 import {glance,hoofHeights,sheepVertex,strideLength} from './sheep.js';
-import { extendHerds, grazable, followFlock, avoidBike, hearBell } from './herds.js';
+import { extendHerds, grazable, followFlock, avoidBike, hearBell, lakeAttention } from './herds.js';
 // 讓每個地點有自己的樣子：牧場的羊群、湖邊的蘆葦與白鷺、風口的飛絮、夜裡水邊的螢火蟲
 import * as THREE from 'three';
 import { U, worldMat } from '../render/glsl.js'; import { rng, lerp, sat, smooth, damp, gnoise } from '../core/noise.js'; import { PLACES } from './layout.js';
@@ -135,6 +135,7 @@ export class Life {
       const sg=Math.abs(sd)<.15?(i&1?1:-1):Math.sign(sd);
       avoidBike(s,i,p.speed,d,fw,sd);
       hearBell(s,dt,d);
+      const lake=lakeAttention(s,t);
       if(s.st==='run'){
         const inway=fw>-1 && Math.abs(sd)<4.5;
         const away=inway?Math.atan2(sg*hx+hz*.35,-sg*hz+hx*.35):Math.atan2(dz,dx);
@@ -152,7 +153,8 @@ export class Life {
       }
       const gx = s.tx - s.x, gz = s.tz - s.z, gl = Math.hypot(gx, gz), want = s.st === 'run' ? 5.4 + 1.6 * sat(1 - Math.abs(sd) / 5) : s.st === 'follow' ? Math.min(2.4,gl*.32) : s.st === 'return' ? 1.1 : s.st === 'walk' && gl > .5 ? .55 : 0; if (s.st === 'walk' && gl <= .5) s.t = 0; s.v = damp(s.v, want, s.st === 'run' ? 6 : 2.5, dt);
       if(!want&&s.v<.003)s.v=0; if (want > 0) { let e = Math.atan2(-gx, -gz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); s.yaw += e * Math.min(1, dt * (s.st === 'run' ? 7 : 1.8)); }
-      glance(s,dx,dz,d,dt);
+      if(lake)glance(s,s.x-s.lake.x,s.z-s.lake.z,0,dt);
+      else glance(s,dx,dz,d,dt);
       s.phase=i*.618034;
       for (const o of nearby) {
         if(s===o)continue;

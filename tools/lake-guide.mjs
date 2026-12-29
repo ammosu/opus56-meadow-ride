@@ -15,7 +15,9 @@ try{
       max=Math.max(max,Math.abs(L.offset));
     }
     g.draw(.016);
-    return {n:d.n,at:g.jn.i,max,visible,seen:L.seen,mode:g.cam.mode,samples};
+    const sheep=g.life.sheep.filter(s=>s.lake && s.st==='look' && s.hd<.3);
+    const {uSteps,uShaft}=g.watcher.uniforms;
+    return {sheep:sheep.length,light:uShaft.value.w,waves:uSteps.value.filter(w=>w.z<6).length,n:d.n,at:g.jn.i,max,visible,seen:L.seen,mode:g.cam.mode,samples};
   });
   console.log(stats);
   const shot=async name=>{if(process.argv.includes('--shots')){await p.waitForTimeout(500);await p.screenshot({path:'out/lake-'+name+'.jpg'})}};
@@ -51,6 +53,7 @@ try{
     for(let i=0;i<210;i++)g.update(1/60);
     return g.story.dl.n;
   }),3);
+  assert(stats.sheep>0 && stats.light>.5 && stats.waves>0);
   assert(stats.seen && stats.visible && stats.max<=.087 && stats.max>0);
   assert.deepEqual(errs,[]);
 }finally{await b.close()}
