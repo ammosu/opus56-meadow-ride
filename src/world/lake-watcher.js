@@ -62,7 +62,9 @@ export class LakeWatcher {
         }
       }
     } else this.echo = 0;
-    this.group.visible = distance < 1800;
+    // 第三趟雨後的長直線離湖心約兩公里，回山的收據鏡頭也要看得見。
+    const east=game?.story?.on && game.story.dl.n===2 && !game.extras.rides.active;
+    this.group.visible = distance < (east ? 2700 : 1800);
     if (!this.group.visible) return;
     if (!this.hill) this.build();
     this.hill.update(dt);

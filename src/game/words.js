@@ -77,7 +77,7 @@ export function home(r) {
   } else if (r.late) boss('晚了一點。貨有收，今晚的雨少一些。');
   else if (r.q<.70) boss(r.before?'你人是早到了。貨沒保住七成，這趟沒加碼。':'趕上了，貨卻傷了不少。下回慢一點。');
   else boss('剛剛好。你看，雨都算在這張上了。');
-  if (r.n===2 && lines.length===1) lines.push([4.85,'主角','這個……是鍋蓋嗎？']);
+  if (r.n===2 && lines.length===1) lines.push([4.85,'主角','收據上畫的這個……是鍋蓋嗎？']);
   if (r.n===3) {
     lines.push([4.5,'','〔遠處傳來一聲車鈴〕'],[5.95,'阿桂嬸','聽見了。跟你小時候一樣，到了就按一下。'],[9.45]);
   } else lines.push([lines.length>1?7.95:5.55]);
