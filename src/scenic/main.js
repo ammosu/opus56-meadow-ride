@@ -4,7 +4,7 @@ import {Clouds} from '../render/clouds.js';
 import {U} from '../render/glsl.js';
 import {Rig} from '../bike/model.js';
 import {trimCityBell} from './city-bell.js';
-import {Sound} from '../game/audio.js';
+import {ScenicSound} from './sound.js';
 import {Ambience} from './ambience.js';
 import {Input} from '../game/input.js';
 import {firstPad,padInUse} from '../game/extras/controls.js';
@@ -194,7 +194,7 @@ function run(){
     localShadows.add(sh);shadows.push([m,sh]);
   }
   const tour=new Tour(route),p=tour.p;
-  const input=new Input(canvas,p),sound=new Sound();
+  const input=new Input(canvas,p),sound=new ScenicSound(route,bike);
   help.onclick=()=>{
     showControls(input.device);
     controls.showModal();
@@ -521,7 +521,7 @@ function run(){
       frameBoard(camera,route,el('camera').getBoundingClientRect().bottom,
         panel.getBoundingClientRect().top,cam.mode==='chase');
     }
-    if(active&&sound.on)sound.update(dt,p,ambience.update(sound,camera,tour.metres,t));
+    if(active&&sound.on)sound.update(dt,p,ambience.update(camera,tour.metres,t),o);
     riderShadow.update(rig);
     for(const [m,sh] of shadows){
       if(sh.geometry!==m.geometry)sh.geometry=m.geometry;

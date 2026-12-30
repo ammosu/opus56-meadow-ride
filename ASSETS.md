@@ -50,3 +50,7 @@
 在專案根目錄執行。先用 `uv venv out/font/venv` 建獨立環境，再用 `uv pip install --python out/font/venv/bin/python fonttools==4.69.1 brotli==1.2.1`。已有隨附檔案時，執行 `node tools/fonts.mjs --check` 即可核對字集、數字寬度與大小，不用下載原字型。
 
 重建時，將上表來源的原檔分別放到 `out/font/src/` 下的 `iansui/`、`notosanstc/`、`notoseriftc/`。取芫荽發行包中的 `Iansui-Regular.ttf`、Google Fonts 的 `NotoSansTC[wght].ttf` 與 `NotoSerifTC[wght].ttf`，各自存為 `font.ttf`，同一資料夾保留各自的 `OFL.txt`。執行 `node tools/fonts.mjs` 即產出子集及授權檔。
+
+## 風景騎行音訊
+
+`public/audio/scenic/` 的 17 個 MP3 由 OpenAI Sound 生成後剪輯、調整音量並為循環音軌製作交叉淡化。包含四條路線的環境聲、河岸水聲、風、兩種路面、鏈條、花鼓、鈴聲、變速、車架震動、擦滑、落地、濺水及無人聲配樂。僅供風景騎行模式載入，兩章劇情沿用原本音軌。

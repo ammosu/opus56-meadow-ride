@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader','--mute-audio']});
 try{
   const page=await browser.newPage({viewport:{width:800,height:500}});
-  const errors=[];
+  const errors=[],files=[];
+  page.on('request',r=>{if(/\.(mp3|wav|ogg)$/.test(r.url()))files.push(new URL(r.url()).pathname)});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   // 瀏覽器輸出保持靜音。只檢查 Web Audio 狀態與實際建立的音源。
@@ -23,8 +24,10 @@ try{
   const count=()=>page.evaluate(()=>window.sounds);
   await click('sound');
   assert.equal(await count(),0);
+  assert.deepEqual(files,[]);
   await click('go');
   await expectState('running');
+  await page.waitForFunction(()=>window.sounds===6);
   const n=await count();
   await page.keyboard.press('f');
   await page.waitForFunction(n=>window.sounds>n,n);
@@ -47,5 +50,8 @@ try{
   await click('go');
   await expectState('running');
   console.log('開啟、按鈴、靜音中騎行與暫停續騎通過',await count(),'個音源');
+  assert.equal(files.length,12);
+  assert(files.every(file=>file.includes('/audio/scenic/')));
+  assert(files.some(file=>file.endsWith('/forest.mp3')));
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}
