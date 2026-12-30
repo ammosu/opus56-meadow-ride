@@ -56,7 +56,27 @@ export const lakeReflection=`
   vec3 brash=uSunCol*vec3(.119,.171,.21)*(.77+.41*fragments.g+.19*ripple);
   brash*=.52+.48*smoothstep(.8,16.,gap);
   col=mix(col,brash,slush*.67+(1.-slush*.67)*shards*bay);
-  col*=(1.-.55*profile.b)*(.83+.17*csm(vW,n,d));
+  // 水下的冰根把日光散回湖面，浮冰外圍先透出一圈青綠，貼著冰緣才轉暗。
+  float root=smoothstep(.03,.42,profile.b+.1*(fine.g+wave.r))*(1.-smoothstep(.5,.92,profile.b));
+  col=mix(col,vec3(.036,.142,.158)*uSunCol*(.82+.5*chop),root*(.62-.4*fres));
+  // 岩岸外幾公尺的淺灘，粉砂在水下映出較暖的底色。
+  float shoal=(1.-smoothstep(.4,7.5,bank+2.4*(flour.g-.5)))*smoothstep(-.2,.7,bank);
+  vec3 cobbles=texture(tN,p*.31+.02*wave.rg).rgb;
+  col=mix(col,vec3(.062,.078,.066)*uSunCol*(.42+.9*cobbles.b),shoal*(.5-.42*fres));
+  // 下坡風掠過湖面，吹皺的長帶顏色深、布滿細波，夾在中間的平靜水面映著天色。
+  float gust=texture(tN,p*vec2(.0047,.0118)+vec2(.0007,.0019)*uTime+.02*flour.rg).r+.3*(fragments.g-.5);
+  float calm=smoothstep(.44,.6,gust),open=smoothstep(2.,9.,bank)*(1.-slush)*(1.-floe);
+  // 兩層細波各轉一個角度，並以大尺度雜訊扭曲座標，貼圖的重複週期才不會排成格子。
+  vec2 bent=p+vec2(7.*fragments.r+3.*fine.g,5.*fragments.g+3.*wave.r);
+  vec2 tilt=texture(tN,mat2(.93,.37,-.37,.93)*bent*vec2(.11,.29)+vec2(.021,.043)*uTime).rg
+    +texture(tN,mat2(.81,-.59,.59,.81)*bent*vec2(.23,.41)-vec2(.03,.05)*uTime).gr-1.;
+  float close=1.-smoothstep(60.,210.,d);
+  col*=1.+open*(1.-calm)*((tilt.x>0.?.95:.5)*tilt.x*close-.13);
+  col=mix(col,mirror,open*calm*(.06+.2*fres));
+  vec3 facet=normalize(vec3(n.x+.34*tilt.x,1.,n.z+.34*tilt.y));
+  col+=uSunCol*pow(max(0.,dot(reflect(-eye,facet),uTrueSun)),210.)*open*(1.-.8*calm)*close*.34;
+  // 雲影掃過冰舌和岸坡時，湖面也一起轉暗。天空倒影仍亮，暗部收在三成左右。
+  col*=(1.-.5*smoothstep(.45,1.,profile.b))*(.83+.17*csm(vW,n,d))*mix(.7,1.,farShade(vW));
 `;
 
 // 從湖面起每公尺取一次最外側的岸坡。水線與倒影使用相同地形，
