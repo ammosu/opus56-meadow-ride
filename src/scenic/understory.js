@@ -1,6 +1,7 @@
 import {rng} from '../core/noise.js';
 import {floorY} from './ground.js';
 import {clearing} from './deer.js';
+import {clearSight} from './forest-sight.js';
 
 // 先種立木，再從空隙中找倒木和苔石的落點。沿用上一段末端的占地，
 // 這一段的石塊與倒木則不伸入還沒建好的下一段。
@@ -12,19 +13,29 @@ export class Understory {
     this.sites=[];
     this.trees=[];
     this.occupied=land.understory?.occupied.filter(o=>-o.x>start-5)??[];
+    // 全線的占地和倒木留給之後的地被模組，避免新植栽穿進樹幹。
+    land.standing??=[];
+    land.fallen??=[];
   }
   open(p,radius){
     return this.occupied.every(o=>(o.x-p.x)**2+(o.z-p.z)**2>(o.radius+radius)**2);
   }
   reserve(p,radius){
-    this.occupied.push({x:p.x,z:p.z,radius});
+    const spot={x:p.x,z:p.z,radius};
+    this.occupied.push(spot);
+    this.land.standing.push(spot);
   }
   stand(s,u,h,far){
     const radius=h*.033*(far?.56:.72)+.14;
+    // 彎道內側的樹幹退到視線外，騎士能一直看到下一段路面。
+    u=clearSight(this.land.route,s,u,h*.02+.12);
     let p=this.land.at(s,u);
     while(!this.open(p,radius))p=this.land.at(s,u+=Math.sign(u)*.65);
     this.reserve(p,radius);
-    if(!far)this.trees.push({base:p,width:h*.033});
+    if(!far){
+      this.trees.push({base:p,width:h*.033});
+      (this.land.trunks??=[]).push({base:p,width:h*.033,h});
+    }
     return p;
   }
   free(p,radius){
@@ -51,6 +62,7 @@ export class Understory {
       if(samples.length!==17)continue;
       for(const p of samples)this.reserve(p,width*.5);
       this.land.beam(a,b,width,0x69513a,'trunk','CEDAR');
+      this.land.fallen.push({a,b,width});
       return;
     }
   }
@@ -67,7 +79,7 @@ export class Understory {
         if(!this.free(p,w*.57))continue;
         const h=w*(.46+R()*.48);
         p.y=floorY(this.land.route,p.x,p.z)-h*.12;
-        this.land.place('skerry','MOSS',p,w,h,w*(.52+R()*.46),0x505936,yaw+j*2.45);
+        this.land.place('boulder','MOSS',p,w,h,w*(.52+R()*.46),0x505936,yaw+j*2.45);
         this.reserve(p,w*.53);
       }
     }

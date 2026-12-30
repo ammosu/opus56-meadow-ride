@@ -8,7 +8,7 @@ import {crossings,riverBridges,underDeck} from './bridges.js';
 import {riverProfile} from './reflections.js';
 import {basin,skyline} from './skyline.js';
 import {buildCape,offshoreRidges,reefFoam} from './headland.js';
-import {cedarTrunk,cedarBoughs,cedarShade,cedarSpray,distantCedar,rootFlare} from './cedars.js';
+import {cedarTrunk,cedarLimb,cedarBoughs,cedarShade,cedarSpray,cedarSprayShade,distantCedar,rootFlare} from './cedars.js';
 import {Understory} from './understory.js';
 import {lighthouse,forestStation,walkOffset} from './landmarks.js';
 import {reducedMotion} from '../render/motion.js';
@@ -21,6 +21,9 @@ import {roadMaterial} from './river-road.js';
 import {vesselHull} from './river-boats.js';
 import {riprap} from './river-islets.js';
 import {fitting,roundel,lampMaterial} from './river-furniture.js';
+import {clearSight} from './forest-sight.js';
+import {forestMaterials} from './forest-materials.js';
+import {ForestDetail,boulder,cobble,sedge,settle} from './forest-detail.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z), up=V(0,1,0);
 const palette=new Map();
 const trailCols=17,trailStep=.5;
@@ -74,7 +77,7 @@ const shapes={
   beacon:new T.CylinderGeometry(.34,.5,1,24),
   litter:new T.IcosahedronGeometry(.55),
   leaf:new T.BufferGeometry(),
-  sprig:cedarSpray(),
+  sprig:cedarSpray(),sprigShadow:cedarSprayShade(),
   tuft:new T.ConeGeometry(.5,1,4)
 };
 // 微微捲起的乾葉，葉柄比葉尖窄，主脈兩側的折角接收不同亮度。
@@ -104,6 +107,10 @@ shapes.hull=vesselHull;
 shapes.riprap=riprap;
 shapes.reef=reefRock();
 shapes.skerry=reefRock(1);
+shapes.boulder=boulder();
+shapes.cobble=cobble();
+shapes.limb=cedarLimb();
+shapes.sedge=sedge();
 // 倒角留一道亮邊，立柱與橫木沿同一個局部 Y 軸取木紋。
 const section=new T.Shape();
 section.moveTo(-.42,-.5);
@@ -221,8 +228,9 @@ function reedBed(shadowOnly=false,slim=false){
 shapes.reeds=reedBed();
 shapes.reedShadow=reedBed(true);
 shapes.riverReeds=reedBed(false,true);
-function fern(silhouette=false){
-  const p=[],ix=[],tone=[];
+function fern(silhouette=false,far=false){
+  // leaflet 是沿羽片與跨羽片的座標，葉軸為 0。近景材質用它裁出小羽片。
+  const p=[],ix=[],tone=[],leaflet=[];
   for(let j=0;j<5;j++){
     const a=j*2.4+.17*Math.sin(j*2), dx=Math.cos(a),dz=Math.sin(a),length=.71-.062*j;
     const point=(t,w=0)=>{
@@ -231,31 +239,45 @@ function fern(silhouette=false){
       return [dx*x-dz*z,y,dz*x+dx*z];
     };
     // 葉軸從根部往外彎垂，兩列羽片錯開，最外端收尖。
-    const steps=silhouette?4:11-j;
+    const steps=silhouette?8:far?9:16-j;
+    // 羽片窄而密，最長的落在下三分之一，往葉尖逐片縮短。
+    // 靠根部留一段光的葉柄，叢心才不會擠成一團。
+    const reach=t=>.13*Math.sin(Math.min(1,t)**.72*Math.PI)**.72*smooth(.07,.33,t);
     for(let i=0;i<=steps;i++){
-      const t=i/steps,n=p.length/3,w=.103*Math.sin(t*Math.PI)**.76;
-      const r=silhouette?w*.71:.0047-.004*t;
+      const t=i/steps,n=p.length/3;
+      // 投影的輪廓寬窄交替，落在空地上看得出一片片羽片。
+      const r=silhouette?.006+reach(t)*(i%2?.98:.3):.0047-.004*t;
       p.push(...point(t,-r),...point(t,r));
-      tone.push(.94+.58*t,.72+.41*t);
+      tone.push(.94+.58*t,.72+.41*t);leaflet.push(0,0,0,0);
       if(i<steps)ix.push(n,n+1,n+2,n+2,n+1,n+3);
     }
     if(silhouette)continue;
-    for(let i=1;i<steps;i++)for(const side of [-1,1]){
+    for(let i=Math.ceil(steps*.15);i<steps;i++)for(const side of [-1,1]){
       const t=(i+side*.16)/steps,n=p.length/3;
-      const w=side*.111*Math.sin(t*Math.PI)**.83*(1+.13*Math.cos(i+j));
-      const fold=point(t+.71/steps,w*.68);
-      fold[1]+=.012;
-      p.push(...point(t,0),...point(t+.42/steps,0),...point(t+.32/steps,w*.62),...fold,...point(t+.86/steps,w));
+      const w=side*reach(t)*(1+.09*Math.cos(i*2.3+j));
+      if(far){
+        // 遠處一片羽片一個三角形，面積與近景相當，叢形和明暗維持不變。
+        p.push(...point(t-.16/steps,0),...point(t+.78/steps,0),...point(t+.9/steps,w*1.08));
+        tone.push(.5,.8,1.2+.2*t);leaflet.push(.524,-1,.524,1,1,0);
+        ix.push(n,n+1,n+2);
+        continue;
+      }
+      const fold=point(t+.98/steps,w*.56);
+      fold[1]+=.009;
+      p.push(...point(t-.08/steps,0),...point(t+.62/steps,0),...point(t+.26/steps,w*.5),...fold,...point(t+1.15/steps,w));
       tone.push(.36,.83,.54,1.21,1.12+.24*t);
+      leaflet.push(.02,-1,.02,1,.5,-1,.56,1,1,0);
       ix.push(n,n+1,n+2,n+2,n+1,n+3,n+2,n+3,n+4);
     }
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
   g.setAttribute('tone',new T.Float32BufferAttribute(tone,1));
+  if(!silhouette)g.setAttribute('leaflet',new T.Float32BufferAttribute(leaflet,2));
   g.setIndex(ix);g.computeVertexNormals();return g;
 }
 shapes.fern=fern();
+shapes.fernFar=fern(false,true);
 shapes.fernShadow=fern(true);
 
 export class Landscape {
@@ -267,6 +289,7 @@ export class Landscape {
     this.leafDepth=shadow(true,false,route.id==='coast'||route.river||route.forest);
     this.windDepth=shadow(false,true);
     this.mats=route.river?{WATER:riverWater(route),BANK:bankMaterial(),CROWN:crownMaterial(),SCRUB:scrubMaterial(),IRON:ironMaterial(),TOWER:facadeMaterial(),BRIDGE:bridgeMaterial(),ROCK:stoneMaterial(),RIVER_ROAD:roadMaterial(),RIVER_LAMP:lampMaterial()}:{WATER:waterMaterial(route)};
+    if(route.forest)Object.assign(this.mats,forestMaterials());
     this.chunks=[];
     this.trees=[]; this.bushes=[];
     this.rand=rng(1229);
@@ -275,7 +298,8 @@ export class Landscape {
     const glacierBounds=[],frustum=new T.Frustum(),clip=new T.Matrix4();
     pipeline.casters.push({onShadow:level=>{
       for(const m of this.detailShadows){
-        const levels=m.geometry===shapes.fernShadow||m.geometry===shapes.fanShadow||m.geometry===shapes.grassShadow||m.geometry===shapes.reedShadow?2:3;
+        // 林下的落葉只有幾公釐厚，小苔團不到半公尺，細枝約十公分粗，遠層陰影圖裡都不到一兩個像素。
+        const levels=route.forest&&m.geometry===shapes.leaf?1:route.forest&&(m.geometry===shapes.litter||m.geometry===shapes.branch)?2:m.geometry===shapes.fernShadow||m.geometry===shapes.fanShadow||m.geometry===shapes.grassShadow||m.geometry===shapes.reedShadow?2:3;
         m.visible=m.userData.inRange&&level<levels;
       }
       if(glacierBounds.length){
@@ -330,13 +354,15 @@ export class Landscape {
     this.props=new Props(vegetation,pipeline,true);
     if(route.river)mendBark(this.props.group);
     scene.add(this.props.group);
+    if(route.forest)this.detail=new ForestDetail(this,pipeline,{leaf:shapes.fernFar,shade:shapes.fernShadow});
   }
   at(s,u,h=0){ const r=this.route;return V(-s,r.ground(s,u)+h,-r.bend(s)-u); }
   place(shape,kind,p,x,y,z,hex,rotation=0){
+    if(this.route.forest&&shape==='fan')shape='sedge';
     const key=shape+':'+kind;
     if(!this.batches.has(key))this.batches.set(key,[]);
     const q=typeof rotation==='number'?new T.Quaternion().setFromAxisAngle(up,rotation):rotation;
-    if(this.route.forest&&(shape==='fern'||shape==='fan')){
+    if(this.route.forest&&(shape==='fern'||shape==='sedge')){
       p.y=floorY(this.route,p.x,p.z)-.018;
     }
     if((this.route.river&&(shape==='grass'||shape==='reeds'))||
@@ -371,18 +397,21 @@ export class Landscape {
     if(!['WATER','ICE','ICE_SHEET','RIVER_ROAD','COAST_ROAD','GLACIER_ROAD','SOIL','TOWER','FAR','FOREST_RIDGE','VALLEY','CLIFF','SCRUB','REEF','GROVE'].includes(kind)){
       const sh=m.clone(); sh.material=kind==='CROWN'?this.leafDepth:kind==='LEAF'||kind==='FERN'?this.windDepth:this.depth;
       if(g===shapes.fern)sh.geometry=shapes.fernShadow;
-      if(g===shapes.fan)sh.geometry=shapes.fanShadow;
+      if(g===shapes.fan||g===shapes.sedge)sh.geometry=shapes.fanShadow;
+      if(g===shapes.sprig)sh.geometry=shapes.sprigShadow;
       if(g===shapes.reeds||g===shapes.riverReeds)sh.geometry=shapes.reedShadow;
       if(g===shapes.grass)sh.geometry=shapes.grassShadow;
       if(g===shapes.cedar||g===shapes.trunk)sh.geometry=shapes.trunkShadow;
       if(g===shapes.foliage)sh.geometry=shapes.boughShadow;
-      if(kind==='MOSS'&&g===shapes.skerry)sh.geometry=shapes.rock;
+      if(kind==='MOSS'&&(g===shapes.skerry||g===shapes.boulder))sh.geometry=shapes.rock;
+      if(g===shapes.cobble)sh.geometry=shapes.litter;
+      if(g===shapes.limb)sh.geometry=shapes.branch;
       // 堤外樹冠的投影只需輪廓。保留葉隙，減少重複繪製的重疊枝葉。
       if(g===shapes.broadleaf)sh.geometry=shapes.crownShadow;
       // 河濱小件的影子在最遠一層陰影裡不到一格，只留在近處三層。
       const small=this.route.river&&g.userData.reach;
       if(small)sh.userData.reach=Math.min(110,small);
-      if(small||g.userData.roots||g===shapes.tube||this.route.river&&kind==='ROCK'||g===shapes.riverReeds||g===shapes.scree||g===shapes.fern||g===shapes.fan||g===shapes.reeds||g===shapes.grass||g===shapes.branch||g===shapes.sprig||g===shapes.litter||g===shapes.leaf)this.detailShadows.push(sh);
+      if(small||g===shapes.boulder||g===shapes.sedge||g===shapes.limb||g===shapes.cobble||g.userData.roots||g===shapes.tube||this.route.river&&kind==='ROCK'||g===shapes.riverReeds||g===shapes.scree||g===shapes.fern||g===shapes.fan||g===shapes.reeds||g===shapes.grass||g===shapes.branch||g===shapes.sprig||g===shapes.litter||g===shapes.leaf)this.detailShadows.push(sh);
       this.shadows.add(sh);
       this.chunk?.objects.push(sh);
     }
@@ -408,18 +437,28 @@ export class Landscape {
     if(this.mats.FERN)this.mats.FERN.uniforms.uBreeze.value=wind;
     if(this.mats.ICE)this.mats.ICE.uniforms.uBreeze.value=wind;
     this.props.update(camera);
+    this.detail?.update(s);
     for(const {start,objects} of this.chunks){
       const d=Math.abs(start+40-s);
       for(const m of objects){
         const g=m.geometry;
-        const radius=this.route.river&&g.userData.reach?m.userData.reach??g.userData.reach:g===shapes.leaf?66:g===shapes.fern||g===shapes.fernShadow?58:g===shapes.litter||g===shapes.scree||g.userData.roots?130:
-          g===shapes.fan||g===shapes.fanShadow||g===shapes.reeds||g===shapes.riverReeds||g===shapes.reedShadow||g===shapes.grass||g===shapes.grassShadow?93:
-          g===shapes.branch||g===shapes.sprig?185:
+                const radius=this.route.river&&g.userData.reach?m.userData.reach??g.userData.reach:g===shapes.leaf?66:g===shapes.cobble||g===shapes.litter?74:this.route.forest&&g===shapes.rock?130:g===shapes.fern||g===shapes.fernFar||g===shapes.fernShadow?58:g===shapes.litter||g===shapes.scree||g===shapes.boulder||g.userData.roots?130:
+          g===shapes.sedge||g===shapes.fan||g===shapes.fanShadow||g===shapes.reeds||g===shapes.riverReeds||g===shapes.reedShadow||g===shapes.grass||g===shapes.grassShadow?93:
+          g===shapes.branch||g===shapes.limb||g===shapes.sprig||g===shapes.sprigShadow?185:
           this.route.forest?324:520;
         const distance=m.userData.center===undefined?d:Math.abs(m.userData.center-s);
         m.visible=m.userData.inRange=distance<radius;
+        // 整批都在 18 公尺外時換成羽片較少的蕨葉。邊界留兩公尺，來回移動不反覆切換。
+        if(g===shapes.fern&&distance>39)m.geometry=shapes.fernFar;
+        else if(g===shapes.fernFar&&distance<37)m.geometry=shapes.fern;
+        // 林下薹草同樣換級，整段都在 20 公尺外時改用面數較少的草叢。
+        else if(g===shapes.sedge&&distance>60)m.geometry=shapes.fan;
+        else if(this.route.forest&&g===shapes.fan&&distance<58)m.geometry=shapes.sedge;
+        else if(g===shapes.limb&&distance>64)m.geometry=shapes.branch;
+        else if(g===shapes.branch&&distance<62&&m.material===this.mats.BOUGH)m.geometry=shapes.limb;
       }
     }
+    this.detail?.warm();
   }
   surface(a,b){
     const r=this.route, w=r.width, forest=r.forest;
@@ -568,8 +607,8 @@ export class Landscape {
             const lateral=sign*Math.max(w+size*.61,Math.abs(o));
             if((onWalk&&Math.abs(lateral+walkOffset(s,r))<1.27)||clearing(s,sign)>.83)continue;
             const p=this.at(s,lateral);
-            p.y=floorY(r,p.x,p.z)-height*.12;
-            this.place('litter','MOSS',p,size,height,.66*size,0x55602e,rot);
+            p.y=floorY(r,p.x,p.z)-height*.08;
+            this.place('cobble','MOSS',p,size,height,.66*size,0x55602e,settle(r,p,rot,size*.45));
           }
         }
       }
@@ -606,7 +645,9 @@ export class Landscape {
       const u=(r.forest&&R()<.5?1:-1)*(w+1.8+R()*4.4);
       const yard=r.forest&&u<0&&s>947&&s<986;
       const offset=yard?-10:r.forest?Math.sign(u)*clearing(s,Math.sign(u))*5:0;
-      this.bushes.push([-s,-r.bend(s)-u-offset,.45+R()*.74,R()*6,R()]);
+      const size=.45+R()*.74;
+      const lateral=r.forest?clearSight(r,s,u+offset,size*1.7):u+offset;
+      this.bushes.push([-s,-r.bend(s)-lateral,size,R()*6,R()]);
     }
     if(r.forest){
       const trees=rng(1991+a);
@@ -631,7 +672,7 @@ export class Landscape {
       }
       understory.scatter();
       understory.tufts();
-      this.add(rootFlare(r,understory.trees,a+1376),'BARK');
+      this.add(rootFlare(r,understory.trees,a+1376),'ROOT');
     } else {
       for(let s=a;s<b;s+=5+R()*6) this.oak(s,-w-1.25-R()*2.6,6+R()*5);
       for(let s=a;s<b;s+=2.4+R()*2){
@@ -665,6 +706,7 @@ export class Landscape {
       this.place('foliage','CROWN',base.clone().lerp(tip,t),6-j,far?h*.71:h*.44,6-j,j===0?0x24432c:0x36592e,R()*6);
     }
     if(far)return;
+    this.trunks.at(-1).tip=tip;
     const branches=rng(Math.floor(3231*s+1349*u));
     const height=4.28+branches()*2.65;
     for(let k=0;k<5;k++){
@@ -673,8 +715,8 @@ export class Landscape {
       const y=height+k*(.81+h*.023)+branches()*.63;
       const len=1.92+branches()*1.31,lift=.44+branches()*.85;
       const b=base.clone().lerp(tip,y/h),end=b.clone().add(V(Math.cos(a)*len,lift,Math.sin(a)*len));
-      this.beam(b,end,.062+len*.021,0x514131,'branch','BARK');
-      this.place('sprig','CROWN',end,len,1.35*lift,len*(.81+.37*branches()),branches()<.5?0x365832:0x41682f,-a);
+      this.beam(b,end,.062+len*.021,0x514131,'limb','BOUGH');
+      this.place('sprig','CROWN',end,len,1.35*lift,len*(.81+.37*branches()),branches()<.5?0x42643a:0x567a40,-a);
     }
   }
   oak(s,u,h,far=false){

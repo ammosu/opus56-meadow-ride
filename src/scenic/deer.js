@@ -18,8 +18,16 @@ export function clearing(s,side){
 }
 
 const up=new T.Vector3(0,1,0);
-const cinnamon=0xbd6c31,umber=0x75442c,cream=0xffdea7,black=0x211613;
+const cinnamon=0x8f6342,umber=0x674733,cream=0xe3cba6,black=0x211613,ridge=0x68452c;
 const coat=new Map();
+// 軀幹、臀、胸三個橢球在這個位置最外側的半寬，用來把毛色斑點貼到體側。
+// 橢球的截面軸固定在世界座標，鹿轉向時長短軸會互換，所以要帶入朝向 turn=fz²。
+const flank=(x,y,turn)=>{
+  const blend=(a,b)=>Math.sqrt(a*a*turn+b*b*(1-turn));
+  const side=(at,length,height,width)=>width*Math.sqrt(Math.max(0,1-((x-at)/length)**2-((y-.86)/height)**2));
+  return Math.max(side(-.005,.46,blend(.175,.209),blend(.209,.175)),
+    side(-.32,blend(.173,.192),.205,blend(.192,.173)),side(.31,blend(.144,.153),.193,blend(.153,.144)));
+};
 // 每個部位用同一份幾何，輪廓和投影共用姿勢。
 export class ForestDeer {
   constructor(scene,shadows,route){
@@ -35,7 +43,7 @@ export class ForestDeer {
     }
     this.reset();
     const geo=new T.SphereGeometry(1,10,7);
-    const mesh=this.mesh=new T.InstancedMesh(geo,material('FUR'),120);
+    const mesh=this.mesh=new T.InstancedMesh(geo,material('FUR'),148);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const depth=this.depth=mesh.clone();
     depth.material=shadow(false);
@@ -44,7 +52,7 @@ export class ForestDeer {
     scene.add(mesh);shadows.add(depth);
     this.part=new T.Object3D();
     this.axis=new T.Vector3();
-    this.pool=Array.from({length:112},()=>new T.Vector3());
+    this.pool=Array.from({length:136},()=>new T.Vector3());
   }
   reset(){
     this.last=undefined;
@@ -88,28 +96,35 @@ export class ForestDeer {
     const span=.32*this.scale;
     this.grade=T.MathUtils.clamp((ahead(span)-ahead(-span))/(2*span),-.36,.36);
     this.y=ahead(0)+this.scale*(.06*run*Math.abs(Math.cos(step))+.008*sway);
-    const fur=a.juvenile?0xd78640:cinnamon;
+    const fur=a.juvenile?0xa2784f:cinnamon;
     const rump=this.point(-.32,.86,0),chest=this.point(.31,.86,0);
     this.bone(rump,chest,.209,.175,fur,.145);
-    this.bone(this.point(-.22,.739,0),this.point(.26,.729,0),.105,.138,cream);
+    this.bone(this.point(-.2,.748,0),this.point(.24,.742,0),.1,.1,cream);
+    // 梅花鹿背中線的深色毛，從肩後連到臀部。
+    this.bone(this.point(-.36,1.042,0),this.point(.27,1.043,0),.027,.027,ridge,.09);
     this.oval(rump,.192,.205,.173,fur);
     this.oval(chest,.153,.193,.144,fur);
     this.bone(this.point(-.44,.98,0),this.point(-.54,.84+.09*a.alert,0),.06,.075,cream);
     for(const side of [-1,1]){
-      for(let i=0;i<5;i++){
-        this.oval(this.point(-.315+.128*i,.90+.045*(i%2),side*(i===2?.17:.153)),.028,.023,.023,cream);
+      for(let i=0;i<8;i++){
+        // 白斑沿體側排成兩列，貼著毛面的弧度，不會像珠子凸出來。
+        const x=-.36+.086*i+.012*Math.sin(i*5),y=i%2?.955:.875+.012*Math.sin(i*3);
+        const z=flank(x,y,this.fz*this.fz),tilt=(y-.86)*.7;
+        this.axis.set(-this.fz*side*z,tilt,this.fx*side*z).normalize();
+        const size=.021+.004*Math.sin(i*4+1);
+        this.oval(this.point(x,y,side*(z-.003)),size,.008,size,cream,this.axis);
       }
       for(const end of [-1,1]){
         const phase=step+(side*end>0?0:Math.PI);
         const swing=Math.sin(phase)*run;
-        const hip=this.point(end*.29,.86,side*.096);
+        const hip=this.point(end*.285,.87,side*.074);
         const knee=this.point(end*(.25-.045*run)+swing*.11,.46,side*.112);
         const ankle=this.point(end*.345+swing*.19,.28+.05*run,side*.118);
         const foot=this.point(end*.32+swing*.31,0,side*.118);
         const ground=foot.y;
         foot.y=floorY(r,foot.x,foot.z)+a.scale*(.031+.16*run*Math.max(0,Math.cos(phase)));
         ankle.y+=(foot.y-ground)*.58;knee.y+=(foot.y-ground)*.25;
-        this.bone(hip,knee,end<0?.109:.085,.07,fur,.06);
+        this.bone(hip,knee,end<0?.1:.08,end<0?.094:.076,fur,.075);
         this.bone(knee,ankle,.043,.032,umber);
         this.bone(ankle,foot,.025,.025,umber,.029);
         this.oval(foot,.055,.042,.032,black);
@@ -134,6 +149,11 @@ export class ForestDeer {
     neck.y+=.043*this.scale;
     this.bone(chest,neck,.145,.12,fur,.09);
     this.bone(neck,head,.102,.092,fur,.094);
+    // 肩頸和喉部各補一塊過渡，頸線由粗到細連續收窄。
+    const shoulder=this.pool[this.next++].lerpVectors(chest,neck,.42);
+    const throat=this.pool[this.next++].lerpVectors(neck,head,.12);
+    this.bone(this.pool[this.next++].lerpVectors(rump,chest,.8),shoulder,.168,.141,fur,.11);
+    this.bone(shoulder,throat,.128,.109,fur,.1);
     this.oval(head,.124,.128,.11,fur);
     this.bone(head,nose,.076,.072,umber,.027);
     this.bone(face(.06,-.092,0),face(.11+.074*lift,-.252+.145*lift,0),.044,.049,cream,.016);
@@ -167,6 +187,14 @@ export class ForestDeer {
       a.stride+=a.speed*dt*4.3/a.scale;
       this.pose(a,t);
     }
+    // 從沒有鹿的里程續騎時，載入畫面先送出一個看不見的實例。
+    // 毛皮著色器就不會等到鹿走進視野才編譯，造成騎行中的停頓。
+    if(!this.ready&&!m.count){
+      m.setMatrixAt(0,new T.Matrix4().makeScale(0,0,0));
+      m.setColorAt(0,new T.Color(cinnamon));
+      m.count=1;
+    }
+    this.ready=true;
     this.depth.count=m.count;
     m.visible=this.depth.visible=m.count>0;
     if(m.count)m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
