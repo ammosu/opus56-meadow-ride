@@ -3,6 +3,7 @@ import {Pipeline,QUALITY} from '../render/pipeline.js';
 import {Clouds} from '../render/clouds.js';
 import {U} from '../render/glsl.js';
 import {Rig} from '../bike/model.js';
+import {trimCityBell} from './city-bell.js';
 import {Sound} from '../game/audio.js';
 import {Ambience} from './ambience.js';
 import {Input} from '../game/input.js';
@@ -127,11 +128,15 @@ function run(){
   else pipe.post.push(new Clouds(pipe));
   pipe.q=matchMedia('(pointer:coarse)').matches?QUALITY.low:QUALITY.mid;
   pipe.makeShadow(pipe.q.shadow);
-  let redraw=true;
+  // 夕陽把欄杆投影拉長，近兩層優先分給車前路面，保留遠橋原本的投影範圍。
+  if(route.river)U.uShR.value.set(5.5,15,68,420);
+  let redraw=true,showingBoard=false;
   const resize=()=>{
     redraw=true;
     camera.aspect=innerWidth/innerHeight;
-    const scale=Math.min(devicePixelRatio,1.4,Math.sqrt(1800000/(innerWidth*innerHeight)))*pipe.q.scale;
+    // 觀景台停車後只重畫靜幀。讓相框吃到較高解析度，仍遵守騎行時的像素上限。
+    const maxScale=Math.sqrt(1800000/(innerWidth*innerHeight))*pipe.q.scale;
+    const scale=Math.min(maxScale,showingBoard?1.35:Math.min(devicePixelRatio,1.4)*pipe.q.scale);
     pipe.setSize(innerWidth*scale,innerHeight*scale);
     camera.updateProjectionMatrix();
   };
@@ -175,6 +180,7 @@ function run(){
   const Wildlife=route.forest?ForestDeer:BankEgrets;
   const wildlife=route.glacier?null:new Wildlife(scene,pipe.landShadows,route);
   const rig=new Rig(bike), cam=new CameraRig(camera,route);
+  if(bike==='city')trimCityBell(rig);
   scene.add(pipe.sky.mesh,rig.root);
   const shadows=[];
   // 車身始終在相機附近，僅畫入最近兩層陰影圖。
@@ -502,6 +508,10 @@ function run(){
     requestAnimationFrame(frame);
   }
   function drawScene(dt,o,rang){
+    if(route.glacier&&showingBoard!==tour.done){
+      showingBoard=tour.done;
+      resize();
+    }
     redraw=false;
     if(active)rig.squeeze(o.brake,o.rear,dt);
     rig.update(p,active?dt:.00001);

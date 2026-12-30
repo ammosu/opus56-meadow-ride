@@ -3,15 +3,60 @@ import {fbm,ridged,rng,smooth} from '../core/noise.js';
 
 // 網格與水面共用山腳的高度，讓白浪貼著凹凸的岩岸。
 const size=155,step=2,start=184,shore=42;
-const inlet=776,bank=64,count=78,span=4,width=size+count;
-// 兩座岬角共用一張單通道高度圖。各留一圈水下的頂點，線性取樣不會串到隔壁。
-export const capeUV=`((vW.x> -630.
-  ? clamp((-vW.xz-vec2(${start}.,${shore}.))/${step}.,0.,${size-1}.)
-  : vec2(${size}.,0.)+clamp((-vW.xz-vec2(${inlet}.,${bank}.))/${span}.,0.,${count-1}.))
-  +.5)/vec2(${width}.,${size}.)`;
+const inlet=776,bank=64,count=104,span=3;
+// 海面每公尺一格，右側外島與近岸碎礁共用一次取樣。四邊留空避免浪帶延伸到外海。
+const width=1696,height=560,pad=32;
+export const capeUV=`((vec2(.5,${pad}.5)-vW.xz)/vec2(${width}.,${height}.))`;
+
+export function reefFoam(texture,x,z,radius,yaw){
+  const data=texture.image.data;
+  const cos=Math.cos(yaw),sin=Math.sin(yaw),span=radius*2;
+  const a=Math.max(1,Math.floor(-x-span)),b=Math.min(width-2,Math.ceil(-x+span));
+  const c=Math.max(1,Math.floor(pad-z-span)),d=Math.min(height-2,Math.ceil(pad-z+span));
+  for(let j=c;j<=d;j++)for(let i=a;i<=b;i++){
+    const dx=i+x,dz=j+z-pad;
+    const u=cos*dx-sin*dz,v=(sin*dx+cos*dz)/.72;
+    const foam=smooth(1.84,.94,Math.sqrt(u*u+v*v)/radius);
+    const k=j*width+i;
+    data[k]=Math.max(data[k],Math.round(foam*255));
+  }
+}
+
 export function buildCape(land,strip){
-  const heights=new Uint8Array(width*size);
+  const heights=new Uint8Array(width*height);
+  // 依三角面插值出海床深度，再換成碎浪強度。陡壁的浪線較窄。
+  function coast(g,cols,dx,dz){
+    const p=g.attributes.position;
+    for(let k=0;k<p.count-cols;k++){
+      if((k+1)%cols===0)continue;
+      const a=p.getY(k),b=p.getY(k+cols),c=p.getY(k+1),d=p.getY(k+cols+1);
+      if(Math.max(a,b,c,d)<=-5.6)continue;
+      const origin=-p.getX(k)+(pad-p.getZ(k))*width;
+      for(let m=0;m<dx;m++)for(let n=0;n<dz;n++){
+        const t=m/dx,u=n/dz;
+        const y=a*(1-Math.max(t,u))+(t>u?b:c)*Math.abs(u-t)+d*Math.min(t,u);
+        heights[origin+m+n*width]=Math.round(255*smooth(-5.6,.5,y));
+      }
+    }
+    land.add(g,'CLIFF');
+  }
   const rand=rng(5683);
+  // 植被順著完成後的坡面生長，不在峭壁上水平伸出整排圓盤。
+  const brush=[];
+  function plant(g){
+    const up=new T.Vector3(0,1,0);
+    for(const [i,w,h,c,angle] of brush){
+      const p=new T.Vector3().fromBufferAttribute(g.attributes.position,i);
+      // strip 依 -X、-Z 順序建面，朝天空的是反面。
+      const normal=new T.Vector3().fromBufferAttribute(g.attributes.normal,i).negate();
+      if(normal.y<.31)continue;
+      normal.lerp(up,.32).normalize();
+      const q=new T.Quaternion().setFromUnitVectors(up,normal);
+      q.multiply(new T.Quaternion().setFromAxisAngle(up,angle));
+      land.place('scrub','SCRUB',p,w*1.28,h,w,c,q);
+    }
+    brush.length=0;
+  }
   const terrain=strip(start,start+step*(size-1),step,size,(s,i)=>{
     const u=i*step;
     const fold=fbm(s*.016,u*.009,4,527);
@@ -20,7 +65,11 @@ export function buildCape(land,strip){
     const side=s+fold*14+8*Math.sin(u*.06);
     const ridge=smooth(203,313,side)*smooth(474,373,side);
     const lip=u+13*fold+3*shoulder;
-    const tall=44+26*fold+spur*31+9*Math.sin(s*.04+u*.015)+5*shoulder;
+    // 山脊從陸側的雙峰向海蝕平台降低，起點可以越過岬端看到下一層海岸。
+    const shelf=smooth(62,172,lip+.16*(s-330)+14*shoulder);
+    const notch=smooth(0,38,Math.abs(side-332+.28*lip));
+    const tall=(44+24*fold+spur*20+8*Math.sin(s*.04+u*.015)+6*shoulder)
+      *(.72+.28*notch)*(1-.74*shelf);
     // 迎浪側順著斷層收窄成岩壁，岬端留出一段外海，不把整條水平線填滿。
     const tip=Math.min(246,.555*s+16+fold*18+shoulder*6)-u;
     const foot=smooth(9,48,lip)*smooth(-8,43,tip);
@@ -28,13 +77,12 @@ export function buildCape(land,strip){
     const escarpment=cliff*smooth(8,18,lip)*smooth(94,41,lip);
     const base=smooth(0,10,u)*smooth(308,288,u)*smooth(184,218,s)*smooth(492,466,s);
     const y=-6+base*(ridge*foot*tall*.78+escarpment*(8+spur*8)+smooth(-12,9,tip)*6*shoulder);
-    heights[i*width+(s-start)/step]=Math.round(255*smooth(-5.6,.5,y));
     const p=new T.Vector3(-s,y,-u-shore);
     const stony=lip<16+6*spur||tip<24+spur*13||y<4||fold+shoulder*.57<-.28;
     if(!stony&&rand()<.23){
       const w=1.14+3.28*rand();
-      land.place('crownShadow','SCRUB',p,w*1.45,w*(.5+rand()*.44),w,
-        rand()<.5?0x516a2b:0x435c2c,rand()*6.28);
+      brush.push([(s-start)/step*size+i,w,w*(.64+rand()*.51),
+        rand()<.5?0x486229:0x354f28,rand()*6.28]);
     }
     if(y>-.8&&y<2.8&&rand()<.21){
       const w=2.8+rand()*6;
@@ -43,7 +91,8 @@ export function buildCape(land,strip){
     const c=new T.Color(stony?0x504d46:y<18?0x53692c:0x46622a);
     return [p,c.multiplyScalar(.83+.29*rand())];
   });
-  land.add(terrain,'CLIFF');
+  coast(terrain,size,step,step);
+  plant(terrain);
   // 兩段相隔近六百公尺，分批後鏡頭看不見的那一側可連同礁石一起剔除。
   land.flush();
   const second=strip(inlet,inlet+span*(count-1),span,count,(s,i)=>{
@@ -53,23 +102,57 @@ export function buildCape(land,strip){
     const ledge=fbm(x*.042+u*.011,u*.039,3,342);
     const ridge=1-smooth(0,154,Math.abs(x));
     const spine=smooth(0,14,u)*smooth(0,105,u+fold*14+ledge*9)*smooth(287,137,u-17*fold);
-    const y=-6+ridge*spine*(90+fold*37+32*rock+16*Math.cos(.041*u+.011*x)+12*ledge);
-    heights[i*width+size+(s-inlet)/span]=Math.round(255*smooth(-5.6,.5,y));
+    // 第二段海岬的主峰偏向來車側，尾端分成前後兩道較低的岩肋。
+    const crest=(1-.58*smooth(93,231,u+.46*x+16*fold))
+      *(.71+.29*smooth(0,48,Math.abs(x+.35*u-54)));
+    const y=-6+ridge*spine*crest*(85+fold*36+20*rock+14*Math.cos(.041*u+.011*x)+11*ledge);
     const p=new T.Vector3(-s,y,-u-bank);
     const crag=u<46+13*rock||fold+rock*.36<-.16||y<5;
-    if(!crag&&rand()<.29){
+    if(!crag&&rand()<.164){
       const w=2.6+rand()*4;
-      land.place('crownShadow','SCRUB',p,w*1.45,w*(.45+rand()*.45),w,0x435c2c,rand()*6.28);
+      brush.push([(s-inlet)/span*count+i,w,w*(.54+rand()*.58),0x435c2c,rand()*6.28]);
     }
-    if(y>-2&&y<2&&rand()<.34){
+    if(y>-2&&y<2&&rand()<.192){
       const w=3.6+rand()*6;
       land.place('skerry','CLIFF',p,w,w*.66,w*.8,0x544f49,rand()*6);
     }
     return [p,new T.Color(crag?0x535852:0x4b6737).multiplyScalar(.8+.32*rock)];
   });
-  land.add(second,'CLIFF');
-  const texture=new T.DataTexture(heights,width,size,T.RedFormat);
+  coast(second,count,span,span);
+  plant(second);
+  const R=land.rand;
+  coast(strip(-160,160,4,49,(x,i)=>{
+    const u=i*6, ridge=1-smooth(0,157,Math.abs(x));
+    // 保留原本岩棚的植被分布，讓山脊改以連續的折線往外海下降。
+    const shelf=-8+ridge*(56+13*Math.sin(x/14)+R()*9+4*Math.cos(u*.41))*Math.sin(Math.PI*i/48);
+    const c=shelf<3?0x5b5a50:R()>.3?0x40592b:0x4b6938;
+    const fold=fbm(x*.013,u*.009,4,437),rock=ridged(x*.025-u*.012,u*.014,3,198);
+    const spine=smooth(0,92,u+fold*27)*smooth(283,109,u+.51*x-18*fold);
+    const relief=57+26*fold+14*rock+10*Math.sin(.046*x+.012*u);
+    const y=.26*shelf+.74*(ridge*spine*relief-8);
+    const bare=u<56+16*Math.sin(x*.07)+21*fold||y<3;
+    return [new T.Vector3(-1510-x,y,-u-220),new T.Color(bare?0x585449:c)];
+  }),49,4,6);
+  const texture=new T.DataTexture(heights,width,height,T.RedFormat);
   texture.magFilter=texture.minFilter=T.LinearFilter;
   texture.needsUpdate=true;
   return texture;
+}
+
+// 遠岸只做可見的稜線和向海的坡面。固定世界座標，轉彎、側望時各層自然錯開。
+export function offshoreRidges(land,strip){
+  for(const [s0,s1,base,height,seed] of [[710,1190,635,62,224],[1510,2520,990,97,670]]){
+    const ridge=strip(s0,s1,10,15,(s,i)=>{
+      const t=(s-s0)/(s1-s0),v=i/14;
+      const fold=fbm(s*.009,v*1.8,4,seed);
+      const crag=ridged(s*.014+v*.4,v*2.7,3,seed+7);
+      const point=smooth(0,.23,t)*smooth(1,.59,t);
+      const spine=smooth(0,.42,v)*smooth(1,.42,v);
+      const y=-8+height*point*spine*(.65+.58*fold+.43*crag+.17*Math.cos(s*.028+v*3));
+      const u=base+(v-.5)*260+Math.sin(t*5)*96+fold*38;
+      const c=new T.Color(y<6?0x465458:0x344f51).multiplyScalar(.76+.43*crag);
+      return [new T.Vector3(-s,y,-u),c];
+    });
+    land.add(ridge,'FAR');
+  }
 }
