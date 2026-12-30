@@ -45,7 +45,20 @@ async function play({p,c,read,snap,main,slot,action,offer,go,start,reload,close,
   assert(held.st==='leave'&&held.alert.includes('白石線外')&&held.t===old.t);
   await c.ride({brake:1});
   for(let n=0;n<50&&(await read()).st==='leave';n++)await c.tick(12);
-  await c.ride();await c.tick(940);
+  await c.ride();
+  const paid=await p.evaluate(()=>{
+    const d=__game.game.story.dl;
+    return {st:d.st,early:d.res.early,wait:d.wait};
+  });
+  assert.equal(paid.st,'paid');
+  await c.tick(940);
+  if(paid.early){
+    // 早到交貨要等 8.2 秒才進入 8.4 秒的雨夜，先核對第 940 格的收據進度。
+    const scene=await p.evaluate(()=>[__game.game.story.sc?.kind,__game.game.story.sc?.t]);
+    assert.equal(scene[0],'rain');
+    assert(Math.abs(scene[1]-(paid.wait+940/60-8.2))<.035);
+    await c.tick(Math.ceil((8.4-scene[1])*60)+1);
+  }
   assert.equal((await read()).n,1);
   await c.pause();await book();
   const bill=await snap('05-book-full');

@@ -273,10 +273,17 @@ export class Grass {
     // rank = id + .5。按格子最近處的最大密度、淡出上限和最遠處的淡入上限，
     // 只省掉「連第一根都排不上」的尾端整批。留 .125 根給著色器的浮點誤差。
     const layers = count => Math.ceil(Math.max(0, count - .375) / BL);
+    // 南口台面內的草、穗、雜草都會被 southPort(p,.39) 捨棄。
+    // 只略過四角全在內的 4 m 格，留 1 cm 浮點餘量，邊緣仍逐根判斷。
+    const port = U.uSouth.value;
+    const atPort = U.uIh.value.w > .5 && port.w > 0 &&
+      Math.abs(cx - port.x) < 92 && Math.abs(cz - port.y) < 92;
     const R = 84;
     for (let z = Math.floor((cz - R) / 4) * 4; z < cz + R; z += 4) for (let x = Math.floor((cx - R) / 4) * 4; x < cx + R; x += 4) {
       const dx = Math.max(x - cx, 0, cx - x - 4), dz = Math.max(z - cz, 0, cz - z - 4), flat = dx * dx + dz * dz;
       if (flat > 82 * 82 || !vis(x, z, 4)) continue;
+      if (atPort && Math.abs(x + 2 - port.x) + 2 < port.z + .38 &&
+          Math.abs(z + 2 - port.y) + 2 < port.w + .38) continue;
       const dy = Math.max(0, Math.abs(cy - sp.center.y + .4) - 1.5), d = Math.sqrt(flat + dy * dy);
       if (d > 40 && hid(x, z, 4, 1)) continue;
       let n = Math.ceil(dens(d) * 16 / BL);

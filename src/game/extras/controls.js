@@ -60,6 +60,18 @@ export class RideControls {
     if (i.gamepad?.buttons[0]?.pressed) i.waitForJumpRelease = true;
     i.letGo();
   }
+  photo(on) {
+    // 取景和騎乘共用畫布。換模式時，留在螢幕上的手指必須重新按下才接手。
+    const i = this.g.input, t = i.touch;
+    i.free = on;
+    i.tap = null;
+    i.drag = false;
+    i.mx = i.my = i.panX = i.panY = i.wheel = 0;
+    t.ids.clear();
+    t.steer = t.pedal = t.brake = t.hopTime = 0;
+    t.hop = false;
+    if ('fwd' in t) t.fwd = 0;
+  }
   menu(on) {
     const g = this.g;
     if (on === g.ui.menuOn) return;

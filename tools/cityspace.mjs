@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { nodeTerrain } from './node-terrain.mjs';
+import { citySky } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { Islands } from '../src/world/islands.js';
 import { buildHeart } from '../src/world/heart.js';
 import { CityWorld } from '../src/world/city-world.js';
-const W = new SkyWorld(nodeTerrain()), c = W.city, g = { W3: W, scene: new THREE.Scene() };
+const W = new SkyWorld(nodeTerrain()), c = W.city, g = { W3: W, scene: new THREE.Scene(), sky3: citySky() };
 const C = new CityWorld(g); C.prepare(true);
 const f = c.parts[0]; for (const [k, o] of C.doors) o.position.set(-f.dz * k * 3.35, 0, f.dx * k * 3.35);
 const bins = new Map(), key = (x, z) => x * 5000 + z;

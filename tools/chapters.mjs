@@ -92,9 +92,61 @@ for(const [width,height] of [[390,844],[320,568],[320,480],[768,1024],[800,450]]
  assert(frame.inside&&frame.points.every(([x,y])=>x>.06&&x<.94&&y>.04&&y<frame.subtitle-.04),
    width+'×'+height+' '+JSON.stringify(frame));
 }
+// 第 29 秒推到最近。只看頭部中心會漏掉畫面左側的背包和頭盔。
+await p.evaluate(()=>{
+ const g=__game.game;
+ for(let i=0;i<120&&g.state==='finale';i++)g.update(1/60);
+});
+for(const [width,height] of [[390,844],[320,480],[375,667],[768,1024],[412,412],[1024,768],[480,320],[800,450]]){
+ await p.setViewportSize({width,height});
+ await p.waitForFunction(aspect=>Math.abs(__game.game.camera.aspect-aspect)<.005,width/height);
+ const outline=await p.evaluate(()=>{
+   const g=__game.game,v=g.reunion.visitor,point=g.camera.position.clone();
+   g.updFinale(0);
+   const subtitle=g.ui.dialogue.getBoundingClientRect().top;
+   let margin=1,gap=innerHeight;
+   const counts=[g.rig.head,g.rig.pack,v.head,v.sides[1].hand].map(group=>{
+     group.updateWorldMatrix(true,true);
+     let count=0;
+     group.traverseVisible(mesh=>{
+       const pos=mesh.geometry?.attributes.position;
+       if(!pos)return;
+       for(let i=0;i<pos.count;i++){
+         point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).project(g.camera);
+         margin=Math.min(margin,(1-Math.abs(point.x))/2,(1-point.y)/2);
+         gap=Math.min(gap,subtitle-(1-point.y)*innerHeight/2);
+         count++;
+       }
+     });
+     return count;
+   });
+   return {counts,margin,gap,text:g.ui.dialogue.textContent};
+ });
+ assert(outline.text.includes('一封信')&&outline.counts.every(n=>n>0)&&outline.margin>.01&&outline.gap>8,
+   width+'×'+height+' '+JSON.stringify(outline));
+}
+// 片尾章卡在寬螢幕曾受一般訊息 640px 上限影響，最後的「完」掉到下一行。
+await p.evaluate(()=>{
+ const g=__game.game;
+ for(let i=0;i<180&&g.state==='finale';i++)g.update(1/60);
+});
+for(const [width,height] of [[1280,720],[844,390],[390,844],[320,480],[800,450]]){
+ await p.setViewportSize({width,height});
+ await p.waitForFunction(aspect=>Math.abs(__game.game.camera.aspect-aspect)<.005,width/height);
+ const card=await p.evaluate(async()=>{
+   await document.fonts.ready;
+   const t=document.querySelector('.toast.low.show div');
+   const range=document.createRange();range.selectNodeContents(t);
+   const r=range.getBoundingClientRect();
+   return {title:t.textContent,lines:new Set([...range.getClientRects()].map(q=>Math.round(q.top))).size,
+     inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};
+ });
+ assert.equal(card.title,'第二章　島影之下　完');
+ assert(card.inside&&card.lines===1,width+'×'+height+' '+JSON.stringify(card));
+}
 const completed=await p.evaluate(()=>{
  const g=__game.game;
- for(let i=0;i<900&&g.state==='finale';i++)g.update(1/60);
+ for(let i=0;i<600&&g.state==='finale';i++)g.update(1/60);
  if(!g.finaleDone || g.reunion.group.visible || g.fade!==1)throw Error('Finale did not clear');
  return JSON.parse(localStorage.getItem('ride.book')).completed;
 });

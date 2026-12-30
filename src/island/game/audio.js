@@ -39,11 +39,23 @@ export class Sound {
   constructor() { this.on = true; this.music = true; this.ctx = null; this.acc = 0; }
   // 開場時趁空檔一段一段先算好，第一次按鍵才不會頓
   prep() { const L = Object.keys(MAKE).filter(k => !RAW[k]); if (!L.length || this.ctx) return; make(L[0]); setTimeout(() => this.prep(), 60); }
-  sleep(hidden) { const c = this.ctx; if (c?.suspend && c.state !== 'closed') (hidden ? c.suspend() : c.resume()).catch(() => { }); }
+  pause(on) { this.paused = on; this.sleep(document.hidden); }
+  sleep(hidden) {
+    this.hidden = hidden;
+    const c = this.ctx;
+    if (!c?.suspend || c.state === 'closed' || c.startRendering) return;
+    const stopped = hidden || this.paused;
+    // 暫停期間改成靜音，續騎的第一格也不要放出原來的風聲。
+    if (!stopped && !this.on) {
+      this.master.gain.cancelScheduledValues(c.currentTime);
+      this.master.gain.setValueAtTime(0, c.currentTime);
+    }
+    (stopped ? c.suspend() : c.resume()).catch(() => {});
+  }
   // 聲音出任何問題都不該讓遊戲停下來
   start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn('聲音無法啟動', e.message); } }
   open(ctx) {
-    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || new AC(), R = this.R = rng(7); this.B = {}; for (const k in MAKE) { const d = make(k), b = c.createBuffer(d.length, d[0].length, k === 'space' ? c.sampleRate : SR); /* 殘響的取樣率一定要跟裝置相同 */ d.forEach((x, i) => b.getChannelData(i).set(x)); this.B[k] = b; }
+    if (this.ctx) { if (!this.paused && !this.hidden && this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || new AC(), R = this.R = rng(7); this.B = {}; for (const k in MAKE) { const d = make(k), b = c.createBuffer(d.length, d[0].length, k === 'space' ? c.sampleRate : SR); /* 殘響的取樣率一定要跟裝置相同 */ d.forEach((x, i) => b.getChannelData(i).set(x)); this.B[k] = b; }
     const G = v => { const g = c.createGain(); g.gain.value = v; return g; }, F = (type, f, q = .7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }; this.G = G; this.F = F;
     this.master = G(this.on ? VOL : 0); const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .18; this.master.connect(F('highpass', 42)).connect(lim).connect(G(.85)).connect(c.destination);
     const cv = c.createConvolver(); cv.normalize = false; cv.buffer = this.B.space; this.rev = G(1); this.rev.connect(cv).connect(G(.55)).connect(this.master);
@@ -56,6 +68,7 @@ export class Sound {
     // 戰鬥的弓弦：一樣是雜訊激發的窄共振，像很大的低音琴被慢慢拉；平常是 0
     this.bow = [[73.4, 44, -.35], [110, 50, .35], [146.8, 60, -.12], [155.6, 60, .15], [220, 70, 0]].map(([f, q, pn]) => loop('brown', [['bandpass', f, q], ['bandpass', f * 1.003, q * .4]], pn)); this.warT = 0; this.phT = 6; this.warK = 0; this.phr = 0;
     this.nextBird = 2; this.nextBleat = 3; this.pad();
+    if (!ctx && (this.paused || this.hidden)) this.sleep(this.hidden);
   }
   pad() { const c = this.ctx; this.padG = this.G(0); const lp = this.F('lowpass', 620); this.padG.connect(lp); lp.connect(this.master); const s = this.G(.5); lp.connect(s).connect(this.rev); this.mus = this.G(0); this.mus.connect(this.F('lowpass', 1900)).connect(this.rev); const m2 = this.G(.35); this.mus.connect(m2).connect(this.master); this.osc = [0, 1, 2, 3].map(i => { const a = c.createOscillator(), b = c.createOscillator(), g = this.G(.05); a.type = 'triangle'; b.type = 'sine'; b.detune.value = 7; a.connect(g); b.connect(g); g.connect(this.padG); a.start(); b.start(); return { a, b, g }; }); this.ch = 0; this.chT = 0; this.noteT = 5; }
   // 配樂偶爾落下的一兩個音：像很遠的鋼琴，從當下的和弦裡挑

@@ -1,3 +1,4 @@
+import { terrainFiles } from './terrain-files.js';
 // 高度與覆蓋資料：物理、草、樹、地形網格都從這裡取。瀏覽器與 Node 共用，不依賴 three。
 import { hillsideTrees, PointGrid } from './hillside.js';
 import { SIZE, N, CELL, FAR_SIZE, FAR_N, FAR_CELL, DRIFTS, PLACES, TRIALS, START } from './layout.js';
@@ -88,7 +89,5 @@ export class TerrainData {
   obstacles(x, z, r, cb) { const a = Math.floor(x / 16), b = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.obst.get((a + i) + ',' + (b + j)); if (l) for (const o of l) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); } }
 }
 export async function loadTerrain(base = './world/') {
-  const gz = async f => { const r = await fetch(base + f); let b = new Uint8Array(await r.arrayBuffer()); if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return b; };
-  const [height, far, cover, shore, world] = await Promise.all([gz('height.bin'), gz('far.bin'), gz('cover.bin'), gz('shore.bin'), fetch(base + 'world.json').then(r => r.json())]);
-  return new TerrainData({ height, far, cover, shore, world });
+  return new TerrainData(await terrainFiles(base, N, FAR_N));
 }

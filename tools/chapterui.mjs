@@ -111,9 +111,13 @@ try {
     },{opening,leaving,meeting,home:[...home({early:true,n:0,q:1}).slice(0,-1),...home({q:.5,late:true}).slice(0,-1)]});
     checks+=report.count;total+=report.pairs;parcels+=report.gifts;hits+=report.targets;intercepts+=report.stolen;
     if(Object.keys(report.errors).length){console.log(width+'×'+height,JSON.stringify(report.errors));bad++;}
-    if(tag&&[390,320,844,568,900].includes(width))for(const key of ['cOrder','cAsked','cMeet']) {
-      await p.evaluate(key=>__game.view(key),key);
-      await p.screenshot({path:'shots/'+tag+'_'+width+'x'+height+'-'+key+'.jpg',type:'jpeg',quality:88});
+    if(tag&&[390,320,844,568,900].includes(width)) {
+      for(const key of ['cOrder','cAsked','cMeet']) {
+        await p.evaluate(key=>__game.view(key),key);
+        await p.screenshot({path:'shots/'+tag+'_'+width+'x'+height+'-'+key+'.jpg',type:'jpeg',quality:88});
+      }
+      // 見面鏡位鎖住交貨時的按鈴鍵，下一個尺寸仍須從工作桌測量。
+      await p.evaluate(()=>__game.view('cWorkbench'));
     }
   }
   console.log(sizes.length,'個尺寸，文字',checks,'對照',total,'工作桌零件',parcels,'觸點',hits,'異常觸點',intercepts,'有干涉的尺寸',bad,'console',errs.length);

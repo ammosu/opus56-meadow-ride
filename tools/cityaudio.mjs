@@ -13,7 +13,8 @@ const tests=[
   ['black',0,'freewheel'], ['ride',512,'ride'], ['outside',0,'outside']
 ];
 const test=async ([id,s,kind='bell',duration=5.5],rate=44100,omit=false)=>p.evaluate(async ({s,kind,duration,rate,omit})=>{
-  const { Sound }=await import('/src/game/audio.js');
+  // 直接測目前頁面載入的版本，打包預覽沒有 /src 路徑。
+  const Sound=__game.game.sound.constructor;
   const route=__game.game.W3.city;
   const ctx=new OfflineAudioContext(2,Math.floor(rate*duration),rate);
   const sound=new Sound(); sound.music=true;sound.start(ctx);if(!sound.ctx)throw Error('AudioContext');

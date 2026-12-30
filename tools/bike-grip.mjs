@@ -2,6 +2,26 @@ import {Rig} from '../src/bike/model.js';
 import {Line3,Vector3} from 'three';
 import assert from 'node:assert/strict';
 
+// 送貨車的手套和車鈴都在前叉座標。撥桿末端半徑 5 mm，黃銅鈴殼為橢球。
+{
+  const {thumb,bellAt}=new Rig();
+  const tip=bellAt.clone().add(new Vector3(-.017,.013,.026));
+  const centre=bellAt.clone().add(new Vector3(0,.021,0));
+  const point=new Vector3();
+  const gaps=thumb.g.map(({attributes:{position}})=>{
+    let gap=Infinity;
+    for(let i=0;i<position.count;i++){
+      point.fromBufferAttribute(position,i);
+      gap=Math.min(gap,point.distanceTo(tip)*1000-5);
+      point.sub(centre);
+      assert(Math.hypot(point.x/.0225,point.y/.0185,point.z/.0225)>=1,'手套穿入鈴殼');
+    }
+    return gap;
+  });
+  console.log('送貨車拇指與撥桿間距 mm',gaps.map(v=>v.toFixed(2)));
+  assert(gaps[0]>gaps[1]&&gaps[1]>0&&Math.abs(gaps[2])<=1,'拇指應逐步靠近，最後才碰到撥桿');
+}
+
 for(const style of ['road','city','trail']){
   const rig=new Rig(style);
   assert.equal(rig.levers.length,2);

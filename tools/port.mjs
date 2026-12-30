@@ -2,15 +2,14 @@
 import * as T from 'three';
 import assert from 'node:assert/strict';
 import { nodeTerrain } from './node-terrain.mjs';
+import { cityLayers } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { CityWorld } from '../src/world/city-world.js';
 import { BikePhysics, DT } from '../src/bike/physics.js';
 import { Journey } from '../src/game/journey.js';
 import { LIFT } from '../src/game/city-ride.js';
 const W=new SkyWorld(nodeTerrain()), c=W.city, a=c.at(c.len), p=new BikePhysics(W), j=new Journey(W,p);
-const root=()=>({group:new T.Group()}), g={W3:W,scene:new T.Scene(),jn:j,phys:p,
-  grass:root(),props:root(),life:root(),terrain:root(),islands:root(),
-  story:{on:true,world:root(),dl:{log:[{}, {q:1}]}},time:0};
+const g={...cityLayers(),W3:W,scene:new T.Scene(),jn:j,phys:p,time:0};
 const C=new CityWorld(g);C.prepare(true);
 const B=new T.Box3(new T.Vector3(a.x-2.918,c.bottom+.095,a.z-7.193),new T.Vector3(a.x+2.918,c.top+4.586,a.z+5.091));
 const swept=new T.Box3(new T.Vector3(a.x-3.854,c.bottom-.687,a.z-7.994),new T.Vector3(a.x+3.854,c.top-.034,a.z+5.99));

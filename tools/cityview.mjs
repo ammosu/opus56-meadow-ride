@@ -4,6 +4,7 @@ import * as T from 'three';
 import assert from 'node:assert/strict';
 import { Islands } from '../src/world/islands.js';
 import { nodeTerrain } from './node-terrain.mjs';
+import { citySky } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { DOCK, SUMMIT } from '../src/world/layout.js';
 import { CityWorld } from '../src/world/city-world.js';
@@ -11,7 +12,7 @@ import { buildHeart } from '../src/world/heart.js';
 const terrain=nodeTerrain(), W=new SkyWorld(terrain), c=W.city;
 const I=new Islands(), {G}=I.items.find(p=>p.I.moored);
 I.aim={a:W.ringAt,now:true};I.update(0,0,null,0);G.updateMatrixWorld(true);
-const city=new CityWorld({W3:W,scene:new T.Scene()});city.prepare(true);
+const city=new CityWorld({W3:W,scene:new T.Scene(),sky3:citySky()});city.prepare(true);
 const groups=[],v=new T.Vector3(),ray=new T.Ray();
 function include(m,name,test=false) {
   const A=m.geometry?.attributes;

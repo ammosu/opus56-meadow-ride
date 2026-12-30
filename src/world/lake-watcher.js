@@ -15,9 +15,10 @@ export class LakeWatcher {
     scene.add(this.group);
   }
 
-  build() {
+  prepare() {
+    if (this.model) return this.model;
     const { x, z, level } = this.lake;
-    const hill = this.hill = new Hill({ height: () => level - 3 });
+    const hill = new Hill({ height: () => level - 3 });
     hill.reset(x, z, 1.9);
     this.shaft=lightShaft(this.uniforms);
     this.group.add(this.shaft);
@@ -54,6 +55,9 @@ export class LakeWatcher {
       mesh.matrix = bone.m;
       this.group.add(mesh);
     }
+    // 先備好模型，等原本的可見距離判定通過，才讓劇情讀到 hill。
+    this.model = hill;
+    return hill;
   }
 
   update(dt, rider, game) {
@@ -81,7 +85,7 @@ export class LakeWatcher {
       for(const wave of this.uniforms.uSteps.value)wave.z=10;
       return;
     }
-    if (!this.hill) this.build();
+    if (!this.hill) this.hill = this.prepare();
     this.hill.update(dt);
     lakeWeather(this,dt,game);
     this.hill.ev.length = 0;

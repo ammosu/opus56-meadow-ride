@@ -90,7 +90,7 @@
 .toast {left:var(--hud-l);bottom:calc(var(--hud-b) + 66px);max-width:min(75vw,640px);
   font-size:clamp(23px,2.1vw,34px);font-weight:460;letter-spacing:.12em;color:var(--cream);
   text-shadow:0 1px 4px #000c,0 0 2px #0009;line-height:1.35}
-.toast:not(.low) {background:linear-gradient(90deg,#0a1d19d9,#0a1d19bf);padding:.45em .78em .54em;
+.toast:not(.low) {background:linear-gradient(90deg,#0a1d19d9,#0a1d19bf);padding:.45em .78em .54em;text-wrap:balance;
   border-radius:5px;box-sizing:border-box;box-shadow:var(--rim);text-shadow:none}
 .toast small {display:block;margin-top:.34em;font-size:clamp(15px,1.1vw,20px);letter-spacing:.06em;line-height:1.55;text-wrap:balance}
 .toast.low::before {content:"";position:absolute;z-index:-1;inset:-60px -160px -70px -120px;background:radial-gradient(closest-side,#0a1408cc,#0a140889 54%,transparent)}

@@ -122,5 +122,5 @@ export function buildTransfer(o,origin,mk,vs,lit) {
     const radius=down<up ? .152 : f?.k==='bell' ? .119 : f?.k==='glass' ? .247 : .202;
     uLift.value.set(up,down,radius,reducedMotion()?0:1);
   }
-  return {uPad,uRay,uDrop,uFlow,ray,syncLift};
+  return {uPad,uRay,uDrop,uFlow,ray,panel,syncLift};
 }

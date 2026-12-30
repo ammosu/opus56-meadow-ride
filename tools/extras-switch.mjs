@@ -101,7 +101,15 @@ async function play({device,c,p,snap,read,data,main,offer,go,action,reload,start
     await c.ride();await c.tick(38);
     assert.equal((await read()).st,'paid');
     await detour('02-paid',0);
+    const early=await p.evaluate(()=>__game.game.story.dl.res.early);
     await c.tick(910);
+    // 早到能手動抬頭，交割需 8.2 秒。第 910 格應仍在收據演出末尾。
+    if(early){
+      const [kind,t]=await p.evaluate(()=>[__game.game.story.sc?.kind,__game.game.story.sc?.t]);
+      assert.equal(kind,'rain');
+      assert(t>7.5&&t<7.9,'早到交割後的收據時間 '+t);
+      await c.tick(Math.ceil((8.4-t)*60)+1);
+    }
     const next=await snap('03-next');
     assert(next.main&&next.n===1&&next.st==='order'&&next.good==='glass');
     const old=JSON.parse(book).pages[0];
@@ -134,7 +142,8 @@ async function play({device,c,p,snap,read,data,main,offer,go,action,reload,start
     assert(!save['ride.story']&&JSON.parse(save['ride.book']).completed);
   }
   if(cases.includes('rain')){
-    await p.goto(p.url()+'&manual&keep',{timeout:30000});
+    // rain 會立刻用接單存檔重載。只更新下次載入的參數，避免中斷一次空白開局的字型預載。
+    await p.evaluate(()=>history.replaceState(history.state,'',location.href+'&manual&keep'));
     const a=await rain(false),b=await rain(true);
     const changed=Object.keys(a).filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
     assert.deepEqual(changed,[],'送完一整張試送再回主線，接著騎的結果也要對得上');

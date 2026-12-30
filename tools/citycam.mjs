@@ -59,6 +59,37 @@ console.log('按鈴',bells,'轉正提示',turned);
 assert(turned>0&&bells===turned*2);
 assert.equal(failures, 0);
 
+// 低角度拉到最遠，從升降台切到島面時不能瞬移或落入草叢。
+for(const [mode,i,lat] of [['chase',8,2.6],['orbit',6,-2.6]]){
+  const r=new CameraRig(cam,W);
+  r.mode=mode;r.room=j.city;r.snap();
+  cam.aspect=16/9;
+  j.city.load({s:c.len,received:true,lat,lift:11.9});
+  const previous=new THREE.Vector3();
+  let maxStep=0,travel=0;
+  for(let frame=0;frame<65;frame++){
+    if(frame===1){
+      W.zone=j.st='isle';
+      c.dy=j.city.lift=0;
+    }
+    r.idle=0;r.dist=14;
+    r.ox=Math.sin(987.25*.55+i)*(mode==='chase'?1.72:3.14);
+    r.oy=.45+Math.cos(987.25*.32+i)*.78;
+    rig.update(p,1/60);
+    if(!frame)roomView(r,j.city,p);
+    r.update(1/60,p,rig,input);
+    if(frame){
+      const step=previous.distanceTo(cam.position);
+      maxStep=Math.max(maxStep,step);travel+=step;
+      assert(cam.position.y-W.height(cam.position.x,cam.position.z)>1.6);
+    }
+    previous.copy(cam.position);
+  }
+  console.log(mode,'出井後最大單格移動',maxStep.toFixed(3),'m，總移動',travel.toFixed(2),'m');
+  assert(maxStep<.6&&travel>8);
+  W.zone=j.st='city';
+}
+
 // 從最後的彎道騎進懸台。cityview 用實際三角形查遮蔽，這裡另量跟車取景的時間。
 const { SUMMIT,DOCK }=await import('../src/world/layout.js');
 const target=({x,z})=>new THREE.Vector3(x,W.t.height(x,z)+1.5,z);

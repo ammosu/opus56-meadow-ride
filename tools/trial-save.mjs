@@ -52,6 +52,24 @@ try{
       assert.deepEqual(report.results[i],[time,i===5,i===5,'run',true]);
     }
     assert(Number.isFinite(report.hour));
+    // 已追上回放後重跑，倒數不能看見停在上一趟位置的幽靈車。
+    const restart=await p.evaluate(island=>{
+      const g=__game.game,key=island?'ride.island.t1':'ride.t1';
+      const original=localStorage.getItem(key);
+      try{
+        const rec=Array.from({length:32},(_,i)=>[280,510,715-i,0,0,0,i,10]);
+        localStorage.setItem(key,JSON.stringify({time:3.1,rec}));
+        g.setMode('t1');
+        g.updTrial(3.1);g.updTrial(2);
+        const ahead=[g.ghost.root.visible,g.gp.z];
+        g.setMode('t1');
+        g.updTrial(1.5);
+        const countdown=[g.trial.state,g.ghost.root.visible];
+        g.updTrial(1.6);g.updTrial(.1);
+        return [ahead,countdown,[g.ghost.root.visible,g.gp.z]];
+      }finally{localStorage.setItem(key,original)}
+    },island);
+    assert.deepEqual(restart,[[true,695],['count',false],[true,714]]);
     if(!island){
       const saves=await p.evaluate(()=>{
         const g=__game.game, key='ride.t1', write=Storage.prototype.setItem;

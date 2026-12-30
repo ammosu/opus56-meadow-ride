@@ -20,6 +20,13 @@ try{
     return {sheep:sheep.length,light:uShaft.value.w,waves:uSteps.value.filter(w=>w.z<6).length,n:d.n,at:g.jn.i,max,visible,seen:L.seen,mode:g.cam.mode,samples};
   });
   console.log(stats);
+  const shaft=()=>p.evaluate(()=>{
+    const w=__game.game.watcher,s=w.shaft;
+    return {scale:s.scale.toArray(),alpha:w.uniforms.uShaftAlpha.value,
+      base:s.position.y-s.geometry.parameters.height*s.scale.y/2-w.lake.level};
+  });
+  const far=await shaft();
+  assert(far.scale[1]>1&&far.alpha>.105&&Math.abs(far.base+1)<.001);
   const shot=async name=>{if(process.argv.includes('--shots')){await p.waitForTimeout(500);await p.screenshot({path:'out/lake-'+name+'.jpg'})}};
   await shot('ride');
   const checks=await p.evaluate(()=>{
@@ -43,6 +50,10 @@ try{
   assert(Math.abs(checks.after)<Math.abs(checks.before));
   assert.deepEqual(checks.modes,[[0,0],[0,0]]);
   assert(checks.spoke && checks.hidden && checks.shown && checks.state==='scene');
+  const near=await shaft();
+  assert.deepEqual(near.scale,[1,1,1]);
+  assert(near.alpha===.105&&Math.abs(near.base-far.base)<.001);
+  console.log({far,near});
   await shot('night');
   await p.setViewportSize({width:360,height:720});
   await p.waitForTimeout(500);
@@ -55,5 +66,32 @@ try{
   }),3);
   assert(stats.sheep>0 && stats.light>.5 && stats.waves>0);
   assert(stats.seen && stats.visible && stats.max<=.087 && stats.max>0);
+  // 通關後重跑第三趟，濕草警示期間改接挑戰，再回原車。不能清掉警示或重播鳥群。
+  await p.setViewportSize({width:900,height:510});
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+  const resumed=await p.evaluate(()=>{
+    const g=__game.game,S=g.story,d=S.dl,L=S.lakeGuide,u=g.ui;
+    g.extras.records.completed=true;
+    g.state='ride';S.sc=null;d.fresh();d.n=2;d.setup();d.opened=true;S.stand();S.show();S.sync(true);
+    const sample=()=>[L.elapsed,L.seen,L.pendingLine,L.flock?.visible,u.info.surface.cooldown];
+    for(let i=0;i<60*420&&L.elapsed<1.85;i++)g.update(1/60);
+    const before=sample();
+    g.toggleMenu(true);g.extras.rides.start(0,true);
+    for(let i=0;i<40;i++)g.update(1/60);
+    const away=[!!g.extras.rides.active,!!L.flock?.visible];
+    g.toggleMenu(true);g.extras.rides.leave();
+    const back=sample();
+    g.toggleMenu(false);
+    for(let i=0;i<115;i++)g.update(1/60);
+    const line=[u.toast.textContent,u.tT,getComputedStyle(u.toast).visibility];
+    for(let i=0;i<165;i++)g.update(1/60);
+    return {before,away,back,line,ended:!L.flock?.visible&&u.tT<=0};
+  });
+  console.log(resumed);
+  assert(resumed.before[0]>0&&resumed.before[2]&&resumed.before[3]&&resumed.before[4]>0);
+  assert.deepEqual(resumed.away,[true,false]);
+  assert.deepEqual(resumed.back,resumed.before);
+  assert.equal(resumed.line[0],'怪了，山會走，城倒不會。');
+  assert(resumed.line[1]>2&&resumed.line[2]==='visible'&&resumed.ended);
   assert.deepEqual(errs,[]);
 }finally{await b.close()}

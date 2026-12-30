@@ -6,7 +6,8 @@ import { worldMat } from '../render/glsl.js';
 export function lakeUniforms(){
   return {
     uSteps: {value:Array.from({length:6},()=>new THREE.Vector4(0,0,10,0))},
-    uShaft: {value:new THREE.Vector4()}
+    uShaft: {value:new THREE.Vector4()},
+    uShaftAlpha: {value:.105}
   };
 }
 export const stepWaves = /* glsl */`
@@ -31,11 +32,11 @@ export function lightShaft(uniforms){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(165,142),worldMat({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms,
     vs:`out vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fs:`in vec2 vUv;uniform vec4 uShaft;void main(){
+    fs:`in vec2 vUv;uniform vec4 uShaft;uniform float uShaftAlpha;void main(){
       float y=vUv.y, x=vUv.x-.5+.39*(y-.17);
       float striae=.68+.18*sin(74.*x)+.10*sin(159.*x+.8)+.04*sin(295.*x);
       float edge=(1.-smoothstep(.015,.235,abs(x)))*smoothstep(0.,.15,y)*(1.-smoothstep(.18,.52,y));
-      oC=vec4(vec3(1.,.76,.43),.105*uShaft.w*edge*striae);
+      oC=vec4(vec3(1.,.76,.43),uShaftAlpha*uShaft.w*edge*striae);
     }`
   }));
   mesh.rotation.y=.746;
@@ -54,7 +55,14 @@ export function lakeWeather(w,dt,g){
   const h=w.hill;
   uShaft.value.set(h.x+shift*.735,h.z-shift*.678,w.lake.level,light);
   w.shaft.visible=light>0;
-  w.shaft.position.set(uShaft.value.x-26,w.lake.level+70,uShaft.value.y-28);
+  // 東坡離湖約兩公里。遠景把斜光向上延伸，底緣仍貼著水面；收據近景沿用原尺寸。
+  if (light>0) {
+    const far=!scene && !quiet ? smooth(900,1800,Math.hypot(g.phys.x-h.x,g.phys.z-h.z)) : 0;
+    const height=1+2.2*far;
+    w.uniforms.uShaftAlpha.value=.105+.135*far;
+    w.shaft.scale.set(1+1.1*far,height,1);
+    w.shaft.position.set(uShaft.value.x-26,w.lake.level+71*height-1,uShaft.value.y-28);
+  }
   for(const wave of uSteps.value)wave.z+=dt;
   for(const e of h.ev){
     if(e.type!=='step')continue;

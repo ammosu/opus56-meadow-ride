@@ -12,7 +12,7 @@ export class LakeGuide {
     this.reset();
   }
   reset(){
-    this.seen=this.spoke=false;
+    this.seen=this.spoke=this.pendingLine=false;
     this.elapsed=this.stable=this.offset=this.pitch=0;
     if(this.flock)this.flock.visible=false;
     if(this.herd){for(const s of this.herd)s.lake=null;this.herd=null;}
@@ -45,7 +45,7 @@ export class LakeGuide {
     const g=this.g,p=g.phys,rig=g.cam,j=g.jn;
     const free=rig.mode==='chase' && !rig.reduced && !g.blend && !p.crash;
     const handsOff=rig.idle>.8 && Math.abs(rig.ox)<.06 && Math.abs(rig.oy-.1)<.05;
-    const safe=p.ground>.8 && p.vf>2 && p.speed<17 && Math.abs(p.steerIn)<.19 &&
+    const safe=!p.crash && p.ground>.8 && p.vf>2 && p.speed<17 && Math.abs(p.steerIn)<.19 &&
       Math.abs(p.yawV)<.24 && Math.abs(p.vl)<1 && p.skid<.25 && p.wash<.12;
     const stretch=j.i>=577 && j.i<603;
     if(!free)this.offset=this.pitch=0;
@@ -67,6 +67,12 @@ export class LakeGuide {
       this.fly(this.elapsed);
       if(!this.spoke && this.elapsed>=.85 && clear && safe){
         this.spoke=true;
+        this.pendingLine=true;
+      }
+      // 濕草提醒會遮住旁白。等路況清空再開始計時，錯過湖景就不補說。
+      if(this.pendingLine && (!clear || !safe))this.pendingLine=false;
+      if(this.pendingLine && !g.ui.info?.msg && !g.ui.info?.time && !g.ui.promptText){
+        this.pendingLine=false;
         g.ui.say('怪了，山會走，城倒不會。',3.6,'');
       }
     }

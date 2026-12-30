@@ -145,6 +145,7 @@ export class UI {
       this.root.classList.toggle('off',!!this.g.hideUI);
     }
     this.menuOn=on;
+    this.g.sound.pause(on);
     this.menu.classList.toggle('show',on);
     this.root.classList.toggle('menu-on',on);
     this.menuBtn.setAttribute('aria-expanded',String(on));

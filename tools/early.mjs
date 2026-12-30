@@ -22,9 +22,11 @@ function deliver(d, advance, dmg, yes) {
   const r = d.res; assert.equal(r.early,yes); assert.equal(r.late,advance < 0);
   assert.equal(r.tip,yes ? TIPS[before] || null : null); assert.equal(r.clue,yes ? n + 1 : 0);
   assert.equal(r.requested,before >= 2); assert.equal(d.p.upgrades,old);
-  assert.equal(home(r).some(w => w[2]?.includes('雨會多')),yes);
-  assert.equal(home(r).some(w => w[2]?.includes('壞成這樣')),dmg > .30);
-  assert.equal(home(r).some(w => w[2]?.includes('遲到了')),advance < 0);
+  const lines = home({...r, before:r.t < d.trip.par});
+  assert.equal(lines.some(w => w[2] === '來得及，貨也顧住了。今晚多接幾桶吧。'),yes);
+  assert.equal(lines.some(w => w[2] === '你人是早到了。貨沒保住七成，這趟沒加碼。'),dmg > .30);
+  assert.equal(lines.some(w => w[2] === '晚了一點。貨有收，今晚的雨少一些。'),advance < 0);
+  assert.equal(lines.some(w => w[2] === '剛剛好。你看，雨都算在這張上了。'),advance === 0);
   d = read(d); d.settle(); assert.deepEqual(d.res,r);
   d.p.z += PAD.line + 1; d.update(.1); d.update(2);
   assert.equal(d.st,'paid'); d = read(d); assert.equal(d.p.load,null);

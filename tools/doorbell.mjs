@@ -2,6 +2,7 @@
 import * as T from 'three';
 import assert from 'node:assert/strict';
 import { nodeTerrain } from './node-terrain.mjs';
+import { citySky } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { CityWorld } from '../src/world/city-world.js';
 import { BikePhysics, DT } from '../src/bike/physics.js';
@@ -9,7 +10,7 @@ import { TAP } from '../src/game/city-ride.js';
 import { Journey } from '../src/game/journey.js';
 const W=new SkyWorld(nodeTerrain()), c=W.city, tap=[];
 const p=new BikePhysics(W), j=new Journey(W,p,k=>{if(k==='tap')tap.push(c.chime-c.s);});
-const C=new CityWorld({W3:W,scene:new T.Scene()}); C.prepare(true);
+const C=new CityWorld({W3:W,scene:new T.Scene(),sky3:citySky()}); C.prepare(true);
 const {m,center,f}=C.chime, hand=f.sides[1].hand, V=new T.Vector3(), h=hand.geometry.attributes.position;
 const actors=C.actors.filter(a=>a.m===m||a.m===f.root);
 let counts=0,saves=0,range=[Infinity,-Infinity], pause=0;

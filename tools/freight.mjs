@@ -2,12 +2,11 @@
 import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { nodeTerrain } from './node-terrain.mjs';
+import { cityLayers } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { CityWorld } from '../src/world/city-world.js';
-const W=new SkyWorld(nodeTerrain()), c=W.city, root=()=>({group:new THREE.Group()});
-const g={W3:W,scene:new THREE.Scene(),jn:{city:{bell:0}},phys:{x:0,z:0,yaw:0},
-  grass:root(),props:root(),life:root(),terrain:root(),islands:root(),
-  story:{on:true,world:root(),dl:{log:[{}, {q:1}]}},time:0};
+const W=new SkyWorld(nodeTerrain()), c=W.city;
+const g={...cityLayers(),W3:W,scene:new THREE.Scene(),jn:{city:{bell:0}},phys:{x:0,z:0,yaw:0},time:0};
 const C=new CityWorld(g);C.prepare(true);
 W.story=true;W.zone='city';c.s=409;
 const lamps=[];

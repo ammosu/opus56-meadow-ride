@@ -2,6 +2,7 @@
 import * as T from 'three';
 import assert from 'node:assert/strict';
 import { nodeTerrain } from './node-terrain.mjs';
+import { citySky } from './city-sky.mjs';
 import { SkyWorld } from '../src/world/skyway.js';
 import { CityWorld } from '../src/world/city-world.js';
 import { BikePhysics } from '../src/bike/physics.js';
@@ -16,7 +17,7 @@ const W=new SkyWorld(nodeTerrain()),c=W.city,p=new BikePhysics(W),j=new Journey(
 const rig=new Rig(),cam=new T.PerspectiveCamera(58,16/9,.08,20000),cr=new CameraRig(cam,W);
 const input={mx:0,my:0,lookX:0,lookY:0,wheel:0},cargo=buildCargo(rig);
 W.story=true;cr.room=j.city;
-const world=new CityWorld({W3:W,scene:new T.Scene(),story:{cargo}});
+const world=new CityWorld({W3:W,scene:new T.Scene(),sky3:citySky(),story:{cargo}});
 world.prepare(true);
 const box=world.group.getObjectByName('接手的空箱'),person=world.group.getObjectByName('收貨人');
 const draw=world.actors.find(a=>a.m===person).draw;

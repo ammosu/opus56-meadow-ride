@@ -246,5 +246,8 @@ export class Quest {
   // 腳踩著的地方草要倒；倒伏圖只有 96 公尺見方，跟著主角
   stamps(grass, a) { const c = this.col; if (!c?.legs) return; let i = 4; for (const L of c.legs) { if (i > 7) break; const d = Math.hypot(L.pos.x - a.x, L.pos.z - a.z); const low = L.pos.y - 2.6 - this.g.data.height(L.pos.x, L.pos.z) < 1.2; if (d < 50 && low) grass.stamp(i, L.pos.x, L.pos.z, L.pos.x + .01, L.pos.z, .01, .01, 6.2, .97); i++; } }
   poseUpdate(dt) { if (!this.off) return this.pose.carry(); const c = this.col, m = this.man; this.pose.lookAt = c && !c.dead && !m.on ? this._l ??= V() : null; if (this.pose.lookAt) this._l.setFromMatrixPosition((c.by.eye || c.bones[0]).m); if (this.pose.lookAt && this._l.distanceTo(m.p) > 130) this.pose.lookAt = null; this.pose.update(dt, m, c); }
-  draw(dt, cam, H, k) { const w = this.off ? this.man.mid(this._d ??= V()) : null; this.cols.forEach(({ c, s, d, w: fl }, i) => { const vis = i === this.ch || Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 1500; s.setVisible(vis); d.update(vis, cam); if (vis) { s.update(dt, cam, H, k, w); fl?.update(dt, cam, this.g.fx, this.g.data); } }); }
+  draw(dt, cam, H, k) {
+    const w = this.off ? this.man.mid(this._d ??= V()) : null;
+    const falling = this.off && this.g.state === 'ride' && !this.cine && this.man.mode === 'air' && this.man.v.y < 0;
+    this.cols.forEach(({ c, s, d, w: fl }, i) => { const vis = i === this.ch || Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 1500; s.setVisible(vis); d.update(vis, cam); if (vis) { s.update(dt, cam, H, k, w, falling); fl?.update(dt, cam, this.g.fx, this.g.data); } }); }
 }

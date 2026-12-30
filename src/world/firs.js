@@ -86,7 +86,9 @@ export function firBatch(data,group,shadows,inst,zoom){
       if(leaf){
         float twig=nz(q*vec2(1.7,3.2)).g;
         float needles=.52*grain.a+.26*noise.r+.22*twig;
-        if(needles<.468*(1.-smoothstep(17.,65.,d)))discard;
+        // 鏡頭貼近枝條時沿針葉紋理疏開，避免整張葉片遮住視線。
+        float thin=.62*(1.-smoothstep(.25,1.05,d));
+        if(needles<thin+.468*(1.-smoothstep(17.,65.,d)))discard;
         a*=.24+.84*noise.g+.53*needles;
       }else{
         vec2 bark=vW.xz*2.65+vW.y*.072;

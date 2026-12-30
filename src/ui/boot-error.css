@@ -1,0 +1,17 @@
+#boot.bad {
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start;
+  gap:14px; pointer-events:auto; overflow:auto;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right))
+    max(11vh,calc(16px + env(safe-area-inset-bottom))) max(6.5vw,calc(16px + env(safe-area-inset-left)));
+}
+#boot.bad h1, #boot.bad p {position:static; margin:0; line-height:1.5}
+.graphics-lost {
+  max-width:calc(100vw - 64px); color:#fff9e9; background:#0c1116;
+  border:0; text-align:center; font:inherit; line-height:1.6;
+}
+.graphics-lost::backdrop {background:#0c1116}
+#boot.bad button, .graphics-lost button {
+  min-height:44px; padding:0 18px; font:inherit; letter-spacing:.1em; color:#ffdfa4;
+  border:1px solid currentColor; border-radius:4px; background:transparent; cursor:pointer;
+}
+#boot.bad button:focus-visible, .graphics-lost button:focus-visible {outline:2px solid #fff9e9; outline-offset:4px}

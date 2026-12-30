@@ -32,11 +32,8 @@ export function shelter(c, pos, p, mode) {
   const a = c.at(s, clamp(q.lat, -limit, limit)), y = a.y + c.dy;
   let low = photo ? .35 : first ? 1.05 : 1.27;
   if (p && !first && !photo) low += 2.32 * smooth(2.5, .72, Math.hypot(a.x - p.x, a.z - p.z));
-  // 升出井口後逐漸從走廊的剖面回到戶外鏡位，低角度仍保留離地間距。
-  const clear = clamp(pos.y - y - .85, .42, 2.35);
-  const open = p && !first && c.dy > 0 ? smooth(c.rise - clear, c.rise, c.dy) : 0;
-  const h = lerp(clamp(pos.y, y + low, y + 4.48), Math.max(y + .5, pos.y), open);
-  pos.set(lerp(a.x, pos.x, open), h, lerp(a.z, pos.z, open));
+  // 台面到頂時護欄仍在下降。等切回島面再由跟車彈簧拉遠，避免低角度穿進井外草叢。
+  pos.set(a.x, clamp(pos.y, y + low, y + 4.48), a.z);
 }
 // 交貨時才轉向收貨窗。第一人稱從原來的眼睛看，環繞鏡頭保留原來的角度，交貨完才回去。
 export function meetView(rig, ride, p) {

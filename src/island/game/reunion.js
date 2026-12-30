@@ -67,12 +67,11 @@ export class Reunion {
     c.position.lerp(point(-2.4+push*.65,2.9,1.65),close);
     const target=c.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(c.position);
     // 窄直幅也要同時看得到車手和遞出的信，保留原來的推鏡節奏。
-    const portrait=1-smooth(.48,.72,c.aspect);
+    const portrait=1-smooth(.8,1.33,c.aspect);
     target.lerp(point(.95+(.35-.20*portrait)*push,.38,1.48),close);
     c.lookAt(target);
-    const fov=c.aspect<.62
-      ? 2*Math.atan(Math.tan(29*Math.PI/180)*.62/c.aspect)*180/Math.PI
-      : c.aspect<1 ? 58 : 42;
+    // 推近時以 4:3 的水平視角為下限，保留左側頭盔與背包的完整輪廓。
+    const fov=2*Math.atan(Math.tan(21*Math.PI/180)*Math.max(1,4/3/c.aspect))*180/Math.PI;
     c.fov += (fov-c.fov)*close;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();

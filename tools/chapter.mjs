@@ -6,15 +6,19 @@ const ready=async () => p.waitForFunction(() => !!window.__game?.ready);
 const begin=async () => p.evaluate(()=>__game.game.begin());
 const state=async () => p.evaluate(()=>{
   const g=__game.game,d=g.story.dl, c=g.W3.city, r=g.jn.city;
-  return { n:d.n, st:d.st, step:g.state, scene:g.story.sc?.kind, text:g.ui.lastWords || '', zone:g.W3.zone, pos:[g.phys.x,g.phys.y,g.phys.z], s:c.s, lift:r.lift, meet:r.meet, received:r.received, load:g.phys.load?.m, said:d.said };
+  const caption=[g.ui.who.textContent,g.ui.from.textContent,g.ui.words.textContent,g.ui.caption.classList.contains('show')];
+  return { n:d.n, st:d.st, step:g.state, scene:g.story.sc?.kind, text:g.ui.lastWords || '', caption, zone:g.W3.zone, pos:[g.phys.x,g.phys.y,g.phys.z], s:c.s, lift:r.lift, meet:r.meet, received:r.received, load:g.phys.load?.m, said:d.said };
 });
 const run=async n=>p.evaluate(n=>__game.step(n),n);
 try {
   await begin(); await run(6); const a=await state();
-  assert(a.scene==='opening'&&a.text.startsWith('貨送到'));
-  await run(20.72);const o=await state();assert(o.st==='order'&&o.said===1&&o.text.includes('送貨喔'));
+  assert.equal(a.scene,'opening');
+  assert.deepEqual(a.caption,['老闆','順風行掌櫃','老規矩。到了山下，貨往石桌上一擱……',true]);
+  await run(20.72);const o=await state();assert(o.st==='order'&&o.said===1);
+  assert.deepEqual(o.caption,['阿桂嬸','隔壁種菜的','今天送什麼？',true]);
   await p.reload();await ready();await begin();await run(.68);
   const r=await state();console.log('完整開場 26 秒 → 訂單 → 重開讀到第',r.said,'句',r.text);assert.equal(r.said,2);assert.notEqual(r.text,o.text);
+  assert.deepEqual(r.caption,['主角','','種子。妳要種喔？',true]);
   await p.keyboard.down('w');await run(.0333);await p.keyboard.up('w');assert.equal((await state()).st,'ride');
   let kept=0;
   for(const view of ['cWellHigh','cWellLow','cGarden','cMeet','cExit','cLift']){

@@ -36,7 +36,15 @@ for(const device of devices.split(','))await user(device,'out/extras/'+tag+'/stu
   };
   // 整段都用相同的轉向決策，81 秒之後分別經鍵盤、手把、觸控操作。
   const rider=Object.create(k);
-  rider.ride=m=>(a?c:k).ride(m);
+  // 目前跟線會直接繞過岩壁。第 71.57 秒鬆開方向 0.3 秒，
+  // 第 78.47 秒再按左 0.1 秒，讓前輪進入路點 160 原本的石縫。
+  let command=0;
+  rider.ride=m=>{
+    command++;
+    if(command>=632&&command<635)return k.ride({...m,steer:0});
+    if(command===701)return k.ride({...m,steer:-1});
+    return (a?c:k).ride(m);
+  };
   await deliver(p,rider,{max:115,watch});
   const end=samples.at(-1);
   const hints=samples.map((m,i)=>m.alert.includes(text)?i+1:0).filter(Boolean);

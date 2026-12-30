@@ -24,7 +24,9 @@ export class Input {
     // 觸控：騎車時左半邊橫向滑＝轉向，右半邊按住＝踩（踩久了自動站起來衝）、往下拉＝煞車、往上撥＝跳。離車時左半邊是搖桿，右半邊拖曳＝看四周，其他動作用畫面上的按鈕（ui.js 的 pads）
     const T = this.touch; const upd = () => {
       const pedalling=T.pedal;
-      T.steer = 0; T.pedal = 0; T.brake = 0; T.fwd = 0; T.hop = false; for (const t of T.ids.values()) { if (this.walk) { if (t.left) { T.steer = clamp((t.x - t.x0) / 48, -1, 1); T.fwd = clamp((t.y0 - t.y) / 48, -1, 1); } continue; } if (t.left) T.steer = clamp((t.x - t.x0) / 62, -1, 1); else { const dy = pullDistance(t.y-t.y0,T.floor-t.y0); if (dy > 46) T.brake = clamp((dy - 46) / 60, .25, 1); else T.pedal = 1; if (dy < -46) { if (!t.up) { t.up = true; T.hopTime = 8/60; } } else if (dy > -20) t.up = false; } }
+      T.steer = 0; T.pedal = 0; T.brake = 0; T.fwd = 0; T.hop = false;
+      if (this.free) return; // 雙指縮放時抬起一指，不把另一指當成轉向或起跳。
+      for (const t of T.ids.values()) { if (this.walk) { if (t.left) { T.steer = clamp((t.x - t.x0) / 48, -1, 1); T.fwd = clamp((t.y0 - t.y) / 48, -1, 1); } continue; } if (t.left) T.steer = clamp((t.x - t.x0) / 62, -1, 1); else { const dy = pullDistance(t.y-t.y0,T.floor-t.y0); if (dy > 46) T.brake = clamp((dy - 46) / 60, .25, 1); else T.pedal = 1; if (dy < -46) { if (!t.up) { t.up = true; T.hopTime = 8/60; } } else if (dy > -20) t.up = false; } }
       // 從這次開始踩踏的瞬間計時，第一次觸控、解除煞車和再次按下都一致。
       if(T.pedal&&!pedalling)T.pt=performance.now();
     };

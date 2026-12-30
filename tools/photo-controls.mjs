@@ -105,6 +105,42 @@ try{
     assert.equal(await page.locator('.bar :focus').getAttribute('data-key'),'P');
     await press(0);
     assert.equal(await page.evaluate(()=>__game.game.state),'ride');
+    // 相片縮放時放開一指，另一指不能在離開那格變成轉向、踩踏或起跳。
+    await page.setViewportSize({width:844,height:390});
+    const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const neutral=async()=>assert(await page.evaluate(()=>{
+      const g=__game.game,i=g.input,o=i.out;
+      return g.state==='ride'&&!i.touch.ids.size&&!o.steer&&!o.pedal&&!o.brake&&!o.hop;
+    }));
+    const left={id:1,x:112,y:184},right={id:2,x:675,y:108};
+    for(const lift of [left,right]){
+      await key('p');
+      const fov=await page.evaluate(()=>__game.game.camera.fov);
+      await touch('touchStart',{id:1,x:170,y:184},{id:2,x:640,y:185});
+      await touch('touchMove',left,right);
+      await tick();
+      assert(await page.evaluate(f=>__game.game.input.touch.ids.size===2&&__game.game.camera.fov<f,fov));
+      await touch('touchEnd',lift);
+      assert.equal(await page.evaluate(()=>__game.game.input.touch.ids.size),1);
+      await key('p');
+      await neutral();
+      await touch('touchEnd');
+      await tick();
+      await neutral();
+    }
+    await touch('touchStart',right);
+    await tick();
+    assert(await page.evaluate(()=>__game.game.input.out.pedal>0));
+    await touch('touchEnd');
+    await tick();
+    await neutral();
+    const distance=await page.evaluate(()=>__game.game.cam.dist);
+    await key('p');
+    await page.mouse.move(400,150);
+    await page.mouse.wheel(0,125);
+    await page.waitForFunction(()=>__game.game.input.wheel!==0);
+    await key('p');
+    assert.equal(await page.evaluate(()=>__game.game.cam.dist),distance);
     assert.equal(downloads.length,1);
     assert.deepEqual(errors,[]);
     console.log(island?'第二章':'第一章','相片工具列七尺寸、觸控、鍵盤長按、手把、單次存圖、離開通過');

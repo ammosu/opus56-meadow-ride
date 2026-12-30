@@ -47,9 +47,18 @@ export function park(g) {
     remember(g.sound,['rain']),remember(s.world.uR,['value']),
     remember(u,['hq','seen','hT','turnTip','roadTip','tutorial','promptText','toastText','toastDevice','subtitle','tT','lT','sv']),
     remember(g.extras.guide,['s','stop']),
-    remember(u.info,['damage','hurt','hold','idle','elapsed','risk','stage','trip','hits','lastTime']),
+    remember(u.info,['damage','hurt','hold','idle','elapsed','risk','cause','stage','trip','hits','lastTime','msg','time']),
+    remember(u.info.surface,['wait','hold','cooldown','ahead','pending','text','vx','vz']),
+    rememberLine(u.info.notice),rememberLine(u.info.clock),
     rememberLine(u.hint),rememberLine(u.toast),rememberLine(u.ln)
   ];
+  // 試送進出都會清空湖景。保留主線那一格，回來時不再驚起鳥群或重播旁白。
+  const lake = s.lakeGuide;
+  restore.push(remember(lake,['seen','spoke','pendingLine','elapsed','stable','offset','pitch','herd']));
+  if (lake.flock) restore.push(remember(lake.flock,['visible']));
+  for (const sheep of lake.herd || []) {
+    if (sheep.lake) restore.push(remember(sheep,['lake']));
+  }
   g.state = 'ride';
   g.trip0 = g.look = g.blend = null;
   // 外插用的 pv 以物理物件為原型。讓試送用自己的，暫停時才有原本那格的姿勢。
@@ -69,6 +78,7 @@ export function park(g) {
   return () => {
     s.clean();
     for (const f of restore) f();
+    u.root.classList.toggle('with-info',!!(u.info.msg || u.info.time));
     u.subtitle = u.toast.querySelector('small');
     swapTracks(g,worn);
     g.jn.setRoute(route);

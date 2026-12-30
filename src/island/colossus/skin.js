@@ -12,7 +12,7 @@ export function boneGeo(rig, b, h) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); G.setAttribute('aK', new THREE.BufferAttribute(K, 4)); G.setAttribute('aMt', new THREE.BufferAttribute(M, 4)); G.setAttribute('aB', new THREE.BufferAttribute(W, 1)); G.setIndex(g.ix); G.boundingSphere = new THREE.Sphere(b.c.clone(), b.R); return { G, g, K, M };
 }
 const VS = /* glsl */`in vec4 aK,aMt;in float aB;out vec3 vW,vN,vP,vO;out vec4 vK,vM;out float vB;void main(){vB=aB;vP=position;vO=normal;vK=aK;vM=aMt;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`;
-export const SKIN_FS = /* glsl */`in vec3 vW,vN,vP,vO;in vec4 vK,vM;in float vB;uniform vec4 uEye,uWk,uWj;uniform float uSeed,uWarm,uLens,uMud;
+export const SKIN_FS = /* glsl */`in vec3 vW,vN,vP,vO;in vec4 vK,vM;in float vB;uniform vec4 uEye,uWk,uWj;uniform float uSeed,uWarm,uLens,uMud;uniform bool uFalling;
  vec4 tri(vec3 p,vec3 w){return texture(tN,p.yz)*w.x+texture(tN,p.zx+.37)*w.y+texture(tN,p.xy+.71)*w.z;}
  /* 藤根：四層粗細不同、走向不同的圓條，後面的壓在前面的上面並投下陰影。x 高低、y 橫向斜率、z 這一股的亂數、w 被壓住的暗處 */
  vec4 roots(float h,float y,float fh){vec4 R=vec4(0.,0.,.4,.35);for(int j=0;j<4;j++){float J=float(j),k=j==0?4.6:j==1?2.1:j==2?4.3:9.5,sl=j==0?.05:j==1?-.16:j==2?.34:-.42;float x=h+sl*y+1.7*(nzL(vec2(h*.022+J*.31,y*.050+J*.17),4.).r-.5)+.36*(nzL(vec2(h*.11+J*.43,y*.13+J*.29),4.).g-.5),q=x*k,i=floor(q);uint id=uint(int(i)+4096)+uint(j*977);float r=h1(id),r2=h1(id+5003u),fa=smoothstep(.55,.15,fh*k);if(r2<(j==0?-1.:j==1?.42:j==2?.40:.52)||fa<=0.)continue;
@@ -21,6 +21,13 @@ export const SKIN_FS = /* glsl */`in vec3 vW,vN,vP,vO;in vec4 vK,vM;in float vB;
 #ifdef ROOT
   /* 垂在鏡頭與人之間的根挖一個洞（和樹葉同一套） */if(uSee.w>0.&&distance(vW,uCam)<40.){vec3 ax=uSee.xyz-uCam;float t=clamp(dot(vW-uCam,ax)/dot(ax,ax),0.,1.);if(t<.94&&(1.-smoothstep(.85,1.15,distance(vW,uCam+ax*t)))*uSee.w*.99>ign(gl_FragCoord.xy))discard;}
 #else
+  /* 離開倒下的巨像時，草緣的外皮比碰撞面突出。只淡掉擋在身前的一小段。 */
+  if(uFalling && uSee.w>0. && distance(vW,uCam)<14.){
+    vec3 ax=uSee.xyz-uCam;
+    float t=clamp(dot(vW-uCam,ax)/max(dot(ax,ax),.01),0.,1.);
+    float cover=1.-smoothstep(.62,.86,distance(vW,uCam+ax*t));
+    if(cover*(1.-smoothstep(.95,.998,t))*uSee.w*.99>ign(gl_FragCoord.xy))discard;
+  }
   /* 抓握的粗環擋在中間也一樣；人正抓著的那一段（靠近人）不挖 */if(vK.w>.3&&uSee.w>0.&&distance(vW,uCam)<14.){vec3 ax=uSee.xyz-uCam;float t=clamp(dot(vW-uCam,ax)/dot(ax,ax),0.,1.);float mid=(1.-smoothstep(.8,2.7,distance(vW,uCam+ax*t)))*smoothstep(.9,.6,t),nr=smoothstep(6.5,3.4,distance(vW,uCam))*smoothstep(1.4,3.,distance(vW,uSee.xyz))*smoothstep(.85,.6,t);/* 從鏡頭旁邊彎過去的那一段整段淡掉，不然會剩一截邊緣很利的破管 */if(max(mid,nr)*uSee.w*.99>ign(gl_FragCoord.xy))discard;}
 #endif
   vec3 n=normalize(vN),o=normalize(vO),v=normalize(uCam-vW);vec3 w=pow(abs(o),vec3(4.));w/=w.x+w.y+w.z;vec3 p=vP+uSeed*7.3;float dist=distance(vW,uCam),fP=length(fwidth(vP));
@@ -57,10 +64,11 @@ const BVS = /* glsl */`in vec4 aP,aQ;uniform vec3 uAcc,uMan;uniform float uPxA;o
 const BFS = /* glsl */`in vec3 vW,vN,vC;in float vT,vA;void main(){Surf s;vec3 n=normalize(vN);s.alb=vC*mix(.52,1.16,vT);s.n=n;s.rough=.72;s.metal=0.;s.ao=mix(.55,1.,vT);s.trans=vC*vec3(1.3,1.5,.6)*vT*.9;s.emi=vec3(0);float d=distance(vW,uCam);s.shade=farShade(vW)*csm(vW+n*.12,n,d);oC=vec4(aerial(light(s,vW)+(s.alb+s.trans*.4)*bounce(n)*s.ao,vW),1.);}`;
 export class Skin {
   constructor(rig, P, { h = .4, hs = {}, seed = 1 } = {}) {
+    this.uFalling = { value: false };
     this.rig = rig; this.group = new THREE.Group(); this.eye = { value: new THREE.Vector4(1, 1, 1, 1) }; this.parts = []; this.shadow = []; const R = rng(77 + seed);
     this.sm = worldMat({ vs: 'void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}', fs: 'void main(){oC=vec4(0);}', side: THREE.DoubleSide }); this.uMan = { value: V(0, -999, 0) }; this.uPx = { value: .001 };
     for (const b of rig.bones) {
-      if (!b.prims.length) continue; const { G, g, K, M } = boneGeo(rig, b, hs[b.name.replace(/[abcd]$/, '')] || h), u = { uEye: this.eye, uSeed: { value: b.i }, uWarm: { value: 0 }, uLens: { value: b.lens ?? (b.name === 'eye' ? 1 : 0) }, uMud: { value: /^foot/.test(b.name) ? 1 : 0 }, uWk: { value: new THREE.Vector4(0, -999, 0, 0) }, uWj: { value: new THREE.Vector4(0, -999, 0, 0) }, /* 一根骨頭最多兩個閥 */ modelM: { value: b.m } };
+      if (!b.prims.length) continue; const { G, g, K, M } = boneGeo(rig, b, hs[b.name.replace(/[abcd]$/, '')] || h), u = { uFalling: this.uFalling, uEye: this.eye, uSeed: { value: b.i }, uWarm: { value: 0 }, uLens: { value: b.lens ?? (b.name === 'eye' ? 1 : 0) }, uMud: { value: /^foot/.test(b.name) ? 1 : 0 }, uWk: { value: new THREE.Vector4(0, -999, 0, 0) }, uWj: { value: new THREE.Vector4(0, -999, 0, 0) }, /* 一根骨頭最多兩個閥 */ modelM: { value: b.m } };
       const mat = worldMat({ vs: VS, fs: 'uniform mat4 modelM;' + SKIN_FS, uniforms: u }), m = new THREE.Mesh(G, mat); m.matrixAutoUpdate = false; m.renderOrder = 3; m.frustumCulled = true; this.group.add(m); const s = new THREE.Mesh(G, this.sm); s.matrixAutoUpdate = false; s.frustumCulled = true; P?.shScene.add(s); this.shadow.push([m, s]);
       // 草：依三角形面積撒點
       const ft = /^foot/.test(b.name), pts = [], ix = g.ix, a = V(), c = V(), d = V(), e = V(), f = V(); let acc = 0, lp = V(1e9, 0, 0), lv = null, c1 = .5, c2 = .5, c3 = .5; for (let i = 0; i < ix.length; i += 3) { const A = ix[i], B = ix[i + 1], C = ix[i + 2], gr = (M[A * 4 + 3] + M[B * 4 + 3] + M[C * 4 + 3]) / 3; if (gr < .5) continue; a.fromArray(g.p, A * 3); c.fromArray(g.p, B * 3); d.fromArray(g.p, C * 3); const ar = e.copy(c).sub(a).cross(f.copy(d).sub(a)).length() / 2, k = (K[A * 4] + K[B * 4] + K[C * 4]) / 3; const vn = K[A * 4 + 2] > .5; if (vn !== lv || a.distanceToSquared(lp) > .5) { lp.copy(a); lv = vn; c1 = blot(a.x, a.y, a.z, 2.3, 141); c2 = blot(a.x, a.y, a.z, 1.1, 151); c3 = blot(a.x, a.y, a.z, 6.5, 161); } acc += ar * (k > .5 ? vn ? lerp(11, ft ? 10 : .9, smooth(.50, .60, c1)) : lerp(9, 17, c1) : 2.5); while (acc > 0) { acc -= 1; let r = R(), q = R(); if (r + q > 1) { r = 1 - r; q = 1 - q; } const x = a.x + (c.x - a.x) * r + (d.x - a.x) * q, y = a.y + (c.y - a.y) * r + (d.y - a.y) * q, z = a.z + (c.z - a.z) * r + (d.z - a.z) * q; const vi = K[A * 4 + 2]; pts.push([x, y, z, (k > .5 ? .55 + .5 * R() : .25 + .2 * R()) * (vi ? lerp(.7, 1.35, c2) * (R() < .09 ? 2.1 : 1) /* 幾條特別長的垂下來，邊緣才不會像剪過 */ : lerp(.55, 1.45, c2) * (R() < .42 ? .5 : 1) /* 底層的短草把地面蓋住 */), g.n[A * 3], g.n[A * 3 + 1], g.n[A * 3 + 2], sat(.12 + 1.5 * (c3 - .36) + .30 * smooth(.2, .95, g.n[A * 3 + 1]) + .25 * (R() - .5) + (vi ? -.18 : 0))]); } }
@@ -71,7 +79,8 @@ export class Skin {
   // 額外的硬件：同一根骨頭、同一個材質
   addMesh(part, G, P, root) { const m = new THREE.Mesh(G, root ? part.rm ??= worldMat({ vs: VS, fs: '#define ROOT\nuniform mat4 modelM;' + SKIN_FS, uniforms: part.u }) : part.m.material); m.matrixAutoUpdate = false; m.renderOrder = 3; this.group.add(m); const s = new THREE.Mesh(G, this.sm); s.matrixAutoUpdate = false; P?.shScene.add(s); (part.ex ??= []).push(m, s); }
   get tris() { return this.parts.reduce((a, p) => a + p.m.geometry.index.count / 3, 0); } get tufts() { return this.parts.reduce((a, p) => a + (p.bl?.n || 0), 0); }
-  update(dt, cam, H, k = 1, man) {
+  update(dt, cam, H, k = 1, man, falling = false) {
+    this.uFalling.value = falling && !!this.rig.dead;
     this.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) / H; if (man) this.uMan.value.copy(man); const e = this.rig.eye; if (e) this.eye.value.set(e.r, e.g, e.b, e.k);
     for (const w of this.rig.weak || []) { const q = this.parts.find(p => p.b === w.b), t = w.hp > 0 && !this.rig.dead ? w.shut > 0 ? .05 : (.45 + .55 * w.hp) * (1 + 1.6 * Math.exp(-2.2 * Math.max(0, this.rig.t - (w.opened ?? -9)))) * (1 + (w.call || 0)) : 0; if (q) { const v = (this.rig.weak.find(o => o.b === w.b) === w ? q.u.uWk : q.u.uWj).value; v.set(w.p.x, w.p.y, w.p.z, this.lit ? v.w + (t - v.w) * (1 - Math.exp(-3 * dt)) : t); } }
     this.lit = true; for (const p of this.parts) { p.m.matrix.copy(p.b.m); p.m.matrixWorld.copy(p.b.m); p.s.matrix.copy(p.b.m); p.s.matrixWorld.copy(p.b.m); if (p.ex) for (const m of p.ex) { m.matrix.copy(p.b.m); m.matrixWorld.copy(p.b.m); } if (!p.bl) continue; p.bl.matrix.copy(p.b.m); p.bl.matrixWorld.copy(p.b.m); const c = V().copy(p.c).applyMatrix4(p.b.m), d = Math.max(0, c.distanceTo(cam.position) - p.b.R); if (dt > 0) { const v = c.clone().sub(p.pp).multiplyScalar(1 / dt); if (v.length() > 60) v.set(0, 0, 0); const ac = v.clone().sub(p.pv).multiplyScalar(1 / dt).clampLength(0, 30); p.bl.acc.value.lerp(ac, 1 - Math.exp(-7 * dt)); p.pv.copy(v); p.pp.copy(c); } p.bl.geometry.instanceCount = Math.ceil(p.bl.n * k * clamp(Math.pow(26 / Math.max(d, 26), 1.05), .06, 1)); p.bl.visible = d < 520; }
