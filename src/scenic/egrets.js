@@ -32,17 +32,25 @@ export class BankEgrets {
         b.start=t+b.delay;
       }
       const elapsed=b.start===null?0:Math.max(0,t-b.start);
-      const f=Math.min(1,elapsed/b.period),a=f*Math.PI*2;
+      const f=Math.min(1,elapsed/b.period);
+      // 起飛先抬腳、落地先收速，避免雙腳沿欄杆水平滑行。
+      const time=f*b.period,remaining=b.period-time;
+      const arc=time<.5?time*time:remaining<.5?b.period-.5-remaining*remaining:time-.25;
+      const a=arc/(b.period-.5)*Math.PI*2;
       const spread=smooth(0,.36,elapsed)*smooth(0,.64,b.period-elapsed);
       const outset=b.span*(1-Math.cos(a));
       const s=b.post+b.span*Math.sin(a);
       const z=-r.bend(s)-r.width-.3-outset;
-      const height=r.level(s)+1.06;
+      const height=r.level(s)+(r.river?1.063:1.052);
       const y=height+Math.sin(Math.PI*f)*2.6+spread*(.47+.11*Math.sin(elapsed*9+b.phase));
       const idle=Math.sin(t*.83+b.phase);
       const slope=r.bend(s+.5)-r.bend(s-.5);
-      const yaw=Math.atan2(Math.cos(a),Math.sin(a)+slope*Math.cos(a))+(1-spread)*(.32*idle-.17);
-      iA.setXYZW(n,-s,y,z,yaw);
+      const rest=1-spread;
+      const yaw=Math.atan2(Math.cos(a),Math.sin(a)+slope*Math.cos(a))
+        +rest*(.19*idle-.69+.43*Math.sin(b.phase));
+      // 模型的兩腳在本地 Z 軸 +3 cm，旋轉後仍讓支點固定在欄柱中央。
+      const feet=.03*b.scale*rest;
+      iA.setXYZW(n,-s-feet*Math.sin(yaw),y,z-feet*Math.cos(yaw),yaw);
       iB.setXYZW(n,b.phase+elapsed*9,spread,smooth(.55,1,idle),b.scale);
       n++;
       if(f===1){b.start=null;b.rest=t+4}

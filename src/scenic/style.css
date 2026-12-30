@@ -17,7 +17,7 @@ header{top:max(4vh,env(safe-area-inset-top));container-type:inline-size}
  header .buttons{gap:4px}
  header :is(a,button){padding-inline:.38em}
 }
-footer{bottom:max(4vh,env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 1px 2px #051814,0 0 5px #061b19,0 0 10px #061b19;font-variant-numeric:tabular-nums}
+footer{bottom:max(4vh,env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 0 1px #051814,0 1px 2px #051814,0 0 5px #061b19,0 0 10px #061b19;font-variant-numeric:tabular-nums}
 strong{font-size:30px;font-weight:450}
 #effort{color:#ffe2af;font-weight:600;white-space:nowrap}
 footer>div:first-child{white-space:nowrap}
