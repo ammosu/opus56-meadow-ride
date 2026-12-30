@@ -261,7 +261,7 @@ export class Landscape {
         for(const [m,bounds] of glacierBounds)m.visible=m.userData.inRange&&frustum.intersectsBox(bounds);
       }
     }});
-    if(route.glacier)icefield(this,strip);
+    if(route.glacier)icefield(this,strip,pipeline.q);
     else this.distant();
     this.flush();
     for(let start=-80;start<route.length+80;start+=80){
@@ -390,6 +390,7 @@ export class Landscape {
         m.visible=m.userData.inRange=distance<radius;
       }
     }
+    this.glacier?.update(s);
   }
   surface(a,b){
     const r=this.route, w=r.width, forest=r.forest;

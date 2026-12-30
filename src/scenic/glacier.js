@@ -5,6 +5,17 @@ import {iceSheet,calvingFront} from './ice-sheet.js';
 import {driftIce} from './floes.js';
 import {moraine} from './moraine.js';
 import {shoreProfile} from './lake.js';
+import {GlacierDetail} from './glacier-detail.js';
+import {meltSites} from './glacier-layout.js';
+import {deckMaterial,moraineMaterial} from './glacier-materials.js';
+import {sheetMaterial,floeMaterial} from './glacier-ice.js';
+import {peakMaterial} from './glacier-peaks.js';
+import {lookout} from './glacier-lookout.js';
+import {gulls} from './glacier-gulls.js';
+import {hillside,talus} from './glacier-talus.js';
+import {meltwater} from './glacier-melt.js';
+import {plantTundra} from './glacier-tundra.js';
+import {strandedIce} from './glacier-strand.js';
 
 const point=(s,y,u)=>new T.Vector3(-s,y,-u);
 
@@ -28,7 +39,17 @@ function lakeProfile(land,wall){
 }
 
 // 橫切冰舌，從水底沿冰壁攀升，再往雪線退去。窄深的凹槽同時切入立面與頂面。
-export function icefield(land,strip){
+export function icefield(land,strip,quality){
+  // 觸控裝置使用低畫質分級，路旁小物與岩石材質跟著減量。
+  const light=quality?.grass<.4;
+  land.melt=meltSites(land.route);
+  land.mats.MORAINE=moraineMaterial(land.melt,{light});
+  land.mats.BOULDER=moraineMaterial(land.melt,{kind:'BOULDER',stone:true,light});
+  land.mats.ICE_SHEET=sheetMaterial();
+  land.mats.ICE=floeMaterial();
+  land.mats.VALLEY=peakMaterial();
+  land.mats.LAKE_DECK=deckMaterial();
+  land.glacier=new GlacierDetail(land,light);
   const lake=[-55,0,12,20,35,62,145,300,600,1400,3000];
   land.add(strip(-850,2400,6,lake.length,(s,i)=>{
     const u=lake[i];
@@ -39,6 +60,7 @@ export function icefield(land,strip){
   land.add(ice,'ICE_SHEET');
   const wall=calvingFront(ice);
   land.mats.WATER.uniforms.tIce.value=lakeProfile(land,wall);
+  gulls(land,wall);
   land.mats.WATER.uniforms.tShore.value=shoreProfile(land.route);
 }
 
@@ -57,6 +79,11 @@ export function lakeCable(){
 export function shore(land,a,b,strip){
   const r=land.route;
   moraine(land,a,b);
+  talus(land,a,b);
+  hillside(land,a,b);
+  meltwater(land,a,b);
+  plantTundra(land,a,b);
+  strandedIce(land,a,b);
   // 雙索護欄讓近岸浮冰從欄柱間露出來。
   const post=(s,h)=>land.at(s,r.width+.37,h);
   for(let s=a;s<b;s+=4){
@@ -73,6 +100,7 @@ export function shore(land,a,b,strip){
   if(a!==r.length)return;
   platform(land,strip);
   lookoutBoard(land);
+  lookout(land);
 }
 
 // 以道路切線的垂向排板，長邊隨末彎連續收邊。兩頭下折，遮住下面的道路剖面。
