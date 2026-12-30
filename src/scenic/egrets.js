@@ -1,5 +1,7 @@
 import {egretBatch} from '../world/life.js';
 import {rng,smooth} from '../core/noise.js';
+import {RiverWaders} from './river-waders.js';
+import {dressEgrets} from './river-egret.js';
 
 // 同一群共用一份幾何和陰影。各自從欄柱起飛，繞水面一圈後落回原處。
 export class BankEgrets {
@@ -16,12 +18,15 @@ export class BankEgrets {
       }
     }
     [this.mesh,this.shadow]=egretBatch(this.birds.length);
+    if(route.river)dressEgrets([this.mesh,this.shadow],this.birds.length);
     scene.add(this.mesh);shadows.add(this.shadow);
+    if(route.river)this.waders=new RiverWaders(scene,shadows,route);
   }
   reset(){
     for(const bird of this.birds){bird.start=null;bird.rest=0}
   }
   update(metres,t,speed,ring){
+    this.waders?.update(metres,t);
     const r=this.route,geo=this.mesh.geometry,{iA,iB}=geo.attributes;
     let n=0;
     for(const b of this.birds){

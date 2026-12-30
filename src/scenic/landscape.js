@@ -14,6 +14,13 @@ import {lighthouse,forestStation,walkOffset} from './landmarks.js';
 import {reducedMotion} from '../render/motion.js';
 import {icefield,shore,lakeCable} from './glacier.js';
 import {ledge} from './moraine.js';
+import {riverBank} from './river-bank.js';
+import {bankMaterial,crownMaterial,scrubMaterial,ironMaterial,facadeMaterial,bridgeMaterial,stoneMaterial,mendBark} from './river-ground.js';
+import {riverWater} from './river-water.js';
+import {roadMaterial} from './river-road.js';
+import {vesselHull} from './river-boats.js';
+import {riprap} from './river-islets.js';
+import {fitting,roundel,lampMaterial} from './river-furniture.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z), up=V(0,1,0);
 const palette=new Map();
 const trailCols=17,trailStep=.5;
@@ -89,6 +96,12 @@ function reefRock(detail=2){
   g.computeVertexNormals();
   return g;
 }
+// 河濱欄杆首尾相接，管口不外露，不需要兩端的封面。
+shapes.tube=new T.CylinderGeometry(.5,.5,1,7,1,true);
+shapes.fitting=fitting;
+shapes.roundel=roundel;
+shapes.hull=vesselHull;
+shapes.riprap=riprap;
 shapes.reef=reefRock();
 shapes.skerry=reefRock(1);
 // 倒角留一道亮邊，立柱與橫木沿同一個局部 Y 軸取木紋。
@@ -156,8 +169,16 @@ function bankGrass(depth=false){
     const x=R()-.5,z=R()-.5,h=.49+.43*R();
     for(let i=0;i<4;i++){
       const a=i*2.4+j*.72,dx=Math.cos(a),dz=Math.sin(a);
-      const w=.014+.019*R(),tip=h*(1-i*.129),bend=.07+i*.054;
+      const w=.009+.012*R(),tip=h*(1-i*.129),bend=.07+i*.054;
       if(depth&&i>0)continue;
+      if(!depth&&i===0){
+        // 最高的一根先直長再外彎，寬度到上段才收尖。
+        const y=-.36+.64*(tip+.36),mx=x+dx*bend*.16,mz=z+dz*bend*.16,k=w*.83;
+        const l=[x-dz*w,-.36,z+dx*w],r=[x+dz*w,-.36,z-dx*w];
+        const ml=[mx-dz*k,y,mz+dx*k],mr=[mx+dz*k,y,mz-dx*k];
+        p.push(...l,...r,...ml,...ml,...r,...mr,...ml,...mr,x+dx*bend,tip,z+dz*bend);
+        continue;
+      }
       p.push(x-dz*w,-.36,z+dx*w, x+dz*w,-.36,z-dx*w, x+dx*bend,tip,z+dz*bend);
     }
   }
@@ -169,22 +190,25 @@ function bankGrass(depth=false){
 shapes.grass=bankGrass();
 shapes.grassShadow=bankGrass(true);
 // 水際的細葉先直長再向外垂，最長的幾莖頂端有穗。葉尖跟著岸邊的風搖動。
-function reedBed(shadowOnly=false){
+function reedBed(shadowOnly=false,slim=false){
   const p=[],ix=[],R=rng(8196);
-  for(let i=0;i<22;i++){
+  for(let i=0;i<(slim?28:22);i++){
     const a=i*2.4,x=Math.cos(a),z=Math.sin(a),seed=i%5===0;
     const h=seed?.87+.26*R():.36+.51*R();
     const root=.08+R()*.31,bend=seed?.13:.18+.31*R();
     if(shadowOnly&&!seed&&i%3)continue;
     const point=(r,y,w)=>p.push(x*r-z*w,y,z*r+x*w);
-    const n=p.length/3,w=seed?.009:.023;
+    const n=p.length/3,w=seed?.009:slim?.0085:.023,k=slim&&!seed?1.45:1;
     point(root,0,-w);point(root,0,w);
-    point(root+bend*.32,h*.72,-w);point(root+bend*.32,h*.72,w);
+    // 河濱的葉片較細，中段最寬，折點略低，葉尖拉長。
+    const y=slim&&!seed?.63:.72;
+    point(root+bend*.32,h*y,-w*k);point(root+bend*.32,h*y,w*k);
     point(root+bend,h,0);
     ix.push(n,n+1,n+2,n+2,n+1,n+3,n+2,n+3,n+4);
     if(seed){
-      point(root+bend+.029,h+.091,-.026);
-      point(root+bend+.029,h+.091,.026);
+      const ear=slim?.0095:.026,lift=slim?.052:.091;
+      point(root+bend+.029-(slim?.012:0),h+lift,-ear);
+      point(root+bend+.029-(slim?.012:0),h+lift,ear);
       point(root+bend+.081,h+.16,0);
       ix.push(n+4,n+5,n+6,n+6,n+5,n+7);
     }
@@ -196,6 +220,7 @@ function reedBed(shadowOnly=false){
 }
 shapes.reeds=reedBed();
 shapes.reedShadow=reedBed(true);
+shapes.riverReeds=reedBed(false,true);
 function fern(silhouette=false){
   const p=[],ix=[],tone=[];
   for(let j=0;j<5;j++){
@@ -241,7 +266,7 @@ export class Landscape {
     this.depth=shadow();
     this.leafDepth=shadow(true,false,route.id==='coast'||route.river||route.forest);
     this.windDepth=shadow(false,true);
-    this.mats={WATER:waterMaterial(route)};
+    this.mats=route.river?{WATER:riverWater(route),BANK:bankMaterial(),CROWN:crownMaterial(),SCRUB:scrubMaterial(),IRON:ironMaterial(),TOWER:facadeMaterial(),BRIDGE:bridgeMaterial(),ROCK:stoneMaterial(),RIVER_ROAD:roadMaterial(),RIVER_LAMP:lampMaterial()}:{WATER:waterMaterial(route)};
     this.chunks=[];
     this.trees=[]; this.bushes=[];
     this.rand=rng(1229);
@@ -272,6 +297,7 @@ export class Landscape {
       this.surface(start,start+(riverEnd?240:80));
       if(route.glacier)shore(this,start,start+80,strip);
       else this.verge(start,start+80);
+      if(route.river)riverBank(this,start,start+80);
       if(start===route.length){
         if(route.forest)forestStation(this);
         if(route.id==='coast')lighthouse(this);
@@ -302,6 +328,7 @@ export class Landscape {
     const vegetation={world:{trees:this.trees},logs:[],shrubs:this.bushes,
       height:(x,z)=>bases.get(x+','+z)??floorY(route,x,z)};
     this.props=new Props(vegetation,pipeline,true);
+    if(route.river)mendBark(this.props.group);
     scene.add(this.props.group);
   }
   at(s,u,h=0){ const r=this.route;return V(-s,r.ground(s,u)+h,-r.bend(s)-u); }
@@ -345,14 +372,17 @@ export class Landscape {
       const sh=m.clone(); sh.material=kind==='CROWN'?this.leafDepth:kind==='LEAF'||kind==='FERN'?this.windDepth:this.depth;
       if(g===shapes.fern)sh.geometry=shapes.fernShadow;
       if(g===shapes.fan)sh.geometry=shapes.fanShadow;
-      if(g===shapes.reeds)sh.geometry=shapes.reedShadow;
+      if(g===shapes.reeds||g===shapes.riverReeds)sh.geometry=shapes.reedShadow;
       if(g===shapes.grass)sh.geometry=shapes.grassShadow;
       if(g===shapes.cedar||g===shapes.trunk)sh.geometry=shapes.trunkShadow;
       if(g===shapes.foliage)sh.geometry=shapes.boughShadow;
       if(kind==='MOSS'&&g===shapes.skerry)sh.geometry=shapes.rock;
       // 堤外樹冠的投影只需輪廓。保留葉隙，減少重複繪製的重疊枝葉。
       if(g===shapes.broadleaf)sh.geometry=shapes.crownShadow;
-      if(g.userData.roots||g===shapes.scree||g===shapes.fern||g===shapes.fan||g===shapes.reeds||g===shapes.grass||g===shapes.branch||g===shapes.sprig||g===shapes.litter||g===shapes.leaf)this.detailShadows.push(sh);
+      // 河濱小件的影子在最遠一層陰影裡不到一格，只留在近處三層。
+      const small=this.route.river&&g.userData.reach;
+      if(small)sh.userData.reach=Math.min(110,small);
+      if(small||g.userData.roots||g===shapes.tube||this.route.river&&kind==='ROCK'||g===shapes.riverReeds||g===shapes.scree||g===shapes.fern||g===shapes.fan||g===shapes.reeds||g===shapes.grass||g===shapes.branch||g===shapes.sprig||g===shapes.litter||g===shapes.leaf)this.detailShadows.push(sh);
       this.shadows.add(sh);
       this.chunk?.objects.push(sh);
     }
@@ -367,7 +397,7 @@ export class Landscape {
         if(split>0)this.add(shapes.fern,kind,list.slice(0,split),mid-20);
         if(split>=0)this.add(shapes.fern,kind,list.slice(split),mid+20);
         else this.add(shapes.fern,kind,list,mid-20);
-      }else this.add(shapes[shape],kind,list);
+      }else this.add(this.route.river&&shape==='reeds'?shapes.riverReeds:shapes[shape],kind,list);
     }
     this.batches.clear();
   }
@@ -382,8 +412,8 @@ export class Landscape {
       const d=Math.abs(start+40-s);
       for(const m of objects){
         const g=m.geometry;
-        const radius=g===shapes.leaf?66:g===shapes.fern||g===shapes.fernShadow?58:g===shapes.litter||g===shapes.scree||g.userData.roots?130:
-          g===shapes.fan||g===shapes.fanShadow||g===shapes.reeds||g===shapes.reedShadow||g===shapes.grass||g===shapes.grassShadow?93:
+        const radius=this.route.river&&g.userData.reach?m.userData.reach??g.userData.reach:g===shapes.leaf?66:g===shapes.fern||g===shapes.fernShadow?58:g===shapes.litter||g===shapes.scree||g.userData.roots?130:
+          g===shapes.fan||g===shapes.fanShadow||g===shapes.reeds||g===shapes.riverReeds||g===shapes.reedShadow||g===shapes.grass||g===shapes.grassShadow?93:
           g===shapes.branch||g===shapes.sprig?185:
           this.route.forest?324:520;
         const distance=m.userData.center===undefined?d:Math.abs(m.userData.center-s);
@@ -451,7 +481,7 @@ export class Landscape {
       this.add(blocks,'MASONRY');
     }
     const edge=w+.3, rail=r.river?0x343c40:0x776a56;
-    const stock=r.river?'pole':'plank',finish=r.river?'IRON':'TIMBER';
+    const stock=r.river?'tube':'plank',finish=r.river?'IRON':'TIMBER';
     const post=(s,y)=>V(-s,r.level(s)+y,-r.bend(s)-edge);
     for(let s=a;s<b;s+=2.5){
       this.beam(post(s,-.2),post(s,1.05),r.river?.068:.154,r.river?rail:0x655d50,stock,finish);
@@ -502,7 +532,7 @@ export class Landscape {
         const base=this.at(s,u,-.17);
         if(base.y<-.42)continue;
         const size=.7+.62*reeds();
-        this.place('reeds','LEAF',base,size,size*(.81+density*.53),size,reeds()<.38?0xb39742:0x829332,reeds()*6.28);
+        this.place('reeds','LEAF',base,size,size*(.81+density*.53),size,reeds()<.38?0x9f9150:0x76883a,reeds()*6.28);
       }
     }
     for(let s=a;s<b;s+=.27){
@@ -520,12 +550,12 @@ export class Landscape {
         }else if(r.river){
           const lateral=sign*Math.max(w+.36,Math.abs(u));
           const patch=.57+size*.41;
-          this.place('grass','LEAF',this.at(s,lateral,-.086),patch,.22+height*.37,patch,light?0x849633:0xa39831,yaw);
+          this.place('grass','LEAF',this.at(s,lateral,-.086),patch,.22+height*.37,patch,light?0x788a35:0x93904a,yaw);
         }else this.place('fan','LEAF',this.at(s,u,-.1),size,height,size,light?0x617329:0x81913c,yaw);
         if(r.forest || sign<0){
           const o=sign*(w+(wall?1.1:0)+R()*1.3);
           const h=.23+R()*.3, rot=R()*6;
-          if(r.river)this.place('grass','LEAF',this.at(s,Math.min(-w-.25,o),-.09),.52,h*.49,.46,0xa1aa43,rot);
+          if(r.river)this.place('grass','LEAF',this.at(s,Math.min(-w-.25,o),-.09),.52,h*.49,.46,0x8a9844,rot);
           else if(!r.forest){
             const cover=.52+.29*Math.sin(s*.61)+.19*Math.cos(s*1.52+o);
             if(cover>.25){
@@ -657,7 +687,8 @@ export class Landscape {
       return;
     }
     const R=this.rand,base=this.at(s,u,-.4),top=base.clone().add(V(.42,h*.46,-.62));
-    const palette=this.route.river&&s>this.route.length+80?[0x364d27,0x4f612e,0x314624]:[0x456e29,0x749036,0x315e23];
+    const palette=this.route.river&&s>this.route.length+80?[0x364d27,0x4f612e,0x314624]:
+      this.route.river?[0x465a2b,0x6d7732,0x39502a]:[0x456e29,0x749036,0x315e23];
     this.beam(base,top,h*.057,0x594636,'trunk','BARK');
     for(let j=0;j<3;j++){
       const a=j*2.4+s*.59, p=top.clone().add(V(Math.cos(a)*h*.23,h*(.16+R()*.18),Math.sin(a)*h*.24));
