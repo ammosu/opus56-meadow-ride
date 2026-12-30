@@ -47,7 +47,7 @@ function rootHeight(route,x,z,radius,buried){
 }
 
 // One indexed strip per surface. The tiny offsets on the paint prevent z fighting at low angles.
-function strip(start,end,step,cols,point) {
+export function strip(start,end,step,cols,point) {
   const pos=[],idx=[],tint=[];
   const count=Math.ceil((end-start)/step);
   for(let i=0;i<=count;i++){

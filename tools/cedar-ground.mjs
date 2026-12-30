@@ -10,11 +10,24 @@ const material=new MeshBasicMaterial({side:DoubleSide});
 const forest=Object.assign(Object.create(Landscape.prototype),{
   route:new Route('forest'),rand:rng(1229),bushes:[],trees:[],
   add(g,kind){
-    if(kind==='ROCK')soil.set(this.chunk.start,new Mesh(g,material));
+    if(kind==='ROOT'){
+      // 每條根的最後一排頂點都必須埋入實際三角網格。
+      const pos=g.attributes.position;
+      let start=0;
+      let index=0;
+      while(start<pos.count){
+        const cols=g.index.getX(index+2)-start;
+        assert(cols===4||cols===6);
+        index+=6*(cols-1)*(cols===6?7:3);
+        start+=cols*(cols===6?8:4);
+        for(let j=start-cols;j<start;j++)ends.push(new Vector3().fromBufferAttribute(pos,j));
+      }
+      assert.equal(start,pos.count);
+    }
+    if(kind==='DUFF')soil.set(this.chunk.start,new Mesh(g,material));
   },
   place(){},
   beam(a,b,d,c,shape){
-    if(shape==='branch'&&d===.38)ends.push(b);
     if(shape==='cedar'||(shape==='trunk'&&b.y-a.y>12))ends.push(a);
   }
 });

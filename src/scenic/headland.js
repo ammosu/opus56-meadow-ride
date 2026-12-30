@@ -139,7 +139,8 @@ export function buildCape(land,strip){
     const fold=fbm(x*.013,u*.009,4,437),rock=ridged(x*.025-u*.012,u*.014,3,198);
     const spine=smooth(0,92,u+fold*27)*smooth(283,109,u+.51*x-18*fold);
     const relief=57+26*fold+14*rock+10*Math.sin(.046*x+.012*u);
-    const y=.26*shelf+.74*(ridge*spine*relief-8);
+    // 最外一列沒有下一格可供水面插值，收回海床，避免在網格邊緣截斷碎浪。
+    const y=i===48?-8:.26*shelf+.74*(ridge*spine*relief-8);
     const bare=u<56+16*Math.sin(x*.07)+21*fold||y<3;
     return [new T.Vector3(-1510-x,y,-u-220),new T.Color(bare?0x585449:c)];
   }),49,4,6);

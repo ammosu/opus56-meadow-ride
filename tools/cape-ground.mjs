@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {buildCape} from '../src/scenic/headland.js';
-import {smooth} from '../src/core/noise.js';
+import {strip} from '../src/scenic/landscape.js';
+import {rng,smooth} from '../src/core/noise.js';
 
 const parts=[];
 const counts={};
 const land={
+  rand:rng(5683),
   flush(){},
   add:grid=>parts.push(grid),
   place:(shape,kind,pos)=>{
@@ -13,28 +15,23 @@ const land={
     counts[kind]=(counts[kind]||0)+1;
   }
 };
-const map=buildCape(land,(a,b,step,n,fn)=>{
-  assert.equal((b-a)/step,n-1);
-  return Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>fn(a+step*i,j)[0]));
-});
-const {data,width,height}=map.image;
-assert.equal(parts.length,2);
-assert.equal(width,parts[0].length+parts[1].length);
-assert.equal(height,parts[0].length);
-let offset=0;
+const {data,width,height}=buildCape(land,strip).image;
+assert.equal(parts.length,3);
 for(const grid of parts){
-  const n=grid.length;
+  const p=grid.attributes.position;
   let shore=0,peak=0;
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    const v=grid[i][j],value=data[j*width+offset+i];
-    assert.equal(value,Math.round(255*smooth(-5.6,.5,v.y)));
-    if(!i||!j||i===n-1||j===n-1)assert.equal(value,0);
+  for(let i=0;i<p.count;i++){
+    const x=-p.getX(i),y=p.getY(i),z=32-p.getZ(i);
+    assert(x>0&&x<width-1&&z>0&&z<height-1);
+    const value=data[z*width+x];
+    assert.equal(value,Math.round(255*smooth(-5.6,.5,y)),[x,y,z,i].join());
     if(value&&value<255)shore++;
-    peak=Math.max(peak,v.y);
+    peak=Math.max(peak,y);
   }
-  console.log({n,shore,peak});
+  console.log({shore,peak});
   assert(peak>30&&shore>100);
-  offset+=n;
 }
-assert(counts.SCRUB>0&&counts.CLIFF>0);
-console.log('海岸高度與浪帶一致，兩區邊界皆為水面',counts);
+for(let i=0;i<width;i++)assert.equal(data[i]+data[(height-1)*width+i],0);
+for(let i=0;i<height;i++)assert.equal(data[i*width]+data[(i+1)*width-1],0);
+assert(counts.SCRUB>0&&counts.REEF>0);
+console.log('三區海岸高度與浪帶一致',counts);

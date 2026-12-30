@@ -20,14 +20,20 @@ assert.equal(read(edge,90,0),0);
 assert.equal(read(edge,97,0),255);
 for(const [i,s] of crossings.entries()){
   const x=(64+route.bend(s)+80)*2+i*640;
-  assert.equal(read(x,21,3),255);
+  // 橋面改以立體交點處理，遮罩只保留上方的拱、塔與纜索。
+  assert.equal(read(x,21,3),0);
+  let pixels=0;
+  for(let u=i*640;u<(i+1)*640;u++)for(let y=24;y<profile.image.height;y++){
+    if(read(u,y,3)>0)pixels++;
+  }
+  assert(pixels>100);
   assert.equal(read(x,8,3),0);
 }
 console.log('three skyline layers and three bridge profiles OK');
 const boxes=[];
 riverBridges({route,
   place(shape,kind,p,w,h,d){
-    assert.equal(shape,'box');
+    assert(['box','plank','flare'].includes(shape),shape);
     boxes.push({p,w,h,d});
   },
   beam(a,b,d){assert(Math.min(a.y,b.y)-d/2>8)}
