@@ -10,14 +10,29 @@ function mesh(p,indices){
   return geo;
 }
 
+const sides=12,rings=[[-.075,.79,.42],[.025,.59,.21],[.15,.49,.04],[1,.20,0]];
+const rib=(ring,i)=>ring[1]+(i%2?ring[2]:0)+.025*Math.sin(i*7);
+// 幹面在高度 t、方位 angle 的半徑，以樹幹寬度為單位，供附生植物貼合樹皮。
+export function trunkRadius(t,angle){
+  let k=1;
+  while(k<rings.length-1&&rings[k][0]<t)k++;
+  const low=rings[k-1],high=rings[k],mix=Math.min(1,Math.max(0,(t-low[0])/(high[0]-low[0])));
+  const at=ring=>{
+    const x=(((angle-.16*ring[0])/(Math.PI*2)%1+1)%1)*sides,i=Math.floor(x)%sides,f=x-Math.floor(x);
+    // 相鄰兩頂點之間是平面，沿弦線求交點，不能直接內插半徑。
+    const a=rib(ring,i),b=rib(ring,(i+1)%sides),step=Math.PI*2/sides;
+    return a*b*Math.sin(step)/(a*Math.sin(f*step)+b*Math.sin((1-f)*step));
+  };
+  return at(low)*(1-mix)+at(high)*mix;
+}
 // 樹幹下寬上窄，根頸往外展開。用同一圈的頂點承接上下兩層。
 export function cedarTrunk(){
-  const p=[],ix=[],sides=12;
+  const p=[],ix=[];
   // 讓開口的底圈伸進斜坡，地表附近仍留有向外展開的根頸。
-  for(const [t,radius,flare] of [[-.075,.79,.42],[.025,.59,.21],[.15,.49,.04],[1,.20,0]]){
-    const start=p.length/3;
+  for(const ring of rings){
+    const t=ring[0],start=p.length/3;
     for(let i=0;i<sides;i++){
-      const a=i*Math.PI*2/sides+.16*t,r=radius+(i%2?flare:0)+.025*Math.sin(i*7);
+      const a=i*Math.PI*2/sides+.16*t,r=rib(ring,i);
       p.push(Math.cos(a)*r,t-.5,Math.sin(a)*r);
       if(!start)continue;
       const j=start+i,k=start+(i+1)%sides;
@@ -38,8 +53,12 @@ export function rootFlare(route,trees,seed){
       const a=direction+j*2*Math.PI/branches+(R()-.5)*.6;
       const dx=Math.cos(a),dz=Math.sin(a);
       const reach=width*(1.6+R()*1.75),bend=(R()-.5)*.58;
-      const size=width*(.31+.16*R()),rise=width*(.94+R()*.75);
-      const steps=near?5:3;
+      const size=width*(.31+.16*R()),rise=width*(.58+R()*.46);
+      const steps=near?7:3;
+      // 橫切面 [橫向, 高度]。近處是六點圓背，兩肩一高一低；過直的側面會像一塊立起的木板。
+      const tilt=j%2?1:-1;
+      const profile=near?[[-1,0],[-.8,.44-.08*tilt],[-.4,.86-.07*tilt],[.12,1],[.6,.68+.09*tilt],[1,0]]:
+        [[-1,0],[-.53,.83],[.53,1],[1,0]];
       // 朝路徑伸展時整根縮短，逐點壓到路肩會讓末段折回、翻面。
       const slope=route.bend(-base.x+.5)-route.bend(-base.x-.5);
       const toward=Math.sign(u)*(dz-slope*dx);
@@ -49,17 +68,17 @@ export function rootFlare(route,trees,seed){
         const t=i/steps,along=.23*width+t*reach*scale;
         const across=bend*t*Math.sin(t*4.7)*scale;
         const x=base.x+along*dx-across*dz,z=base.z+along*dz+across*dx;
-        const w=size*(1-.88*t),h=i===steps?-.12:rise*(1-t)**3+.054;
-        for(let k=0;k<4;k++){
-          const v=(k-1.5)*w/1.5;
+        const w=size*(1-.88*t),h=i===steps?-.12:rise*(1-t)**2.3+.054;
+        for(let k=0;k<profile.length;k++){
+          const [v0,rise0]=profile[k],v=v0*w;
           const px=x-v*dz,pz=z+v*dx;
-          const buried=k===0||k===3;
-          const y=floorY(route,px,pz)+(buried?(near?-.17:-.22):h*(k===1?.83:1));
-          const n=p.length/3;
+          const buried=k===0||k===profile.length-1;
+          const y=floorY(route,px,pz)+(buried?(near?-.17:-.22):h*rise0);
+          const n=p.length/3,cols=profile.length;
           p.push(px,y,pz);
-          const light=buried?.42:1-.22*t;
+          const light=buried?.42:(1-.22*t)*(.62+.38*rise0);
           tint.push(.131*light,.072*light,.038*light);
-          if(i&&k)ix.push(n-5,n-4,n-1,n-1,n-4,n);
+          if(i&&k)ix.push(n-cols-1,n-cols,n-1,n-1,n-cols,n);
         }
       }
     }
@@ -72,19 +91,24 @@ export function rootFlare(route,trees,seed){
 
 // 枝端錯落，從下方看得到葉叢之間的天空，低處不會有整片平底。
 export function cedarBoughs(){
-  const p=[],ix=[],R=rng(1578);
+  // cord.x 由軸心的 0 走到枝梢的 1，著色器據此把錐面的外緣磨成一束束針葉。
+  const p=[],ix=[],cords=[],R=rng(1578);
   for(let j=0;j<3;j++){
     const a=j*2.4,base=p.length/3,y=-.23+.177*j;
     const ox=(2-j)*.036*Math.cos(a),oz=(2-j)*.036*Math.sin(a);
     p.push(ox,y+(j===2?.46:.34),oz,ox,y-.092,oz);
+    cords.push(0,0,0,0);
     for(let i=0;i<6;i++){
+      cords.push(1,0);
       const b=a+i*Math.PI/3,r=(.29+R()*.21)*(1-j*.13);
       p.push(ox+r*Math.cos(b),y-.17*R()+.073*Math.sin(i*3+j),oz+r*Math.sin(b));
       const k=base+2+i,l=base+2+(i+1)%6;
       ix.push(base,l,k,base+1,k,l);
     }
   }
-  return mesh(p,ix);
+  const geo=mesh(p,ix);
+  geo.setAttribute('cord',new Float32BufferAttribute(cords,2));
+  return geo;
 }
 
 // 由上方投影時只取外層。兩層錯開的枝梢將投影邊緣切碎，林隙仍可透光。
@@ -102,22 +126,61 @@ export function cedarShade(){
   return mesh(p,ix);
 }
 
+// 低處的枯枝與活枝。從幹心長出，穿出樹皮的地方有膨大的枝領，中段微彎，往梢漸細。
+export function cedarLimb(){
+  const p=[],ix=[],n=5;
+  const rings=[[.08,.84,0,0],[.2,.54,.06,.03],[.46,.42,.42,.14],[.74,.33,.3,-.12],[1,.2,0,0]];
+  rings.forEach(([t,r,x,z],j)=>{
+    for(let i=0;i<n;i++){
+      const a=i*Math.PI*2/n+j*.3,k=r*(1+.1*Math.sin(i*5+j*3));
+      p.push(x+Math.cos(a)*k,t-.5,z+Math.sin(a)*k);
+      if(!j)continue;
+      const q=j*n+i,s=j*n+(i+1)%n;
+      ix.push(q-n,q,s,s,s-n,q-n);
+    }
+  });
+  return mesh(p,ix);
+}
+
 // 針葉從木質枝條的末段分叉。局部 X 軸指向枝梢，主枝拱起，兩側小枝下垂。
 export function cedarSpray(){
-  const p=[],ix=[];
-  function fan(x,y,z,dx,dy,dz,w){
-    const n=p.length/3,scale=w/Math.hypot(dx,dz);
-    const v=(t,side,h)=>p.push(x+dx*t-dz*side*scale,y+dy*t+h,z+dz*t+dx*side*scale);
-    v(0,0,0);
-    v(.44,-1,-.09);v(.52,0,.16);v(.37,1,-.14);
-    v(1,0,0);
-    ix.push(n,n+2,n+1,n,n+3,n+2,n+2,n+4,n+1,n+2,n+3,n+4);
+  // 柳杉的小枝成束下垂，不是攤平的一片葉。主軸兩側各排一列細長枝束，
+  // 靠幹處較長，往枝梢漸短並朝前收攏。
+  // cord 記錄沿枝束的位置與橫向偏移，著色器據此把邊緣裁成一根根斜出的針葉。
+  const p=[],ix=[],cords=[],R=rng(4406);
+  const axis=t=>[-.52+1.14*t,-.37+.82*t-.42*t*t,.05*Math.sin(t*5)];
+  function cord(x,y,z,dx,dy,dz,w,sag){
+    const n=p.length/3,k=w/Math.hypot(dx,dz);
+    // 根部收在主軸上，中段最寬，末端隨重量往下垂。
+    p.push(x,y,z,
+      x+dx*.46-dz*k,y+dy*.46+.01,z+dz*.46+dx*k,
+      x+dx*.52+dz*k,y+dy*.52-.045,z+dz*.52-dx*k,
+      x+dx,y+dy-sag,z+dz);
+    cords.push(0,0,.5,1,.5,-1,1,0);
+    ix.push(n,n+1,n+2,n+2,n+1,n+3);
   }
-  fan(-.51,-.37,0,1.12,.56,0,.19);
-  fan(-.39,-.18,0,.42,-.11,-.52,.18);
-  fan(-.31,-.13,0,.53,.04,.45,.19);
-  fan(-.07,.03,0,.46,-.14,-.34,.132);
-  fan(.02,.08,0,.51,-.02,.31,.127);
+  for(let i=0;i<9;i++){
+    const t=.06+i*.103,[x,y,z]=axis(t),l=.55*(1-t*.62);
+    for(const side of [-1,1]){
+      const forward=.42+.5*t+.16*R(),out=side*Math.sqrt(1-Math.min(.95,forward)**2);
+      cord(x,y,z,l*forward,.02+.07*R(),l*out*(.9+.25*R()),.058+.022*R(),.12+.2*R());
+    }
+  }
+  const [x,y,z]=axis(.9);
+  cord(x,y,z,.24,-.02,.02,.06,.1);
+  const geo=mesh(p,ix);
+  geo.setAttribute('cord',new Float32BufferAttribute(cords,2));
+  return geo;
+}
+
+// 杉枝投影只取外輪廓：主軸一片、兩側各兩束，葉隙交給 CROWN 的透光遮罩。
+export function cedarSprayShade(){
+  const p=[],ix=[];
+  for(const [x,z,dx,dz,w] of [[-.52,0,1.18,.03,.1],[-.42,0,.42,-.44,.12],[-.4,0,.44,.43,.12],[-.02,0,.4,-.27,.09],[0,0,.4,.26,.09]]){
+    const n=p.length/3,k=w/Math.hypot(dx,dz),y=-.2+.3*(x+.52);
+    p.push(x,y,z,x+dx*.5-dz*k,y+.12,z+dz*.5+dx*k,x+dx*.5+dz*k,y+.08,z+dz*.5-dx*k,x+dx,y-.06,z+dz);
+    ix.push(n,n+1,n+2,n+2,n+1,n+3);
+  }
   return mesh(p,ix);
 }
 
