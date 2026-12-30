@@ -10,6 +10,8 @@ import {basin,skyline} from './skyline.js';
 import {buildCape,offshoreRidges,reefFoam} from './headland.js';
 import {cedarTrunk,cedarBoughs,cedarShade,cedarSpray,distantCedar,rootFlare} from './cedars.js';
 import {Understory} from './understory.js';
+import {coastMaterials,coastWater,coastShrubs} from './coast-materials.js';
+import {dressCoast,trimCoast,capeThicket} from './coast-verge.js';
 import {lighthouse,forestStation,walkOffset} from './landmarks.js';
 import {reducedMotion} from '../render/motion.js';
 import {icefield,shore,lakeCable} from './glacier.js';
@@ -242,6 +244,10 @@ export class Landscape {
     this.leafDepth=shadow(true,false,route.id==='coast'||route.river||route.forest);
     this.windDepth=shadow(false,true);
     this.mats={WATER:waterMaterial(route)};
+    if(route.id==='coast'){
+      Object.assign(this.mats,coastMaterials(route));
+      coastWater(this.mats.WATER);
+    }
     this.chunks=[];
     this.trees=[]; this.bushes=[];
     this.rand=rng(1229);
@@ -272,9 +278,10 @@ export class Landscape {
       this.surface(start,start+(riverEnd?240:80));
       if(route.glacier)shore(this,start,start+80,strip);
       else this.verge(start,start+80);
+      if(route.id==='coast')dressCoast(this,start);
       if(start===route.length){
         if(route.forest)forestStation(this);
-        if(route.id==='coast')lighthouse(this);
+        if(route.id==='coast'){lighthouse(this);capeThicket(this)}
         if(riverEnd){
           const thicket=rng(704);
           for(let s=start+82;s<start+238;s+=3+thicket()*6){
@@ -302,6 +309,7 @@ export class Landscape {
     const vegetation={world:{trees:this.trees},logs:[],shrubs:this.bushes,
       height:(x,z)=>bases.get(x+','+z)??floorY(route,x,z)};
     this.props=new Props(vegetation,pipeline,true);
+    if(route.id==='coast')coastShrubs(this.props.group);
     scene.add(this.props.group);
   }
   at(s,u,h=0){ const r=this.route;return V(-s,r.ground(s,u)+h,-r.bend(s)-u); }
@@ -390,6 +398,7 @@ export class Landscape {
         m.visible=m.userData.inRange=distance<radius;
       }
     }
+    if(this.route.id==='coast')trimCoast(this.chunks,s);
   }
   surface(a,b){
     const r=this.route, w=r.width, forest=r.forest;

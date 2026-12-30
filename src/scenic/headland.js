@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {fbm,ridged,rng,smooth} from '../core/noise.js';
+import {crag} from './coast-shapes.js';
 
 // 網格與水面共用山腳的高度，讓白浪貼著凹凸的岩岸。
 const size=155,step=2,start=184,shore=42;
@@ -10,6 +11,8 @@ export const capeUV=`((vec2(.5,${pad}.5)-vW.xz)/vec2(${width}.,${height}.))`;
 
 export function reefFoam(texture,x,z,radius,yaw){
   const data=texture.image.data;
+  // 浪花沿用同一份礁石座標，不另外猜測水線。
+  (texture.userData.reefs??=[]).push({x,z,radius,yaw});
   const cos=Math.cos(yaw),sin=Math.sin(yaw),span=radius*2;
   const a=Math.max(1,Math.floor(-x-span)),b=Math.min(width-2,Math.ceil(-x+span));
   const c=Math.max(1,Math.floor(pad-z-span)),d=Math.min(height-2,Math.ceil(pad-z+span));
@@ -79,14 +82,19 @@ export function buildCape(land,strip){
     const y=-6+base*(ridge*foot*tall*.78+escarpment*(8+spur*8)+smooth(-12,9,tip)*6*shoulder);
     const p=new T.Vector3(-s,y,-u-shore);
     const stony=lip<16+6*spur||tip<24+spur*13||y<4||fold+shoulder*.57<-.28;
-    if(!stony&&rand()<.23){
-      const w=1.14+3.28*rand();
-      brush.push([(s-start)/step*size+i,w,w*(.64+rand()*.51),
-        rand()<.5?0x486229:0x354f28,rand()*6.28]);
+    // 灌叢聚在背風的凹處，小叢多、大叢少，留出成片的草坡。
+    const thicket=smooth(-.2,.26,fbm(s*.031+4,u*.036,2,871));
+    if(!stony&&rand()<.07+.35*thicket){
+      const w=.9+(1.9+2.4*thicket)*rand()**1.7;
+      // 高處受風，灌叢壓低並轉成灰綠；背風的山腰較厚較深。
+      const squat=1-.38*smooth(16,46,y);
+      brush.push([(s-start)/step*size+i,w,w*(.5+rand()*.46)*squat,
+        rand()<.5?(y>27?0x5f6736:0x4b5826):0x36451d,rand()*6.28]);
     }
     if(y>-.8&&y<2.8&&rand()<.21){
       const w=2.8+rand()*6;
-      land.place('skerry','CLIFF',p,w,w*(.47+rand()*.54),w*.84,0x564e45,rand()*6);
+      // 水線旁的碎礁和近岸礁石用同一種表面，潮痕連貫。
+      land.place('skerry','REEF',p,w,w*(.47+rand()*.54),w*.84,0x4e4d4b,rand()*6);
     }
     const c=new T.Color(stony?0x504d46:y<18?0x53692c:0x46622a);
     return [p,c.multiplyScalar(.83+.29*rand())];
@@ -108,13 +116,15 @@ export function buildCape(land,strip){
     const y=-6+ridge*spine*crest*(85+fold*36+20*rock+14*Math.cos(.041*u+.011*x)+11*ledge);
     const p=new T.Vector3(-s,y,-u-bank);
     const crag=u<46+13*rock||fold+rock*.36<-.16||y<5;
-    if(!crag&&rand()<.164){
-      const w=2.6+rand()*4;
-      brush.push([(s-inlet)/span*count+i,w,w*(.54+rand()*.58),0x435c2c,rand()*6.28]);
+    const thicket=smooth(-.2,.26,fbm(x*.029,u*.031+7,2,382));
+    if(!crag&&rand()<.06+.3*thicket){
+      const w=1.7+(2.2+2.8*thicket)*rand()**1.6;
+      brush.push([(s-inlet)/span*count+i,w,w*(.4+rand()*.5)*(1-.32*smooth(24,64,y)),
+        rand()<.42?0x5b6434:0x3f4c21,rand()*6.28]);
     }
     if(y>-2&&y<2&&rand()<.192){
       const w=3.6+rand()*6;
-      land.place('skerry','CLIFF',p,w,w*.66,w*.8,0x544f49,rand()*6);
+      land.place('skerry','REEF',p,w,w*.66,w*.8,0x4d4d4c,rand()*6);
     }
     return [p,new T.Color(crag?0x535852:0x4b6737).multiplyScalar(.8+.32*rock)];
   });
@@ -141,16 +151,27 @@ export function buildCape(land,strip){
 
 // 遠岸只做可見的稜線和向海的坡面。固定世界座標，轉彎、側望時各層自然錯開。
 export function offshoreRidges(land,strip){
+  // 離岸礁脊與近岸碎礁用同一種節理外形，位置與浪花座標不變。
+  // 碎礁多半在百公尺外，面數減半；大礁保留完整稜角。
+  for(const [key,detail] of [['reef:REEF',3],['skerry:REEF',1]]){
+    const list=land.batches.get(key);
+    if(!list)throw new Error('找不到離岸礁石');
+    land.batches.delete(key);
+    land.add(crag(detail),'REEF',list);
+  }
   for(const [s0,s1,base,height,seed] of [[710,1190,635,62,224],[1510,2520,990,97,670]]){
-    const ridge=strip(s0,s1,10,15,(s,i)=>{
-      const t=(s-s0)/(s1-s0),v=i/14;
+    const ridge=strip(s0,s1,10,29,(s,i)=>{
+      const t=(s-s0)/(s1-s0),v=i/28;
       const fold=fbm(s*.009,v*1.8,4,seed);
       const crag=ridged(s*.014+v*.4,v*2.7,3,seed+7);
       const point=smooth(0,.23,t)*smooth(1,.59,t);
       const spine=smooth(0,.42,v)*smooth(1,.42,v);
-      const y=-8+height*point*spine*(.65+.58*fold+.43*crag+.17*Math.cos(s*.028+v*3));
+      // 支稜由主脊往海面分岔，山腳較寬、稜頂收窄，溝谷落在陰影裡。
+      const spur=ridged(s*.021+fold*.8,v*1.5+s*.004,3,seed+21)-.5;
+      const flank=smooth(0,.2,v)*smooth(1,.8,v);
+      const y=-8+height*point*spine*(.65+.58*fold+.43*crag+.12*Math.cos(s*.028+v*3)+.3*spur*flank);
       const u=base+(v-.5)*260+Math.sin(t*5)*96+fold*38;
-      const c=new T.Color(y<6?0x465458:0x344f51).multiplyScalar(.76+.43*crag);
+      const c=new T.Color(y<6?0x465458:spur>.12?0x3d5650:0x304a4c).multiplyScalar(.74+.36*crag+.3*spur);
       return [new T.Vector3(-s,y,-u),c];
     });
     land.add(ridge,'FAR');
