@@ -44,7 +44,7 @@ export class TrailGuide {
   constructor(){ this.on=false; }
   available(g) {
     return g.mode==='journey' && g.state==='ride' && g.W3.zone==='ground' &&
-      ['down','pad'].includes(g.jn.st) && !g.jn.catchT && !g.phys.crash &&
+      ['down','pad'].includes(g.jn.st) && !g.phys.crash &&
       (!g.story.on || g.story.dl.st==='ride');
   }
   toggle(g) {

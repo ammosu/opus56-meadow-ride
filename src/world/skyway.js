@@ -1,7 +1,7 @@
 import { tr } from '../locale.js';
 // 主線的上半場：錨座、重力流（往上走的路）、錨島的可騎表面。純資料，不依賴 three，Node 測試也能用。
 // 工程邏輯：錨島靠核心浮著，靠錨索拴在谷底的錨座上。錨座的飛輪環轉起來後，沿錨索放出一條「重力流」——
-// 在流裡「下」永遠朝著路面，所以再陡也像騎在平地；離開路面就回到一般重力，但錨座會把人接住送回來。
+// 在流裡「下」永遠朝著路面，所以再陡也像騎在平地；光帶兩側和島緣會讓車順著邊界滑行。
 import { markLawn } from './lawn-plan.js';
 import { yardBlocks } from './yard.js';
 import { CityRoute } from './city.js';
@@ -89,10 +89,59 @@ export class SkyWorld {
   water(x, z) { if (this.zone === 'ground') return this.t.water(x, z); if (this.zone === 'isle') { const q = this.brookAt(x, z, 0); if (q) return q.y; } return -Infinity; }
   obstacles(x, z, r, cb, p) { if (this.zone === 'city') return this.city.obstacles(x, z, r, cb, p); if (this.zone === 'ground') { this.t.obstacles(x, z, r, cb); if (this.story && Math.abs(x - SUMMIT.x) < 26 && Math.abs(z - SUMMIT.z) < 26) for (const o of this.yard) if (Math.hypot(o.x-x, o.z-z) < r + o.r) cb(o); if (Math.abs(x - DOCK.x) < 30 && Math.abs(z - DOCK.z) < 30) for (const o of this.dob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); if (this.gobOn) for (const o of this.gob) if (Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); } else if (this.zone === 'isle') for (const o of this.iob) if ((!o.story || this.story) && Math.hypot(o.x - x, o.z - z) < o.r + r) cb(o); }
   macro(x, z) { return this.height(x, z); } det() { return 0; }
+  // 邊界外法線和剩餘距離（公尺）。島緣用地形取樣的梯度，凹灣也能沿岸滑行。
+  skyEdge(x, z) {
+    if (this.zone === 'way') {
+      const q = this.near(x,z), side = Math.sign(q.lat) || 1;
+      return { x:-q.dz*side, z:q.dx*side, gap:WAY_W-Math.abs(q.lat) };
+    }
+    if (this.zone !== 'isle') return null;
+    const r = this.isleR(x,z);
+    if (r < .94) return null;
+    const dx = this.isleR(x+.5,z)-this.isleR(x-.5,z);
+    const dz = this.isleR(x,z+.5)-this.isleR(x,z-.5);
+    const length = Math.hypot(dx,dz);
+    if (!length) return null;
+    return { x:dx/length, z:dz/length, gap:(.985-r)/length };
+  }
+  // 倒車也不能從光帶起點退出去。另一端與島面重疊，可以直接騎過去。
+  wayStart(x,z) {
+    if (this.zone !== 'way' || this.s > 8) return null;
+    const [ax,,az] = this.way[0], [bx,,bz] = this.way[1];
+    const len = Math.hypot(ax-bx,az-bz), nx = (ax-bx)/len, nz = (az-bz)/len;
+    return { x:nx, z:nz, gap:(ax-x)*nx+(az-z)*nz+1.2 };
+  }
+  guardBike(p,dt) {
+    if (this.zone !== 'way' && this.zone !== 'isle') return;
+    const clearance = p.crash ? 1.3 : 1.05;
+    this.slideEdge(p,dt,this.skyEdge(p.x,p.z),this.zone==='way' ? clearance : 2.4);
+    if (this.s < 8) this.slideEdge(p,dt,this.wayStart(p.x,p.z),clearance);
+  }
+  slideEdge(p,dt,edge,margin) {
+    if (!edge) return;
+    const { x,z,gap } = edge, room = gap-margin;
+    if (room < 0) { p.x += x*room; p.z += z*room; }
+    // 只限制向外的速度，不反彈。車頭頂住邊緣還在踩時才幫忙轉向。
+    const excess = p.vx*x+p.vz*z - Math.max(0,room)*5;
+    if (excess>0) { p.vx -= x*excess; p.vz -= z*excess; }
+    if (room>.7 || p.crash || !p.inp?.pedal || p.inp.back) return;
+    const facing = Math.sin(p.yaw)*x-Math.cos(p.yaw)*z;
+    if (facing <= 0) return;
+    const side = Math.cos(p.yaw)*x+Math.sin(p.yaw)*z;
+    const turn = Math.abs(side)<.1 ? Math.sign(p.inp.steer) || 1 : -Math.sign(side);
+    p.yaw += turn * dt * 2.5 * smooth(.7,0,room) * Math.min(1,4*facing);
+  }
+  guardPoint(P,i,r,hit) {
+    for (const edge of [this.skyEdge(P[i],P[i+2]),this.wayStart(P[i],P[i+2])]) {
+      if (!edge) continue;
+      const d = edge.gap-r-.12;
+      if (d<0) { P[i]+=d*edge.x; P[i+2]+=d*edge.z; hit(-edge.x,0,-edge.z); }
+    }
+  }
   // 每步更新：現在在哪一層。回傳需要的重力（null = 一般重力）
   track(p) {
     if (this.zone === 'city') return this.city.track(p);
-    const w = p.y - .79; if (this.zone === 'ground') { if (this.open >= 1) { const q = this.near(p.x, p.z, 4, 14); if (!q.out && q.s < 16 && Math.abs(q.lat) < WAY_W + .4 && w > q.y - .35) { this.zone = 'way'; this.s = q.s; } } }
+    const w = p.y - .79; if (this.zone === 'ground') { if (this.open >= 1) { const q = this.near(p.x, p.z, 4, 14); if (!q.out && q.s < 16 && Math.abs(q.lat) < WAY_W + .4 && w > q.y - .35) { this.zone = 'way'; this.s = q.s; this.guardBike(p,0); } } }
     else if (this.zone === 'way') { const q = this.near(p.x, p.z); this.s = clamp(q.s, 0, this.len); if (this.s > this.len - 70 && this.isleR(p.x, p.z) < .985 && (q.out || Math.abs(q.lat) > WAY_W || w - this.isleH(p.x, p.z) < 1.2 && q.s > this.len - 6)) this.zone = 'isle'; }
     if (this.zone === 'way') { const q = this.near(p.x, p.z); if (Math.abs(q.lat) < WAY_W + 1.5 && !q.out && w > q.y - 2) { const l = 1 / Math.hypot(1, q.sl), on = this.flowK = sat(1.75 - Math.abs(q.lat - this.lane(q.s)) * 1.05), push = G * (.060 + .075 * on); return { x: q.sl * q.dx * l * G + q.dx * l * push, y: -l * G + q.sl * l * push, z: q.sl * q.dz * l * G + q.dz * l * push }; } return { x: 0, y: -G * .30, z: 0 }; }
     if (this.zone === 'ground' && this.open >= 1 && Math.abs(p.x - RAMP.x) < 6 && p.z < RAMP.z1 + 3 && p.z > RAMP.z1 - 26 && w > this.y0 + .9) return { x: 0, y: -G * .16, z: 0 }; // 低重力帶

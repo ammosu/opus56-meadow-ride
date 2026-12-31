@@ -22,7 +22,7 @@ export class BikePhysics {
   // input: {pedal 0..1, brake 0..1, rear 0..1, steer -1..1, sprint, hop(按住), pitch -1..1}
   step(input) {
     const L = this.load, MR = 1 + (L ? L.m / MASS : 0), M = MASS * MR, dt = DT, t = this.t;
-    if (this.crash) return this.stepCrash(input);
+    if (this.crash) { this.stepCrash(input); t.guardBike?.(this,dt); return; }
     const delivery = L && this.hard && !this.gv && (t.zone == null || t.zone === 'ground');
     const payload = delivery ? sat(L.m / 72) : 0;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), hx = sy, hz = -cy, rx = cy, rz = sy, sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
@@ -128,7 +128,9 @@ export class BikePhysics {
     if (!on) { this.air += dt; this.airT += dt; this.peak = Math.max(this.peak, this.y - t.height(this.x, this.z) - WR - HC); this.flip += this.yawV * dt; } else { if (this.airT > .22) this.land(n); this.air = 0; if (this.onF && this.onR || this.airT < .22) { this.airT = 0; this.peak = 0; this.flip = 0; } }
     // 姿勢用的平滑量
     const down = -gs; this.stand = damp(this.stand, on ? (pedalling && (input.sprint || gs > .10) ? 1 : (down > .10 && vf > 6 || Math.abs(this.cFv) > 1.2 ? .62 : 0)) : .85, 4.5, dt); this.tuck = damp(this.tuck, !pedalling && vf > 9 ? sat((vf - 9) / 6) : 0, 2.5, dt); this.foot = damp(this.foot, (Math.abs(vf) < .5 || back) && !pedalling && on ? 1 : 0, 7, dt); this.ground = damp(this.ground, on ? 1 : 0, 16, dt);
-    this.collide(); if (depth > .05 && this.speed > 1 && (this._spl = (this._spl || 0) - dt) < 0) { this._spl = .05; this.emit('splash', { depth }); }
+    this.collide();
+    t.guardBike?.(this,dt);
+    if (depth > .05 && this.speed > 1 && (this._spl = (this._spl || 0) - dt) < 0) { this._spl = .05; this.emit('splash', { depth }); }
     if (depth > 1.25) { const s0 = this.safe; this.emit('sink', { far: Math.hypot(this.x - s0.x, this.z - s0.z) }); this.reset(s0.x, s0.z, s0.yaw + Math.PI); return; } if (!shore && depth < .05 && on) { this._sf = (this._sf || 0) + dt; if (this._sf > 1) { this._sf = 0; if (Math.abs(this.x) < 1950 && Math.abs(this.z) < 1950) this.safe = { x: this.x, z: this.z, yaw: this.yaw }; } }
     const e = Math.max(Math.abs(this.x), Math.abs(this.z)); if (e > 1820 && !gv) { const k = (e - 1820) / 120, l = Math.hypot(this.x, this.z), want = Math.atan2(-this.x / l, this.z / l); let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += clamp(d, -1, 1) * Math.min(k, 1.6) * dt; }
     if (this.y < t.height(this.x, this.z) - .5) this.y = t.height(this.x, this.z) + WR + HC;

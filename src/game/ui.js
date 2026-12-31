@@ -507,7 +507,7 @@ export class UI {
     const touch = g.input.device === 'touch', ride = g.state === 'ride' && !g.hideUI;
     const handoff = g.W3.zone === 'city' && g.jn.city.locked;
     const paper = this.paper.classList.contains('show'), talking = this.caption.classList.contains('show');
-    const active = ride && !handoff && !paper && !talking && !g.jn.catchT;
+    const active = ride && !handoff && !paper && !talking;
     const ready = active && !g.phys.crash;
     this.hide(!!g.hideUI);
     this.root.classList.toggle('touchRide', touch && ride);
