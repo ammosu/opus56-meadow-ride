@@ -2,6 +2,7 @@ import { tr } from '../locale.js';
 // 環境與單車用 Samples。保留合成器供載入中、缺檔與特殊事件使用。
 import { Samples } from './samples.js';
 import { Music } from './music.js';
+import { Dialogue } from './dialogue.js';
 import { acoustics, CityAudio, freewheel } from './city-audio.js';
 import { clamp, sat, lerp, rng } from '../core/noise.js';
 const VOL = .46, /* 環境聲留在限幅器門檻之下，落地與摔車才有力道 */ SR = 44100, TAU = Math.PI * 2;
@@ -176,6 +177,8 @@ export class Sound {
     const city=env.city, x=city?acoustics(city):null, out=env.card?.154:(x?.out??1);
     if(city) (this.rooms??=new CityAudio(this)).update(city,p,x);
     else this.rooms?.quiet();
+    if (city && !c.startRendering) this.dialogue ??= new Dialogue(this);
+    this.dialogue?.update(city?.meet || 0);
     const breeze=out+(x?.deck||0)*.529;
     const slip = Math.max(p.skid * 1.1, (p.wash || 0) * 3.4) * sat(v / 5) * g;
     const bank = this.samples;
