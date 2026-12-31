@@ -17,6 +17,7 @@ function span(world,l,r){
     const e=j*3.23;
     g.strip(l,r,[[e,.13],[e,1.092]],GREEN,K.guard);
     b.pipe(l,r,e,1.11,.036,BRUSH,K.trim,9);
+    b.strip(l,r,[[e-j*.009,1.028],[e-j*.009,1.078]],GREEN,K.direction);
     b.pipe(l,r,e,.119,.024,METAL,K.trim,6);
     b.strip(l,r,[[j*2.77,.003],[j*2.821,.003]],COPPER,K.trim);
     b.strip(l,r,[[j*3.06,.106],[j*3.15,.106]],GREEN,K.direction);

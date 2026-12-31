@@ -95,7 +95,9 @@ export class SkyWorld {
       const q = this.near(x,z), side = Math.sign(q.lat) || 1;
       return { x:-q.dz*side, z:q.dx*side, gap:WAY_W-Math.abs(q.lat) };
     }
-    if (this.zone !== 'isle') return null;
+    return this.zone === 'isle' ? this.islandEdge(x,z) : null;
+  }
+  islandEdge(x,z) {
     const r = this.isleR(x,z);
     if (r < .94) return null;
     const dx = this.isleR(x+.5,z)-this.isleR(x-.5,z);

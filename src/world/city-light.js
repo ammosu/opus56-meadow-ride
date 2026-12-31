@@ -363,6 +363,8 @@ export function cityMat(u, glass = false) {
           float trail=mix(back*.84,bell,smoothstep(-1.,1.,x));
           float beat=pow(.5+.5*cos(4.5*(dt-x/7.37)),3.);
           float arrow=1.-smoothstep(.075,.178,h);
+          // 扶手燈槽常亮，按鈴時仍由原本的琥珀色光波指路。
+          if(h>.9) C=mix(C,vec3(.32,.83,.79),.68*(1.-smoothstep(14.,53.,d)));
           C=mix(C,amber*(.713+1.66*arrow+beat*4.34),trail*.94);
         }
         if(k==21.){

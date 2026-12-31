@@ -11,7 +11,87 @@ export function buildStream(W, u) {
   const p = [], uv = [], ln = [], nn = [], tt = [], ix = [], M = PROF.length; for (let i = 0, r = 0; i <= W.len; i += 2, r++) { const { o, T, R, N } = frame(W, i), lane = W.lane(i), lateral = Math.cos(W.bankAt(i)); for (const v of PROF) { const x = v * HW * (1 - .10 * Math.max(0, Math.abs(v) - 1)), y = lift(v); p.push(o.x + R.x * x + N.x * y, o.y + R.y * x + N.y * y, o.z + R.z * x + N.z * y); uv.push(i, v); ln.push(lane, lateral); nn.push(N.x, N.y, N.z); tt.push(T.x, T.y, T.z); } if (r) for (let j = 0; j < M - 1; j++) { const k = r * M + j; ix.push(k - M, k - M + 1, k, k - M + 1, k + 1, k); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aL', new THREE.Float32BufferAttribute(ln, 2)); g.setAttribute('aN', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 3)); g.setIndex(ix);
   const mt = worldMat({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { ...u, uExposure: U.uExposure }, vs: flowVS, fs: flowFS });
-  const m = new THREE.Mesh(g, mt); m.frustumCulled = false; m.renderOrder = 956; return m;
+  const m = new THREE.Mesh(g, mt); m.frustumCulled = false; m.renderOrder = 956;
+  m.add(edgeLights(W,u));
+  return m;
+}
+
+// 兩側的細光索與島緣共用一次繪製。跟著水膜側傾，島上則沿草坡起伏。
+function edgeLights(W,u) {
+  const pos=[], coords=[], indices=[];
+  function strand(count, island, point) {
+    const start=coords.length;
+    let prev, along=0;
+    for (let i=0;i<=count;i++) {
+      const {base,up,s}=point(i);
+      if (prev) along+=base.distanceTo(prev);
+      const k=pos.length/3;
+      for (const h of [0,1]) {
+        const p=base.clone().addScaledVector(up,h);
+        pos.push(p.x,p.y,p.z);
+        coords.push(s ?? along,h,+island);
+      }
+      if (i) indices.push(k-2,k-1,k,k,k-1,k+1);
+      prev=base;
+    }
+    // 島緣是一整圈，讓接縫兩側的起伏和亮度連續。
+    if (island) {
+      const period=TAU/.49, scale=Math.round(along/period)*period/along;
+      for (let i=start;i<coords.length;i+=3) coords[i]*=scale;
+    }
+  }
+  for (const side of [-1,1]) strand(Math.ceil(W.len/2),false,i=>{
+    const s=Math.min(i*2,W.len), {o,R,N}=frame(W,s);
+    return {base:o.addScaledVector(R,side*3.54),up:N,s};
+  });
+  const count=1536;
+  strand(count,true,i=>{
+    const [rx,rz]=W.rim(TAU*i/count,.977);
+    const edge=W.islandEdge(rx,rz), offset=edge.gap-1.85;
+    const x=rx+offset*edge.x,z=rz+offset*edge.z;
+    // 崖壁從草坡急降，取內側草坡高度，避免光線藏在坡底。
+    const ground=W.isleH(x,z), lip=W.isleH(x-2.25*edge.x,z-2.25*edge.z);
+    return {base:V(x,Math.max(ground,lip)+.18,z),up:V(0,1,0)};
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('aEdge',new THREE.Float32BufferAttribute(coords,3));
+  geo.setIndex(indices);
+  const mat=worldMat({
+    transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide,
+    uniforms:{...u,uExposure:U.uExposure},
+    vs:`in vec3 aEdge;
+      out vec3 vW,vEdge;
+      void main(){
+        vW=position; vEdge=aEdge;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
+    fs:`in vec3 vW,vEdge;
+      uniform sampler2D tZb;
+      uniform float uExposure,uRev,uLen,uStill;
+      void main(){
+        ${ZCUT}
+        float s=vEdge.x,h=vEdge.y,island=vEdge.z;
+        float d=distance(uCam,vW);
+        float fade=1.-smoothstep(38.,98.,d);
+        if(island<.5) fade*=smoothstep(0.,5.,uRev*uLen*1.04-s)*(1.-smoothstep(uLen-15.,uLen,s));
+        float wave=cos(s*.49);
+        float y=h-(.63+.047*wave);
+        float w=max(.026,.68*fwidth(y));
+        float thread=exp(-y*y/(w*w))*.026/w;
+        float halo=exp(-y*y*65.);
+        float post=exp(-220.*(1.-wave))*(1.-smoothstep(.62,.73,h))*smoothstep(0.,.11,h);
+        float gleam=.5+.5*cos(.49*s-uTime*.68*(1.-uStill));
+        float alpha=fade*(.88*thread+.26*halo+.46*post);
+        if(alpha<.003) discard;
+        vec3 col=mix(vec3(.045,.28,.32),vec3(.67,1.32,1.28),min(1.,thread*1.42+.22*post));
+        col*=(.88+.18*gleam)/max(.01,uExposure);
+        oC=vec4(aerial(col,vW),min(.94,alpha));
+      }`
+  });
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.renderOrder=957;
+  return mesh;
 }
 // 導流環：一百多公尺一個，浮在光帶外圍把流束約束住；車穿過去會亮、會被推一把
 export function buildHoops(W) {
