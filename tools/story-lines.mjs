@@ -1,6 +1,6 @@
 // 獨立驗證遊戲執行時的對白和接續。原始劇本逐字比對仍由 words.mjs 負責。
 import assert from 'node:assert/strict';
-import { opening,leaving,meeting,home,atTime,orderWords } from '../src/game/words.js';
+import { fullOpening as opening,leaving,meeting,home,atTime,orderWords } from '../src/game/words.js';
 import { Delivery,TRIPS,qualifies } from '../src/game/delivery.js';
 
 const seen=new Set();
@@ -12,7 +12,9 @@ for(const lines of scripts){
     assert(lines[i+1][0]-t>(text==='那你背啊。'?1.99:2.2),text);
     if(!seen.has(name))assert(role,'首次登場缺少稱號 '+name);
     seen.add(name);
-    if(lines!==meeting)assert(!lines[i].join('').includes('天上人'));
+    // 主角在開場問的這兩句是劇本指定，其餘見面前一律不提。
+    const asked=lines===opening&&name==='主角'&&['自從那些天上人來了以後，','今天這張單子又是天上人要的嗎？'].includes(text);
+    if(lines!==meeting&&!asked)assert(!lines[i].join('').includes('天上人'));
     assert.equal(atTime(lines,t+.2)[2],text);
   }
 }

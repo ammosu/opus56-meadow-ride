@@ -6,7 +6,8 @@ import { listenForBell } from '../world/herds.js';
 import { Tips } from '../world/tips.js';
 import { Village } from '../world/village.js';
 import { RELEASE } from './city-ride.js';
-import { INTRO, opening, meeting, home, atTime, orderWords, cliff } from './words.js';
+import { IntroAside } from './intro-aside.js';
+import { INTRO, ASIDE_BACK, opening, aside, meeting, home, atTime, orderWords, cliff } from './words.js';
 const KP = 'ride.paths', KS = 'ride.story';
 export class Story {
   constructor(g) {
@@ -28,17 +29,28 @@ export class Story {
     if (!this.on || d.opened || d.n || d.st !== 'order') return false;
     this.village ??= new Village(g);
     g.state = 'scene'; this.sc = { kind: 'opening', t: 0 };
+    this.aside?.stop(); this.aside = new IntroAside(g);
     g.blend = null; g.input.pressed.clear(); g.ui.slip(null); g.ui.speak(); g.rig.setFirst(false);
     return true;
   }
   intro(dt) {
-    const g = this.g, s = this.sc, t = s.t += dt;
+    const g = this.g, s = this.sc, far = this.aside;
+    if (!far.on) s.t += dt;
+    if (!s.skip && far.step(s, dt)) {
+      far.camera(dt); g.ui.intro(s.t, g.input.device);
+      g.ui.speak(atTime(aside, far.t));
+      g.input.pressed.clear();
+      return;
+    }
+    const t = s.t;
+    if (far.done) g.fade = smooth(0, .24, t - ASIDE_BACK);
     this.village.camera(t); g.ui.intro(t, g.input.device);
     if (t>=.35 && !s.buckle) { s.buckle=true; g.sound.event({type:'buckle'}); }
     if (t>=9.8 && !s.tight) { s.tight=true; g.sound.event({type:'buckle'}); }
     g.ui.speak(atTime(opening, t));
     g.input.pressed.clear();
     if (t < INTRO && !s.skip) return;
+    far.stop(); g.fade = 1;
     g.ui.intro(-1); g.ui.speak(); this.sc = null; this.dl.opened = true;
     if (g.input.device === 'touch') g.input.letGo();
     g.state = 'ride'; this.stand(); this.show(); this.save();
@@ -57,6 +69,7 @@ export class Story {
   }
   clean() {
     const g = this.g;
+    this.aside?.stop();
     this.lakeGuide.reset(); this.heardReply = false; this.lines = null; this.fly?.o?.removeFromParent(); this.fly = null; this.answer = 0;
     g.ui.speak(); g.ui.action(); g.ui.intro(-1); g.rig.root.visible = true;
     if (this.village) { this.village.root.visible = false; this.village.work(0,false); this.village.rain(null,0); }
@@ -136,7 +149,7 @@ export class Story {
     U.uDew.value = on ? extra : 0; U.uLu.value = on ? (this.lu < .42 ? 2.2 : 1) * (this.lu - .42) + extra * .32 : 0; if (!this.sc && U.uRn.value) U.uRn.value = now && !dt ? U.uRn.value : Math.max(0, U.uRn.value - dt / 45); /* 出發時草還是濕的，慢慢才乾 */
     /* 踩出來的路：變了就只送那一小塊到顯示卡，順便重做粗的層級 */ if (w.full) { this.tex.needsUpdate = true; w.full = false; w.box = null; } else if (w.box && (this.upT -= dt) < 0) { this.upT = .12; const b = w.box; w.box = null; g.P.r.copyTextureToTexture(this.src, this.tex, new THREE.Box2(new THREE.Vector2(b[0], b[1]), new THREE.Vector2(b[2] + 1, b[3] + 1)), new THREE.Vector2(b[0], b[1])); }
     if (this.village) this.village.root.visible = on && g.W3.zone === 'ground' && g.state !== 'title' && Math.hypot(g.phys.x - SUMMIT.x, g.phys.z - SUMMIT.z) < 180;
-    if (this.village) this.village.work(this.sc?.kind === 'opening' ? this.sc.t : g.time, this.sc?.kind === 'opening', this.sc?.insert);
+    if (this.village) this.village.work(this.sc?.kind === 'opening' ? this.sc.t + Math.max(0, this.aside.t) : g.time, this.sc?.kind === 'opening', this.sc?.insert);
     this.village?.rain(this.sc,this.world.uR.value);
     // 綁在車上的貨
     const C = this.cargo, held = on && !g.jn.city.received && g.jn.city.meet < RELEASE && (d.st === 'order' || d.st === 'ride'), k = d.trip.good; C.root.visible = on; for (const n in C.M) C.M[n].g.visible = held && (n === k || n === 'more' && !!d.more || n === 'felt' && !!d.felt || n === k + 'S' && d.dmg <= .30 || n === k + 'X' && d.dmg > .30); if (held) { C.M.more.g.position.y = k === 'earth' ? .10 : -.17; C.M.more.g.position.z = k === 'earth' ? 0 : -.139; C.M.bell.g.position.z = d.more ? .082 : 0; C.load.rotation.set(0, d.sh.r * .8, clamp((g.phys.sw || 0) * lerp(.35, 1.5, sat(d.good.m / 48)) - d.sh.r * .35 + (d.str || 0) * d.ties * .16 * Math.sign(g.phys.lean || 0), -.36, .36)); C.M.felt.g.visible = !!d.felt; const y0 = this.ly ??= C.load.position.y, j = g.phys.crash ? 0 : d.ties * sat((d.rat - .45) / .6), T = d.t * 60; /* 快要受傷前，貨先在架上抖；落地時彈一下 */ C.load.position.y = y0 + Math.min(.06, d.ky) + j * .006 * Math.abs(Math.sin(T * .71)); C.load.position.x = d.sh.x + j * .004 * Math.sin(T * .53); C.load.rotation.x = -Math.min(.10, d.ky * 1.8) + j * .012 * Math.sin(T * .47); }

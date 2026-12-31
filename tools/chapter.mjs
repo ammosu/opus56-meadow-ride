@@ -1,6 +1,7 @@
 // 在同一個無頭瀏覽器穿過標題、開場和存檔邊界。城裡按一次重新整理，另含交貨與升降途中。
 import assert from 'node:assert/strict';
 import { open } from './lib.mjs';
+import { ASIDE_AT,ASIDE_BACK,ASIDE_END } from '../src/game/words.js';
 const { b,p,errs } = await open('?manual=1&mode=story&keep=1&q=mid',1136,640);
 const ready=async () => p.waitForFunction(() => !!window.__game?.ready);
 const begin=async () => p.evaluate(()=>__game.game.begin());
@@ -14,10 +15,11 @@ try {
   await begin(); await run(6); const a=await state();
   assert.equal(a.scene,'opening');
   assert.deepEqual(a.caption,['老闆','順風行掌櫃','老規矩。到了山下，貨往石桌上一擱……',true]);
-  await run(20.72);const o=await state();assert(o.st==='order'&&o.said===1);
+  // 岔出去看巨像和石桌多 12.6 秒，見 words.js 的 ASIDE_*。
+  await run(20.72+ASIDE_AT-ASIDE_BACK+ASIDE_END);const o=await state();assert(o.st==='order'&&o.said===1);
   assert.deepEqual(o.caption,['阿桂嬸','隔壁種菜的','今天送什麼？',true]);
   await p.reload();await ready();await begin();await run(.68);
-  const r=await state();console.log('完整開場 26 秒 → 訂單 → 重開讀到第',r.said,'句',r.text);assert.equal(r.said,2);assert.notEqual(r.text,o.text);
+  const r=await state();console.log('完整開場 38.6 秒 → 訂單 → 重開讀到第',r.said,'句',r.text);assert.equal(r.said,2);assert.notEqual(r.text,o.text);
   assert.deepEqual(r.caption,['主角','','種子。妳要種喔？',true]);
   await p.keyboard.down('w');await run(.0333);await p.keyboard.up('w');assert.equal((await state()).st,'ride');
   let kept=0;

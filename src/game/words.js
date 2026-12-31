@@ -5,9 +5,27 @@ export const opening = [
   [6.5,"主角","人退到白線外。老闆，我都會背了。","地上人・送貨員"],
   [10,"老闆","那你背啊。"],
   [12,"主角","車不裝引擎，貨不夾紙條，客人名字不能講。"],
-  [17,"主角","欸，那你倒是告訴我，他叫什麼？"],
-  [20.6,"老闆","我也不知道啊。我只認得他的單子。"],
-  [24.8]
+  [17,"主角","還要我們騎沒裝引擎的車送那麼遠？"],
+  [20.4,"老闆","我只見過單子，沒見過下單的人。"],
+  [23.3,"老闆","再問下去，種子都要發芽了。"],
+  [25.7]
+];
+// 主角問話時岔出去看湖和谷底，用自己的時間。山頂停在 ASIDE_AT，看完從 ASIDE_BACK 接下一句。
+export const ASIDE_AT = 15.4, ASIDE_BACK = 17, LIFT = 2.5, VALLEY = 8.8, ASIDE_END = 14.2;
+export const aside = [
+  [0,"主角","自從那些天上人來了以後，"],
+  [LIFT,"主角","那些巨像就一直待在下面嗎？"],
+  [5.6,"老闆","我小時候，還以為那幾座是山呢。"],
+  [VALLEY,"主角","今天這張單子又是天上人要的嗎？"],
+  [11.6,"主角","他們幹嘛不自己來買，"],
+  [ASIDE_END]
+];
+// 玩家實際聽到的順序與秒數。
+export const OPENING_SECONDS = INTRO + ASIDE_AT - ASIDE_BACK + ASIDE_END;
+export const fullOpening = [
+  ...opening.filter(q => q[0] < ASIDE_AT),
+  ...aside.slice(0,-1).map(([t,...q]) => [t + ASIDE_AT,...q]),
+  ...opening.filter(q => q[0] >= ASIDE_BACK).map(([t,...q]) => [t - ASIDE_BACK + ASIDE_AT + ASIDE_END,...q])
 ];
 export const leaving = [
   [

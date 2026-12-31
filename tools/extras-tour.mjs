@@ -1,5 +1,6 @@
 // PORT=5308 xvfb-run -a node tools/extras-tour.mjs before key,touch,pad 5
 // 實際操作→收據→下一趟→章末→重開再出門。可指定只跑前 1～4 趟，或用 before 置換成其他輸出名稱。
+import { OPENING_SECONDS } from '../src/game/words.js';
 import { open } from './lib.mjs';
 import { controller, deliver } from './extras-input.mjs';
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ async function run(device) {
     };
     await c.shot('title');
     await c.start();
-    if(device==='key')await c.tick(26*60);else await c.skip();
+    if(device==='key')await c.tick(Math.ceil(OPENING_SECONDS*60));else await c.skip();
     for(let n=0;n<+count;n++){
       const sn=String(n+1);
       await c.tick(60);
