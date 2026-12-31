@@ -12,6 +12,7 @@ export const GEARS = [51, 45, 39, 33, 28, 24, 21, 18, 16, 14, 12, 10], RING = 32
 export class BikePhysics {
   constructor(t) { this.upgrades = 0; this.t = t; this.ev = []; this.cv = {}; this.n = { x: 0, y: 1, z: 0 }; this.reset(0, 0, 0); }
   reset(x, z, yaw = 0, v = 0) {
+    this.pressure = 0;
     Object.assign(this, { x, z, yaw, vx: Math.sin(yaw) * v, vz: -Math.cos(yaw) * v, vy: 0, pitchV: 0, lean: 0, leanV: 0, yawV: 0, steer: 0, steerIn: 0, cF: .03, cR: .03, cFv: 0, cRv: 0, crank: this.crank ?? .4, cad: 0, gear: 3, shiftT: 0, wheelF: 0, wheelR: 0, onF: true, onR: true, air: 0, ground: 1, hopHold: 0, hopBuf: 0, coyote: .1, stand: 0, crash: 0, crashT: 0, slip: 0, spin: 0, whip: 0, tuck: 0, power: 0, speed: v, vf: v, vl: 0, acc: 0, slope: 0, surf: 'grass', grass: .5, depth: 0, airT: 0, boost: 0, skid: 0, foot: v < .5 ? 1 : 0, nF: 400, nR: 400, dist: 0, peak: 0, flip: 0, pathK: 0, back: 0, landT: 1, steerS: 0, toLand: 9, push: 0, tl: 0, spinD: 0, spinN: 0, wash: 0, carve: 0, rag: null, resume: null, rs0: null, hopV: 0, use: 0, sw: 0, swV: 0 });
     const a = this.t.height(x + Math.sin(yaw) * HALF, z - Math.cos(yaw) * HALF), b = this.t.height(x - Math.sin(yaw) * HALF, z + Math.cos(yaw) * HALF); this.pitch = Math.atan2(a - b, WB); this.y = (a + b) / 2 + WR + HC * Math.cos(this.pitch) - .0; this.safe = { x, z, yaw };
   }
@@ -19,7 +20,10 @@ export class BikePhysics {
   emit(type, o = {}) { this.ev.push({ type, ...o }); }
   // input: {pedal 0..1, brake 0..1, rear 0..1, steer -1..1, sprint, hop(按住), pitch -1..1}
   step(input) {
-    const L = this.load, MR = 1 + (L ? L.m / MASS : 0), M = MASS * MR, dt = DT, t = this.t; /* 載貨：總重變大，煞車與腳力不變，所以難煞、難加速、下坡更快 */ if (this.crash) return this.stepCrash(input);
+    const L = this.load, MR = 1 + (L ? L.m / MASS : 0), M = MASS * MR, dt = DT, t = this.t;
+    if (this.crash) return this.stepCrash(input);
+    const delivery = L && this.hard && !this.gv && (t.zone == null || t.zone === 'ground');
+    const payload = delivery ? sat(L.m / 72) : 0;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), hx = sy, hz = -cy, rx = cy, rz = sy, sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
     const Fx = hx * cp, Fy = sp, Fz = hz * cp, Ux = -hx * sp, Uy = cp, Uz = -hz * sp;
     // 地表
@@ -40,29 +44,69 @@ export class BikePhysics {
     const fdn = hx * n.x + hz * n.z; let tx = hx - n.x * fdn, ty = -n.y * fdn, tz = hz - n.z * fdn; const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl; if (!on) { tx = Fx; ty = Fy; tz = Fz; }
     const vf = this.vx * tx + this.vy * ty + this.vz * tz, vl = this.vx * rx + this.vz * rz, sv = Math.hypot(this.vx, this.vy, this.vz); this.vf = vf; this.vl = vl; this.speed = sv; this.slope = ty; const gs = gv ? -(gv.x * tx + gv.y * ty + gv.z * tz) / G : ty; /* 感受到的坡度：在重力流裡，再陡也是平的 */
     /* 停住後再按一次煞車：單腳撐地往後退 */ this.inp = input; if (input.back) { if (!this._bk && on && Math.abs(vf) < .35) this.back = 1; } else this.back = 0; this._bk = !!input.back; const back = this.back && on; const bf = back ? 0 : Math.max(input.brake, 0), br = back ? 0 : Math.max(input.brake, input.rear || 0); const pedalling = input.pedal > .02 && !back && br < .05 && !(!on && this.air > .15) && Math.abs(vl) < 3;
+    // 只在送貨下山時漸進夾緊雙煞，放開立即還給轉向。單獨拉後煞仍能鎖輪。
+    const combined = delivery && bf > 0;
+    this.pressure = combined ? damp(this.pressure, bf, 24, dt) : 0;
     // 變速：維持迴轉速 78 上下
     const wrpm = Math.max(0, vf) / (2 * Math.PI * WR) * 60; this.shiftT -= dt; const want = input.sprint ? 98 : lerp(74, 84, sat(vf / 8)); const ratio = RING / GEARS[this.gear], cadW = wrpm / ratio; if (pedalling && this.shiftT <= 0) { const up = cadW > want + 13 && this.gear < GEARS.length - 1, dn = cadW < want - 16 && this.gear > 0; if (up || dn) { /* 差很多時一次跳幾檔、只響一聲：煞車再加速時一檔一檔跳，整路都是喀喀聲 */ let n = 0; const w1 = wrpm * (1 + clamp(this.acc || 0, 0, 5) / Math.max(vf, 2)); /* 照一秒後的速度挑檔位 */ do { this.gear += up ? 1 : -1; n++; } while (n < 6 && (up ? this.gear < GEARS.length - 1 && w1 * GEARS[this.gear] / RING > want + 3 : this.gear > 0 && wrpm * GEARS[this.gear] / RING < want - 5)); this.shiftT = .45; this.emit('shift'); } }
     const cadT = pedalling ? Math.max(cadW, 34 * input.pedal) : 0; this.cad = damp(this.cad, cadT, pedalling ? 9 : 14, dt); this.crank += this.cad / 60 * Math.PI * 2 * dt;
     let fx = 0; if (on) {
-      const climb = sat(gs / .16); let P = pedalling ? input.pedal * (input.sprint ? 660 : 318) * (1 + .20 * (this.flow || 0)) * (1 + 1.12 * climb) : 0; P *= (1 + .16 * Math.cos(this.crank * 2)) * (1 + lerp(1.05 * (1 - smooth(2.4, 6.2, vf)), .28 * (1 - smooth(1.2, 4.5, vf)), climb)); /* 起步到巡航踩得重，平地 3 秒多就到 20 km/h；陡坡不加這麼多 */ this.power = P; fx += Math.min(P / Math.max(vf, 1.1), 330 + 170 * climb, mu * Math.max(NR, 300) * 1.1); /* 陡坡踩不動時，腳點地補著往上推，不會停在半山腰 */ this.push = pedalling && gs > .16 ? sat((gs - .16) / .12) * sat((2.1 - vf) / .9) : 0; if (this.push) fx += this.push * clamp((1.9 - vf) * M * 5, 0, 120 + M * G * gs * .7) * sat(input.pedal);
+      // 補足載貨後的巡航腳力，高速順坡時逐漸退回原本的出力。
+      const watts = delivery ? 318 + (110 + 145 * payload) * smooth(2, 5, vf) * (1 - smooth(9, 14, vf)) : 318;
+      const climb = sat(gs / .16); let P = pedalling ? input.pedal * (input.sprint ? 660 : watts) * (1 + .20 * (this.flow || 0)) * (1 + 1.12 * climb) : 0; P *= (1 + .16 * Math.cos(this.crank * 2)) * (1 + lerp(1.05 * (1 - smooth(2.4, 6.2, vf)), .28 * (1 - smooth(1.2, 4.5, vf)), climb)); /* 起步到巡航踩得重，平地 3 秒多就到 20 km/h；陡坡不加這麼多 */ this.power = P; fx += Math.min(P / Math.max(vf, 1.1), 330 + 170 * climb, mu * Math.max(NR, 300) * 1.1); /* 陡坡踩不動時，腳點地補著往上推，不會停在半山腰 */ this.push = pedalling && gs > .16 ? sat((gs - .16) / .12) * sat((2.1 - vf) / .9) : 0; if (this.push) fx += this.push * clamp((1.9 - vf) * M * 5, 0, 120 + M * G * gs * .7) * sat(input.pedal);
       const dirv = Math.sign(vf) * sat(Math.abs(vf) * 4); fx -= crr * (1 - .20 * (this.flow || 0)) * N * dirv * (1 + (Math.max(0, Math.abs(vf) - 14) / 4.2) ** 2 * lerp(1, .55, path)); /* 草皮高速時很吃力，陡坡也不會無止境加速 */ if (vf < -.25 && !back) fx += Math.min(-vf * M * 5 + M * G * Math.max(0, gs), mu * N * .85); /* 往後溜：腳踩地撐住，不會倒退衝下山 */ if (depth > .01) fx -= dirv * (depth * 210 + depth * vf * vf * 26);
-      const Fb = bf * 390 + br * (bf > 0 ? 300 : lerp(300, 225, this.skid)); /* 只鎖後輪：拖著滑，速度留得住才甩得出尾巴 */ const lim = mu * (NF * (bf > 0 ? 1 : 0) + NR); this.skid = damp(this.skid, br > .6 && Math.abs(vf) > 1.6 ? bf <= 0 ? 1 : (this.hard ? .16 : .45) * sat((vf - 3) / 3) : 0, 10, dt); /* 前後一起煞只會輕輕打滑，只煞後輪才鎖死 */ let b = Math.min(Fb, lim * .9); this.use = damp(this.use || 0, on && Math.abs(vf) > 2 ? b / Math.max(lim, 200) * (bf > 0 ? 1 : .45) : 0, 14, dt); /* 只用後煞車時，前輪還有抓地力可以轉 */ /* 煞車用掉多少抓地力 */ if (this.upgrades && bf > 0) b *= 1.095; /* 新煞車皮：兩輪一起煞，距離短約 8%，不動甩尾 */ if (Math.abs(vf) < .25) b = Math.min(b, Math.abs(vf) * M / dt * .2); fx -= b * dirv; if (back) fx += clamp((-1.15 - vf) * M * 5, -420, 420) + M * G * gs; else if (Math.abs(vf) < .7 && !pedalling && Math.abs(gs) < .5) { const hold = -M * G * -gs; fx += clamp(hold, -900, 900) * .98 - vf * M * 6; } // 停下時單腳撐住，不會溜坡
-      ax += fx * tx / M; ay += fx * ty / M; az += fx * tz / M; tq += fx < 0 ? Math.max(fx, -700) * .52 : Math.min(fx, 300) * .24; /* 煞車點頭、起步抬頭 */
+      if (combined) {
+        // 煞力隨車重補償，重載仍須提早煞。碎石、濕草保留較長煞距。
+        const pressure = this.pressure;
+        const grip = Math.max(mu, .54, -gs + .18) * N;
+        const decel = lerp(6.6, 9.3 - 1.1 * payload, smooth(1, 6, Math.abs(vf)));
+        const force = Math.min(M * decel, grip * .99) * pressure * (this.upgrades ? 1.095 : 1);
+        // 低速時以單腳輔助駐坡，最多消掉本步的沿坡動量，避免在零速附近正反跳動。
+        const stop = M * (G * gs - vf / dt);
+        const support = (1 - smooth(.15, .85, Math.abs(vf))) * sat(bf * 4);
+        const limit = Math.max(force, M * G * support);
+        fx += clamp(stop - fx, -limit, limit);
+        this.skid = damp(this.skid, 0, 18, dt);
+        this.use = damp(this.use, .69 * pressure * smooth(.5, 3, Math.abs(vf)), 14, dt);
+      } else {
+        const Fb = bf * 390 + br * (bf > 0 ? 300 : lerp(300, 225, this.skid)); /* 只鎖後輪：拖著滑，速度留得住才甩得出尾巴 */ const lim = mu * (NF * (bf > 0 ? 1 : 0) + NR); this.skid = damp(this.skid, br > .6 && Math.abs(vf) > 1.6 ? bf <= 0 ? 1 : (this.hard ? .16 : .45) * sat((vf - 3) / 3) : 0, 10, dt); /* 前後一起煞只會輕輕打滑，只煞後輪才鎖死 */ let b = Math.min(Fb, lim * .9); this.use = damp(this.use || 0, on && Math.abs(vf) > 2 ? b / Math.max(lim, 200) * (bf > 0 ? 1 : .45) : 0, 14, dt); /* 只用後煞車時，前輪還有抓地力可以轉 */ /* 煞車用掉多少抓地力 */ if (this.upgrades && bf > 0) b *= 1.095; /* 新煞車皮：兩輪一起煞，距離短約 8%，不動甩尾 */ if (Math.abs(vf) < .25) b = Math.min(b, Math.abs(vf) * M / dt * .2); fx -= b * dirv; if (back) fx += clamp((-1.15 - vf) * M * 5, -420, 420) + M * G * gs; else if (Math.abs(vf) < .7 && !pedalling && Math.abs(gs) < .5) { const hold = -M * G * -gs; fx += clamp(hold, -900, 900) * .98 - vf * M * 6; } // 停下時單腳撐住，不會溜坡
+      }
+      ax += fx * tx / M; ay += fx * ty / M; az += fx * tz / M;
+      // 雙煞時騎手重心後移，限制點頭力矩。
+      if (fx < 0) tq += combined ? Math.max(fx, -M * 8) * .32 : Math.max(fx, -700) * .52;
+      else tq += Math.min(fx, 300) * .24;
     } else { this.power = 0; this.skid = 0; }
     const cda = lerp(.62, .43, Math.max(this.tuck, 0)); const drag = .5 * 1.2 * cda * sv / M * (1 + (Math.max(0, sv - 18) / 5) ** 2); ax -= drag * this.vx; ay -= drag * this.vy * .3; az -= drag * this.vz;
     if (this.boost > 0) { const b = Math.min(this.boost, 5 * dt); this.boost -= b; this.vx += tx * b; this.vy += ty * b; this.vz += tz * b; }
     // 側傾 → 轉向
-    const s = clamp(input.steer, -1, 1); this.steerIn = damp(this.steerIn, s, Math.abs(s) > Math.abs(this.steerIn) ? 14 : 16, dt); const V = Math.max(Math.abs(vf), .01); /* 抓地力只有一份：邊煞邊轉，轉得就少，彎會變大。進彎前先煞好才切得進去 */ const low = (1 + .09 * (this.hopHold || 0)) * (1 - (L ? .13 * L.sway * sat(L.m / 48) : 0)); /* 蹲低：重心放低，彎更穩 */ const lm = Math.atan(mu * low * .70 * Math.sqrt(1 - .72 * Math.min(1, this.use || 0) ** 2)) * smooth(.6, 4.2, V) * lerp(1, .82, smooth(10, 19, V)); if (!on) { const h = this.y - t.height(this.x, this.z) - WR - HC; this.toLand = this.vy < 0 ? h / Math.max(.3, -this.vy) : 9; } else this.toLand = 9; const prep = 1 - smooth(.10, .34, this.toLand); /* 快著地了：把車擺正 */ const lt = this.steerIn * lm * (on ? 1 : lerp(.75, .35, prep)); const w = lerp(7.6, 10.4, sat(V / 8)) / Math.sqrt(MR); if (L) { /* 貨會晃：跟著側傾來回擺，再把車帶歪一點 */ this.swV += (-26 * this.sw - 2.0 * this.swV - 5.5 * this.leanV * (this.upgrades >= 2 ? .88 : 1)) * dt; this.sw += this.swV * dt; } else this.sw = this.swV = 0; this.leanV += (w * w * (lt + (L ? L.sway * .55 * this.sw * sat(V / 4) : 0) - this.lean) - 2 * .92 * w * this.leanV) * dt; this.lean += this.leanV * dt;
+    const s = clamp(input.steer, -1, 1); this.steerIn = damp(this.steerIn, s, Math.abs(s) > Math.abs(this.steerIn) ? 14 : 16, dt); const V = Math.max(Math.abs(vf), .01); /* 抓地力只有一份：邊煞邊轉，轉得就少，彎會變大。進彎前先煞好才切得進去 */ const low = (1 + .09 * (this.hopHold || 0)) * (1 - (L ? .13 * L.sway * sat(L.m / 48) : 0)); /* 蹲低：重心放低，彎更穩 */ const lm = Math.atan(mu * low * .70 * Math.sqrt(1 - .72 * Math.min(1, this.use || 0) ** 2)) * smooth(.6, 4.2, V) * lerp(1, .82, smooth(10, 19, V)); if (!on) { const h = this.y - t.height(this.x, this.z) - WR - HC; this.toLand = this.vy < 0 ? h / Math.max(.3, -this.vy) : 9; } else this.toLand = 9; const prep = 1 - smooth(.10, .34, this.toLand); /* 快著地了：把車擺正 */ const lt = this.steerIn * lm * (on ? 1 : lerp(.75, .35, prep)); const w = lerp(7.6, 10.4, sat(V / 8)) / Math.sqrt(delivery ? 1 + (.4 + .35 * payload) * (MR - 1) : MR);
+    if (L) { // 貨會晃，隨側傾來回擺
+      this.swV += (-26 * this.sw - (delivery ? 4.5 : 2.0) * this.swV - 5.5 * this.leanV * (this.upgrades >= 2 ? .88 : 1)) * dt; this.sw += this.swV * dt;
+    } else this.sw = this.swV = 0;
+    this.leanV += (w * w * (lt + (L ? L.sway * (delivery ? .36 : .55) * this.sw * sat(V / 4) : 0) - this.lean) - 2 * .92 * w * this.leanV) * dt; this.lean += this.leanV * dt;
     // 低速時路面已經限制傾角和轉彎半徑，不再因按滿方向鍵而持續累積失控。
     // 重煞仍會提早用完抓地力，短按修線則有時間放開救回。
     const cornerRisk = smooth(9.6, 13.5, V);
-    const brakingRisk = smooth(.45, .85, this.use) * smooth(6, 10, V);
-    { const ask = G * Math.tan(Math.abs(this.steerIn) * Math.atan(.86 * .70)), can = G * mu * low * .70 * Math.sqrt(1 - .72 * Math.min(1, this.use || 0) ** 2), ov = on && this.hard && this.skid < .8 && !gv ? clamp(ask / Math.max(can, .5) - 1.24, 0, 1.2) * Math.max(cornerRisk, brakingRisk) : 0; this.wash = clamp((this.wash || 0) + (ov > 0 ? ov * 1.65 : -3.6) * dt, 0, 1.05); this.ov = ov; if (this.wash > .22) { const o = -Math.sign(this.steerIn) * this.wash * 2.6; ax += rx * o; az += rz * o; if ((this._wd = (this._wd || 0) - dt) < 0) { this._wd = .07; this.emit('slide', { k: this.wash }); } } if (this.wash >= 1) { this.fall(Math.min(sv, 9), (this.use > .45 ? '邊煞邊轉' : this.loose > .3 ? '碎石上轉太急' : this.wetK > .3 ? '濕草上轉太急' : '轉太急') + '，前輪滑掉', 'side', Math.sign(this.lean || this.steerIn)); return; } }
+    const brakingRisk = smooth(.45, .85, this.use) * (delivery ? smooth(8, 12, V) : smooth(6, 10, V));
+    { const ask = G * Math.tan(Math.abs(this.steerIn) * Math.atan(.86 * .70)), can = G * mu * low * .70 * Math.sqrt(1 - .72 * Math.min(1, this.use || 0) ** 2), ov = on && this.hard && this.skid < .8 && !gv ? clamp(ask / Math.max(can, .5) - 1.24, 0, 1.2) * Math.max(cornerRisk, brakingRisk) : 0; this.wash = clamp((this.wash || 0) + (ov > 0 ? ov * (combined ? .85 : 1.65) : -3.6) * dt, 0, 1.05); this.ov = ov; if (this.wash > .22) { const o = -Math.sign(this.steerIn) * this.wash * 2.6; ax += rx * o; az += rz * o; if ((this._wd = (this._wd || 0) - dt) < 0) { this._wd = .07; this.emit('slide', { k: this.wash }); } } if (this.wash >= 1) { this.fall(Math.min(sv, 9), (this.use > .45 ? '邊煞邊轉' : this.loose > .3 ? '碎石上轉太急' : this.wetK > .3 ? '濕草上轉太急' : '轉太急') + '，前輪滑掉', 'side', Math.sign(this.lean || this.steerIn)); return; } }
     /* 氣勢：順暢過彎、乾淨落地、保持速度會累積；急煞、擦撞、停下來會掉 */
     if (this.hard) { let f = this.flow || 0; const br1 = Math.max(bf, br); if (on && Math.abs(this.lean) > .22 && V > 5.5 && br1 < .15 && this.wash < .2) this.carve += Math.abs(this.yawV) * dt; else if (Math.abs(this.lean) < .13 || br1 > .4) { if (this.carve > .45 && br1 < .4) { f += Math.min(.30, .08 + .15 * this.carve) * (1 - .55 * f); this.emit('carve', { k: this.carve }); } this.carve = 0; } this.bh = br1 > .5 && V > 4 ? (this.bh || 0) + dt : Math.max(0, (this.bh || 0) - 2 * dt); /* 進彎前短短煞一下是對的，不扣；抓著不放才扣 */ f += (V > 7 && br1 < .1 && this.wash < .05 ? .010 : 0) * dt; /* 走在自己騎出來的線上，順著就有氣勢 */ if (on && V > 5 && br1 < .3 && this.wash < .05) f += .055 * smooth(.15, .65, cv.worn || 0) * (1 - f) * dt; f -= (.012 + .014 * f + (br1 > .5 && V > 4 ? .04 + .34 * smooth(.7, 1.4, this.bh) : 0) + (V < 3 ? .16 : 0) + this.wash * 1.2) * dt; this.flow = clamp(f, 0, 1); } else this.flow = 0;
     if (on) {
-      this.landT = Math.min(1, (this.landT ?? 1) + dt); this.steerS = damp(this.steerS || 0, this.steerIn, 8, dt); const slow = this.steerS * (vf < -.1 ? vf : Math.abs(vf)) * Math.tan(.62) / WB, fast = G * Math.tan(this.lean) / Math.max(V, 1.5), k = smooth(2.2, 4.6, V); let r = lerp(slow, fast, k); const drift = this.skid * sat((V - 2.5) / 3); r += this.steerIn * drift * 1.7; if (this.steerIn * vl < 0) r *= lerp(1, 1 - .92 * smooth(.38, .78, Math.atan2(Math.abs(vl), V)), sat(this.skid * 1.5)); /* 尾巴甩到約 35° 就撐住，不會原地打轉 */ this.yawV = damp(this.yawV, r, lerp(5, 20, smooth(0, .30, this.landT)), dt); this.steer = damp(this.steer, lerp(this.steerS * .62, clamp(Math.atan(WB * (this.yawV - this.steerIn * drift * 2.4) / Math.max(V, 1.2)) - this.leanV * .045, -.7, .7), smooth(1, 2.2, V)), 14, dt); /* 停著也能轉把手 */
-      const grip = mu * N * lerp(1, .34, this.skid) / M, need = -vl / .045; const al = clamp(need, -grip, grip); ax += rx * al; az += rz * al; { const sw = smooth(.5, 1.6, Math.abs(vl)) * (1 - .55 * this.skid) * .8 * Math.abs(al * vl) / Math.max(sv, 2); if (vf > .5 && al * vl < 0) { ax += tx * sw; ay += ty * sw; az += tz * sw; } } /* 側滑收回來時速度轉成往前，彎出得去 */ this.slip = damp(this.slip, vl, 20, dt);
+      this.landT = Math.min(1, (this.landT ?? 1) + dt); this.steerS = damp(this.steerS || 0, this.steerIn, 8, dt); const slow = this.steerS * (vf < -.1 ? vf : Math.abs(vf)) * Math.tan(.62) / WB, fast = G * Math.tan(this.lean) / Math.max(V, 1.5), k = smooth(2.2, 4.6, V); let r = lerp(slow, fast, k); const drift = this.skid * sat((V - 2.5) / 3); r += this.steerIn * drift * 1.7;
+      // 雙煞時用車把小幅修線，速度越高，保留的修正角速度越少。
+      if (combined) r += this.steerIn * this.pressure * smooth(3, 6, V) * (1 + .25 * payload) / V;
+      if (this.steerIn * vl < 0) r *= lerp(1, 1 - .92 * smooth(.38, .78, Math.atan2(Math.abs(vl), V)), sat(this.skid * 1.5)); /* 尾巴甩到約 35° 就撐住，不會原地打轉 */ this.yawV = damp(this.yawV, r, lerp(5, 20, smooth(0, .30, this.landT)), dt); this.steer = damp(this.steer, lerp(this.steerS * .62, clamp(Math.atan(WB * (this.yawV - this.steerIn * drift * 2.4) / Math.max(V, 1.2)) - this.leanV * .045, -.7, .7), smooth(1, 2.2, V)), 14, dt); /* 停著也能轉把手 */
+      const grip = mu * N * lerp(1, .34, this.skid) / M, need = -vl / .045; let al = clamp(need, -grip, grip);
+      const walking = delivery && this.push > 0 && sv < 1.8;
+      if (walking) {
+        // 陡坡推車時用腳支撐側向重量，避免往坡下滑回同一塊石頭。
+        al -= (ax * rx + az * rz) * this.push * (1 - smooth(.6, 1.8, sv));
+      }
+      if (combined && sv < .8) {
+        // 橫坡上也要抵消懸吊沿側向的推力。
+        al = lerp(al, -vl / dt - (ax * rx + az * rz), sat(bf * 4) * (1 - smooth(.05, .8, sv)));
+      }
+      ax += rx * al; az += rz * al; { const sw = smooth(.5, 1.6, Math.abs(vl)) * (1 - .55 * this.skid) * .8 * Math.abs(al * vl) / Math.max(sv, 2); if (vf > .5 && al * vl < 0) { ax += tx * sw; ay += ty * sw; az += tz * sw; } } /* 側滑收回來時速度轉成往前，彎出得去 */ this.slip = damp(this.slip, vl, 20, dt);
     } else { // 空中：自動對齊飛行方向；可甩尾或轉體
       const H = this.y - WR - HC, TAU = Math.PI * 2; let T1 = this.tl || .3; for (let i = 0; i < 2; i++) { const g = this.vy > 0 ? 10.6 : 12; T1 = clamp((this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * g * (H - t.height(this.x + this.vx * T1, this.z + this.vz * T1))))) / g, .02, 4); } this.tl = T1; /* 還有多久著地 */
       const left = T1 - .09, asks = input.hop && Math.abs(s) > .3 && this.airT > .06; if (asks && !this.spinD && TAU / left < 8.6 && left > 0) { this.spinD = Math.sign(s); this.spinN = 1; } let rate = 0;

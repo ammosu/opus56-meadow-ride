@@ -9,11 +9,11 @@ export const waitTime = r => r?.early ? 8.2 : 3.3;
 // 交割台：草徑最後一段的右手邊。STOP 是停車的地方，LINE 是放下貨之後要退到的線
 export const PAD = { x: -21.9, z: 422.4, yaw: .71, stop: { x: -24.9, z: 420.2 }, r: 4.6, line: 11 };
 // m 公斤、xm 多載的那一份（一袋泥土）；sway 會不會晃；land 落地多重才會傷（公尺/秒）、kl 每重一公尺/秒傷多少；bump 擦撞；crash 摔一次
-// jar 路面多顛才會傷、kj 每秒傷多少：到六成就開始響，過了才會壞，聽得出來、來得及收
+// jar 顛簸警戒值，kj 每次持續顛簸的基本損傷。六成開始響，超過警戒仍有時間收速。
 export const GOODS = {
   seed: { name: '種子', unit: '三袋', m: 8, sway: .15, land: 6.0, kl: .03, bump: .02, crash: .11, jar: 1.9, kj: .02 },
   glass: { name: '玻璃燈罩', unit: '一箱', m: 11, sway: .25, land: 3.6, kl: .055, bump: .05, crash: .21, jar: .90, kj: .040 },
-  earth: { name: '泥土', unit: '一大袋', m: 48, xm: 24, sway: 1, land: 5.0, kl: .045, bump: .012, crash: .13 },
+  earth: { name: '泥土', unit: '一大袋', m: 48, xm: 24, sway: 1, land: 5.0, kl: .045, bump: .012, crash: .13, jar: 1.65, kj: .03 },
   bell: { name: '車鈴', unit: '一個', m: 1, xm: 24, sway: 0, land: 8.5, kl: .02, bump: .01, crash: .08 },
   box: { name: '空箱', unit: '一個', m: 5, sway: .3, land: 9, kl: .01, bump: .01, crash: .05 }
 };
@@ -44,7 +44,7 @@ export class Delivery {
   get picks() { const o = [0]; if (this.canMore) o.push(1); if (this.canFelt) o.push(2); return o; }
   get pick() { return this.felt ? 2 : this.more ? 1 : 0; }
   setPick(v) { if (this.st !== 'order' || !this.picks.includes(v)) return; this.more = v === 1 ? 1 : 0; this.felt = v === 2 ? 1 : 0; this.apply(); }
-  setup() { this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.acc = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
+  setup() { this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.roughTime = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
   setMore(v) { if (this.canMore) this.setPick(v ? 1 : 0); }
   apply() { const g = this.good, on = this.st === 'order' || this.st === 'ride'; this.p.upgrades = this.upgrades; this.p.load = on ? { m: g.m + (g.xm || 0) * this.more, sway: Math.min(1.5, g.sway + .5 * this.more) } : null; }
   // 站在山頂；按下踩踏才算出發
@@ -55,9 +55,44 @@ export class Delivery {
     if (this.n === 4 && (j.city?.received || j.city?.meet >= RELEASE)) { this.p.load = null; return; }
     if (this.st === 'ride') {
       /* 路面的顛：草皮與碎石顛、踩實的路平，越快越顛；順著騎（有氣勢）車身穩，傳到貨上的就少 */
-      const on = p.onF || p.onR, c = p.cv || {}, r = (lerp(.26 + .34 * (c.grass || 0), .13, p.pathK || 0) * (1 - .4 * (c.worn || 0)) + .5 * (c.loose || 0)) * (1 - .25 * (p.flow || 0)); this.jar = damp(this.jar, on && !p.crash ? r * Math.pow(p.speed / 8, 1.5) : 0, 2.6, dt); const lim = (g.jar || 9) * (this.felt ? 1.75 : 1); this.rat = this.jar / lim; if (this.rat > 1) { this.acc = (this.acc || 0) + (this.jar - lim) * g.kj * dt * 10; if (this.acc > .012) { this.hurt(this.acc, '顛簸'); this.acc = 0; } }
+      const on = p.onF || p.onR, c = p.cv || {};
+      const rough = lerp(.26 + .34 * (c.grass || 0), .13, p.pathK || 0) * (1 - .4 * (c.worn || 0)) + .5 * (c.loose || 0);
+      const turn = smooth(.35, .95, Math.abs(p.steerIn || 0)) * smooth(7, 12, p.speed);
+      // 連續反打會把貨甩向兩側；先降速、選平順的弧線，貨架就能穩下來。
+      const sway = Math.abs(p.sw || 0) * smooth(4, 9, p.speed) * (1 + this.more);
+      const road = rough * (1 - .25 * (p.flow || 0)) * (1 + .35 * turn) * Math.pow(p.speed / 8, 1.5);
+      const shock = on && !p.crash ? road + 2.4 * sway : 0;
+      this.jar = damp(this.jar, shock, 2.6, dt);
+      const lim = (g.jar || 9) * (this.felt ? 1.75 : 1);
+      this.rat = this.jar / lim;
+      // 先響、亮警示，再計一次顛簸。每次都留反應時間，換線、收速或離地即清掉累積。
+      if (g.jar && this.rat > 1.2 && shock > lim) {
+        this.roughTime += dt;
+        if (this.roughTime >= 1.15) {
+          this.hurt(g.kj * (1 + .9 * this.more) * Math.min(2, .2 + .8 * (this.rat - 1.2)), '顛簸');
+          this.roughTime = 0;
+        }
+      } else this.roughTime = 0;
       /* 快要打滑：貨先往外扯、綁帶吱一聲，這時鬆一點把手還救得回來 */ const w0 = p.crash || !on ? 0 : sat((p.wash || 0) / .5); this.str = damp(this.str || 0, w0, w0 > (this.str || 0) ? 16 : 5, dt); if (w0 > .20 && !(this.strT > 0)) { this.strT = 1.1; this.on('strain', w0); } this.strT = (this.strT || 0) - dt;
-      /* 貨在架上彈：落地與擦撞會跳一下，越重越跳不動 */ for (const e of ev) if (e.type === 'land' || e.type === 'bump') { const i = e.type === 'land' ? e.imp / g.land : .6; if (i > .45) { this.kv += Math.min(1, i) * .9 * this.ties / Math.sqrt(1 + g.m / 12); if (i <= 1) this.on('near', i); } } this.kv += (-300 * this.ky - 9 * this.kv) * dt; this.ky = Math.max(0, this.ky + this.kv * dt); this.t += dt; const w = 1 + .9 * this.more; for (const e of ev) { if (e.type === 'land' && e.imp > g.land) this.hurt((e.imp - g.land) * g.kl * w, '落地'); if (e.type === 'bump') this.hurt(g.bump * Math.min(2, e.v / 2.5) * w, '擦撞'); if (e.type === 'crash') this.hurt(g.crash * lerp(.7, 1.2, sat(e.v / 9)) * w, '摔車'); } }
+      // 兩輪順坡落地可吸收部分衝擊；大落差仍會傷貨。彈跳、提示和扣損共用同一衝擊值。
+      this.t += dt;
+      const w = 1 + .9 * this.more;
+      for (const e of ev) {
+        if (e.type === 'land' || e.type === 'bump') {
+          const impact = e.type === 'land' ? e.imp * (e.clean ? .7 : 1) : 0;
+          const i = e.type === 'land' ? impact / g.land : .6;
+          if (i > .45) {
+            this.kv += Math.min(1, i) * .9 * this.ties / Math.sqrt(1 + g.m / 12);
+            if (i <= 1) this.on('near', i);
+          }
+          if (impact > g.land) this.hurt((impact - g.land) * g.kl * w, '落地');
+          if (e.type === 'bump') this.hurt(g.bump * Math.min(2, e.v / 2.5) * w, '擦撞');
+        }
+        if (e.type === 'crash') this.hurt(g.crash * lerp(.7, 1.2, sat(e.v / 9)) * w, '摔車');
+      }
+      this.kv += (-300 * this.ky - 9 * this.kv) * dt;
+      this.ky = Math.max(0, this.ky + this.kv * dt);
+    }
     if (this.n === 4) return; /* 最後一趟不停在交割台：錨座為人打開 */
     const D = Math.hypot(p.x - PAD.stop.x, p.z - PAD.stop.z);
     if (this.st === 'ride' && j.st === 'pad') { if (D < PAD.r && p.speed < 1.1 && !p.crash) this.hold += dt; else this.hold = Math.max(0, this.hold - dt * 2); if (this.hold > .7) { this.st = 'leave'; this.settle(); this.apply(); this.on('drop'); } }
