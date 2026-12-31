@@ -1,5 +1,6 @@
 // 騎過會變成路：把每一趟的車轍存成折線，蓋成一張 0.5 公尺的格網。物理（coverAt）與著色器（cover）讀同一張。
 // 格子裡存「等於騎過幾次」×32；越久以前的趟數分量越輕，沒再騎就慢慢長回來。
+import { mountainEast } from './mountain.js';
 import { smooth } from '../core/noise.js';
 export const WS = .5, KEEP = .88, MAX = 24; const Q = 4;
 export const wearOf = s => 1 - Math.exp(-.5 * s); // 騎一次 .39、三次 .75、五次 .90
@@ -38,6 +39,18 @@ export class Worn {
     return line;
   }
   // part：連騎到一半的這一趟也存進去，重開才不會少掉
-  save(part) { const c = part ? this.cur.filter(p => p.length > 3) : []; return (c.length ? [...this.rides, c] : this.rides).slice(-MAX).map(Worn.pack); }
-  load(o) { try { this.rides = Array.isArray(o) ? o.slice(-MAX).map(Worn.unpack).filter(a=>a.length) : []; } catch { this.rides = []; } this.build(); }
+  save(part) {
+    const c = part ? this.cur.filter(p => p.length > 3) : [];
+    return { mountain: 1, rides: (c.length ? [...this.rides, c] : this.rides).slice(-MAX).map(Worn.pack) };
+  }
+  load(o) {
+    // 舊版直接存折線陣列，與舊騎車位置一起遷移。重存後不再移動。
+    const legacy = Array.isArray(o), rides = legacy ? o : o?.mountain === 1 && o.rides;
+    try {
+      this.rides = Array.isArray(rides) ? rides.slice(-MAX).map(Worn.unpack).filter(a => a.length) : [];
+      if (legacy) for (const ride of this.rides) for (const line of ride)
+        for (const p of line) p[0] = mountainEast(p[0], p[1]);
+    } catch { this.rides = []; }
+    this.build();
+  }
 }

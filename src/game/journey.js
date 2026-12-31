@@ -1,4 +1,5 @@
 // 主線流程：山頂 → 草徑下山 → 錨座充能 → 衝上重力流 → 錨島 → 城內 → 南崖回望。不依賴畫面，Node 模擬用同一份。
+import { mountainPosition } from '../world/mountain.js';
 import { CityRide } from './city-ride.js';
 import { GATE_I, EXIT_I } from '../world/city.js';
 import { SUMMIT, DOCK, TRAIL_SECS, SIZE } from '../world/layout.js'; import { RAMP, GATE } from '../world/skyway.js'; import { PAD } from './delivery.js'; import { clamp, damp, sat, smooth, lerp } from '../core/noise.js';
@@ -13,7 +14,7 @@ export class Journey {
     const p = this.p, W = this.W, q = W.zone === 'ground' && W.water(p.x, p.z) >= W.height(p.x, p.z) ? p.safe : p;
     return { st: this.st, i: this.i, t: +this.t.toFixed(1), falls: this.falls, catches: this.catches, down: this.tDown || 0,
       s: Math.round(W.s), q: this.isleSafe || null, visited: this.city.exited, door: W.city.door || undefined,
-      city: W.zone === 'city' ? this.city.save() : undefined, pos: W.zone === 'ground' ? [q.x, q.z, wrap(q.yaw)] : undefined };
+      city: W.zone === 'city' ? this.city.save() : undefined, mountain: 1, pos: W.zone === 'ground' ? [q.x, q.z, wrap(q.yaw)] : undefined };
   }
   resume(o) {
     // 回望開頭自動存的舊檔會有 end。仍從崖邊起身，交過貨才會再進回望。
@@ -27,7 +28,7 @@ export class Journey {
     if (k > 1) { W.ramp = W.open = 1; W.gobOn = true; this.ch = 1; }
     if (k < 3) {
       const i = k ? T.length - 3 : this.i, a = T[i], b = T[i + (k ? 2 : 1)];
-      const [x, z, yaw] = valid(o.pos) ? face(o.pos) : [a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1]))];
+      const [x, z, yaw] = valid(o.pos) ? face(o.mountain || !W.world.alts ? o.pos : mountainPosition(o.pos)) : [a[0], a[1], Math.atan2(b[0] - a[0], -(b[1] - a[1]))];
       const q = this.clear(x, z) ? { x, z, yaw } : this.spot(x, z);
       p.reset(q.x, q.z, q.yaw); this.locate();
     } else {
@@ -174,19 +175,49 @@ export class Journey {
     this.rs = null; this.lost = 0; this.on('up', Math.hypot(p.x - x, p.z - z));
   }
   // ---- 自動騎：style 決定進彎速度與煞車。normal 用在自動展示，careful／flat 給模擬 ----
-  // 整條草徑的走線：每 4 公尺一格、左右各 2.7 公尺，動態規劃找出離石頭、樹、倒木最遠又最順的線。
+  // 整條草徑的走線：每個路點一格、左右各 2.7 公尺，動態規劃找出離石頭、樹、倒木最遠又最順的線。
   // o：離路中心的偏移；c：那一格到最近障礙的淨空（扣掉車身半徑），也是「每一處都過得去」的證據
   plan() { const T = this.T, n = T.length, M = 19, O = m => (m - 9) * .3, cost = new Float32Array(n * M), clr = new Float32Array(n * M).fill(9), from = new Uint8Array(n * M); const at = i => T[clamp(i, 0, n - 1)], gap = (i, oa, ob) => { const A = at(i), B = at(i + 1), Z = at(i - 1), C = at(i + 2), l = Math.hypot(B[0] - Z[0], B[1] - Z[1]) || 1, l2 = Math.hypot(C[0] - A[0], C[1] - A[1]) || 1, ax = A[0] - (B[1] - Z[1]) / l * oa, az = A[1] + (B[0] - Z[0]) / l * oa, bx = B[0] - (C[1] - A[1]) / l2 * ob, bz = B[1] + (C[0] - A[0]) / l2 * ob; let g = 9; for (let u = 0; u < 1; u += .25) { const X = lerp(ax, bx, u), Z2 = lerp(az, bz, u); this.W.t.obstacles(X, Z2, 1.6, q => { if (q.kind !== 'bush' && q.h > .16) g = Math.min(g, Math.hypot(q.x - X, q.z - Z2) - q.r - .38); }); } return g; };
     for (let i = 1; i < n; i++) for (let m = 0; m < M; m++) { let best = 1e9; for (let d = -4; d <= 4; d++) { const e = m + d; if (e < 0 || e >= M) continue; const g = gap(i - 1, O(e), O(m)), c = cost[(i - 1) * M + e] + d * d * .22 + (g < .12 ? 60 : g < .9 ? (.9 - g) * 5 : 0); if (c < best) { best = c; from[i * M + m] = e; clr[i * M + m] = g; } } cost[i * M + m] = best + O(m) ** 2 * .16; }
-    const o = new Float32Array(n), c = new Float32Array(n); let m = 9; for (let i = n - 1; i >= 0; i--) { o[i] = O(m); c[i] = clr[i * M + m]; m = i ? from[i * M + m] : m; } return { o, c }; }
+    const o = new Float32Array(n), c = new Float32Array(n); let m = 9; for (let i = n - 1; i >= 0; i--) { o[i] = O(m); c[i] = clr[i * M + m]; m = i ? from[i * M + m] : m; }
+    // 路點保留劇情編號，間距隨地形而變。轉向、估坡、進彎煞車共用實際里程。
+    const metres = new Float64Array(n);
+    for (let i = 1; i < n; i++) metres[i] = metres[i-1] + Math.hypot(T[i][0]-T[i-1][0], T[i][1]-T[i-1][1]);
+    return { o, c, metres }; }
   // 自動騎改走捷徑（模擬用）：把草徑中間那幾段換成捷徑的點
   useCuts(only = null) { let T = this.T; const nr = (q, L) => L.reduce((b, p, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); return d < b[0] ? [d, i] : b; }, [1e9, 0])[1]; (this.W.world.cuts || []).forEach((c, k) => { if (only && !only.includes(k)) return; const a = nr(c[0], T), b = nr(c.at(-1), T); if (b < a + 5 || Math.hypot(T[a][0] - c[0][0], T[a][1] - c[0][1]) > 8 || Math.hypot(T[b][0] - c.at(-1)[0], T[b][1] - c.at(-1)[1]) > 8) return; T = [...T.slice(0, a), ...c.map(p => [p[0], p[1], 0, 1, T[a][4]]), ...T.slice(b + 1)]; }); this.T = T; this.line = null; }
   auto(style = 'careful') {
     const p = this.p, W = this.W, o = { pedal: 1, brake: 0, rear: 0, steer: 0, sprint: false, hop: false, pitch: 0 }; const go = (tx, tz, g = 2.4) => { const e = wrap(Math.atan2(tx - p.x, -(tz - p.z)) - p.yaw); o.steer = clamp(e * g, -1, 1); return Math.abs(e); }; const ldK = sat((p.load?.m || 0) / 48); const cap = v => { if (p.speed > v) { o.pedal = 0; o.brake = clamp((p.speed - v) / (1.3 - .6 * ldK), 0, 1); } else if (p.speed > v - .6) o.pedal = 0; };
     if (this.catchT) return { ...o, pedal: 0 };
-    if (this.st === 'down') { /* 迷路先朝最近的草徑騎，不能瞄準遠在另一側的等高路段 */ const i0 = this.off >= 12 ? this.near : this.i, T = this.T, n = T.length, at = i => T[clamp(i, 0, n - 1)], S = { careful: [3.2, 2.6, 11, 4.5, 3], normal: [4.2, 3.2, 14, 6, 3.6], pro: [3.6, 4.4, 19, 5.4, 3.6], late: [4.2, 15, 14, 6, 3.6] /* 進彎了才煞 */ }[style] || (typeof style === 'object' ? style.S : undefined), step = 4, la = 3 + p.speed * .5, f = i0 + la / step, a = at(Math.floor(f)), b = at(Math.floor(f) + 1), k = f % 1, hx = b[0] - a[0], hz = b[1] - a[1], hl = Math.hypot(hx, hz) || 1;
-      const L = S ? (this.line ??= this.plan()).o : null, ln = i => L ? L[clamp(i, 0, n - 1)] : 0, lp = i => { const A = at(i - 1), B = at(i + 1), C = at(i), l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, o = ln(i); return [C[0] - (B[1] - A[1]) / l * o, C[1] + (B[0] - A[0]) / l * o]; }; this.laneS = lerp(ln(Math.floor(f)), ln(Math.floor(f) + 1), k); const err = go(lerp(a[0], b[0], k) - hz / hl * this.laneS, lerp(a[1], b[1], k) + hx / hl * this.laneS, 2.6);
-      if (!S) o.sprint = true; else { const ld = p.load, MR = 1 + (ld ? ld.m / 89 : 0), h0 = at(i0), h1 = at(i0 + 10), dn = (W.t.height(h0[0], h0[1]) - W.t.height(h1[0], h1[1])) / 40, /* 煞得住多少：腳力與煞車不變，越重、越陡越少 */ D = !ld ? S[1] : clamp(Math.min(690 / (89 * MR) - 9.8 * Math.max(0, dn), 4.6 - 9.8 * Math.max(0, dn)) * (.62 - .14 * ldK), .6, S[1] / Math.sqrt(MR)), tk = W.t.tk ?? 1, GR = c => (tk < 1 ? lerp(.84, 1, 1 - smooth(.5, 1.6, c.pathDist)) : 1) * (ld ? 1 - .30 * ld.sway * ldK : 1); /* 送貨：草上抓地差、載重難煞，騎手自己會早點放慢 */ let v = S[2]; for (let j = 0; j < 16; j++) { const A = lp(i0 + j - 1), B = lp(i0 + j + 1), C = lp(i0 + j + 3), t1 = Math.atan2(B[0] - A[0], -(B[1] - A[1])), t2 = Math.atan2(C[0] - B[0], -(C[1] - B[1])), R = 8 / Math.max(.02, Math.abs(wrap(t2 - t1))); const cv = W.coverAt(B[0], B[1], this.cv ??= {}), mu = S[0] * (1 - .38 * (cv.loose || 0) - .32 * (cv.wet || 0)) * GR(cv), vc = Math.sqrt(mu * R); v = Math.min(v, Math.sqrt(vc * vc + 2 * D * Math.max(0, j * step - 3))); } for (let j = 1; j < 8; j++) { const g = this.line.c[clamp(i0 + j, 0, n - 1)], sw = Math.abs(ln(i0 + j + 1) - ln(i0 + j - 1)) / 8; if (g < 1.6) { const vg = S[3] + S[4] * Math.max(0, g); v = Math.min(v, Math.sqrt(vg * vg + 2 * D * Math.max(0, j * step - 3))); } if (g < .5 || sw > .12) v = Math.min(v, Math.sqrt((S[1] * 11 * (g < .25 ? .6 : 1)) + 2 * D * Math.max(0, j * step - 4))); } if (this.off > 4 || err > .7) v = Math.min(v, 4.5); if (ld && dn > .32) v = Math.min(v, 8.5 - 3.4 * sat(this.off - .4)); /* 陡坡：先對準再放 */ cap(Math.max(v, 3)); if (S[2] > 15 && o.pedal) o.sprint = true; }
+    if (this.st === 'down') { /* 迷路先朝最近的草徑騎，不能瞄準遠在另一側的等高路段 */ const i0 = this.off >= 12 ? this.near : this.i, T = this.T, n = T.length, at = i => T[clamp(i, 0, n - 1)], S = { careful: [3.2, 2.6, 11, 4.5, 3], normal: [4.2, 3.2, 14, 6, 3.6], pro: [3.6, 4.4, 19, 5.4, 3.6], late: [4.2, 15, 14, 6, 3.6] /* 進彎了才煞 */ }[style] || (typeof style === 'object' ? style.S : undefined),
+        line = S ? (this.line ??= this.plan()) : null,
+        distance = (a,b) => line ? line.metres[clamp(b,0,n-1)] - line.metres[clamp(a,0,n-1)] : (b-a)*4,
+        la = 3.5 + p.speed * .5;
+      let target = i0;
+      while (target < n-2 && distance(i0,target+1) < la) target++;
+      const f = target + sat((la-distance(i0,target))/Math.max(.01,distance(target,target+1))), a = at(Math.floor(f)), b = at(Math.floor(f) + 1), k = f % 1, hx = b[0] - a[0], hz = b[1] - a[1], hl = Math.hypot(hx, hz) || 1;
+      const L = line?.o, ln = i => L ? L[clamp(i, 0, n - 1)] : 0, lp = i => { const A = at(i - 1), B = at(i + 1), C = at(i), l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, o = ln(i); return [C[0] - (B[1] - A[1]) / l * o, C[1] + (B[0] - A[0]) / l * o]; }; this.laneS = lerp(ln(Math.floor(f)), ln(Math.floor(f) + 1), k); const err = go(lerp(a[0], b[0], k) - hz / hl * this.laneS, lerp(a[1], b[1], k) + hx / hl * this.laneS, 2.6);
+      if (!S) o.sprint = true; else {
+        const ld = p.load, MR = 1 + (ld ? ld.m / 89 : 0), h0 = at(i0), h1 = at(i0 + 10), dn = (W.t.height(h0[0], h0[1]) - W.t.height(h1[0], h1[1])) / Math.max(1,distance(i0,i0+10)), /* 煞得住多少：腳力與煞車不變，越重、越陡越少 */
+          D = !ld ? S[1] : clamp(Math.min(690 / (89 * MR) - 9.8 * Math.max(0, dn), 4.6 - 9.8 * Math.max(0, dn)) * (.62 - .14 * ldK), .6, S[1] / Math.sqrt(MR)),
+          tk = W.t.tk ?? 1, GR = c => (tk < 1 ? lerp(.84, 1, 1 - smooth(.5, 1.6, c.pathDist)) : 1) * (ld ? 1 - .30 * ld.sway * ldK : 1); /* 送貨：草上抓地差、載重難煞，騎手自己會早點放慢 */
+        let v = S[2];
+        for (let j = 0; j < 16; j++) {
+          const A = lp(i0 + j - 1), B = lp(i0 + j + 1), C = lp(i0 + j + 3), t1 = Math.atan2(B[0] - A[0], -(B[1] - A[1])), t2 = Math.atan2(C[0] - B[0], -(C[1] - B[1])), R = (Math.hypot(B[0]-A[0],B[1]-A[1])+Math.hypot(C[0]-B[0],C[1]-B[1]))*.5 / Math.max(.02, Math.abs(wrap(t2 - t1)));
+          const cv = W.coverAt(B[0], B[1], this.cv ??= {}), mu = S[0] * (1 - .38 * (cv.loose || 0) - .32 * (cv.wet || 0)) * GR(cv), vc = Math.sqrt(mu * R);
+          v = Math.min(v, Math.sqrt(vc * vc + 2 * D * Math.max(0, distance(i0,i0+j) - 3)));
+        }
+        for (let j = 1; j < 8; j++) {
+          const g = this.line.c[clamp(i0 + j, 0, n - 1)], sw = Math.abs(ln(i0 + j + 1) - ln(i0 + j - 1)) / Math.max(1,distance(i0+j-1,i0+j+1));
+          if (g < 1.6) {
+            const vg = S[3] + S[4] * Math.max(0, g);
+            v = Math.min(v, Math.sqrt(vg * vg + 2 * D * Math.max(0, distance(i0,i0+j) - 3)));
+          }
+          if (g < .5 || sw > .12) v = Math.min(v, Math.sqrt((S[1] * 11 * (g < .25 ? .6 : 1)) + 2 * D * Math.max(0, distance(i0,i0+j) - 4)));
+        }
+        // 衝刺時若偏出兩公尺且車頭還沒對準，先收速修線。不要等到整台車上了路肩才急煞。
+        if (S[2] > 15 && err > .2 && this.off > 2) v = Math.min(v, Math.max(5, 12 - 4 * (this.off - 2)));
+        if (this.off > 4 || err > .7) v = Math.min(v, 4.5); if (ld && dn > .32) v = Math.min(v, 8.5 - 3.4 * sat(this.off - .4)); /* 陡坡：先對準再放 */ cap(Math.max(v, 3)); if (S[2] > 15 && o.pedal) o.sprint = true; }
       if (p.speed < 1.5 && this.off > 6) { /* 摔到路外：先回路上 */ const q = at(i0 + 2); go(q[0], q[1]); o.pedal = 1; o.brake = 0; } }
     else if (this.st === 'pad') { /* 停到交割台旁，貨卸下就往前退到線外 */ const S = PAD.stop, d = Math.hypot(S.x - p.x, S.z - p.z); if (this.gone) { go(S.x + 26, S.z - 8); cap(6); } else { go(S.x, S.z, 3); cap(Math.max(1.1, Math.min(8, Math.sqrt(2 * 1.6 * Math.max(0, d - 1.2))))); if (d < 2.6) { o.pedal = 0; o.brake = 1; } } }
     else if (this.st === 'dock') { const a = Math.atan2(p.z - DOCK.z, p.x - DOCK.x) - .34, R = DOCK.r - .5; go(DOCK.x + Math.cos(a) * R, DOCK.z + Math.sin(a) * R); cap(9); }

@@ -1,4 +1,5 @@
 // 只記平面座標、時間和實際貨損，重看時才畫圖。點位抽稀，等在路旁或繞圈也不會無限長大。
+import { mountainEast } from '../../world/mountain.js';
 const LIMIT = 480, MARKS = 8;
 export const REASONS = ['顛簸','落地','擦撞','摔車'];
 const clock = t => Math.round(t * 10) / 10;
@@ -25,7 +26,7 @@ export function readTrace(data, end, live=false) {
     const a = mark(m,end);
     if (a) marks.push(a);
   }
-  const trace = { path, marks, partial: data.partial === true };
+  const trace = { mountain:1, path, marks, partial: data.partial === true };
   // 下面三項只用在途中接續，不寫進交貨後的收據。
   if (live) {
     if (finite(data.step) && data.step >= .45 && data.step <= end) trace.step = data.step;
@@ -34,12 +35,18 @@ export function readTrace(data, end, live=false) {
     if (prev && marks.length===MARKS && prev.t >= marks.at(-1).t && marks.every(m=>m.loss>=prev.loss))
       trace.pending = prev;
   }
+  // 回顧地圖上的路線和貨損標記要一起搬，時間和成績不變。
+  if (!data.mountain) {
+    for (const p of path) p[0] = mountainEast(p[0], p[1]);
+    for (const m of marks) m.x = mountainEast(m.x, m.z);
+    if (trace.pending) trace.pending.x = mountainEast(trace.pending.x,trace.pending.z);
+  }
   return trace;
 }
 
 export class Trace {
   constructor(d, saved) {
-    this.data = readTrace(saved,d.t,true) || { path:[], marks:[], partial:d.t > 1 };
+    this.data = readTrace(saved,d.t,true) || { mountain:1, path:[], marks:[], partial:d.t > 1 };
     this.dmg = d.dmg;
   }
   sample(d, end = false) {

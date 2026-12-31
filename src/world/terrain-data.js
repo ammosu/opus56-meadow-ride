@@ -1,3 +1,5 @@
+import { clearShoulders } from './mountain-verge.js';
+import { shapeMountain } from './mountain.js';
 import { terrainFiles } from './terrain-files.js';
 // 高度與覆蓋資料：物理、草、樹、地形網格都從這裡取。瀏覽器與 Node 共用，不依賴 three。
 import { hillsideTrees, PointGrid } from './hillside.js';
@@ -28,6 +30,10 @@ export class TerrainData {
   constructor({ height, far, cover, shore, world }) {
     this.world = world; this.h = decode(height, N, world.lo, world.hi); this.f = decode(far, FAR_N, world.flo, world.fhi); this.detail = makeDetail();
     const M = this.coverN = world.coverN, L = M * M, c = this.cover = new Uint8Array(L * 4); for (let ch = 0; ch < 4; ch++) for (let k = 0; k < L; k++) c[k * 4 + ch] = (cover[ch * L + k] + (k % M ? c[(k - 1) * 4 + ch] : 0)) & 255;
+    if (world.alts) {
+      this.world = world = shapeMountain(world, this.h, c);
+      clearShoulders(world);
+    }
     const yl = this.yellow = new Uint8Array(L); /* 黃花的範圍另存一張：用濃度的等高線判斷，花海外圍會多一圈黃邊 */
     // 野花帶：邊緣用幾個波長的起伏咬碎，草也矮一點，花才冒得出頭
     const cw = SIZE / M; for (const [X, Z, A, B, r, k] of DRIFTS) { const R = Math.max(A, B) * 1.5, ca = Math.cos(r), sa = Math.sin(r), i0 = Math.max(0, Math.floor((X - R + SIZE / 2) / cw)), i1 = Math.min(M - 1, Math.ceil((X + R + SIZE / 2) / cw)), j0 = Math.max(0, Math.floor((Z - R + SIZE / 2) / cw)), j1 = Math.min(M - 1, Math.ceil((Z + R + SIZE / 2) / cw));
