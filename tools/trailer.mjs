@@ -281,7 +281,7 @@ R=D.parent.parent if tag=='final' else D
 F=R/('trailer.mp4' if tag=='final' else 'cut.mp4')
 M=json.load(open(R/'cut.json'));T=M['shots']
 seconds=[.96,1.32,1.28,1.58,1.61,1.66,1.66,1.68,1.90,2.59,1.26,1.4,2.18,2.68,.65,2.33,4.41,1.47]
-labels='山坡與浮島 山頂村 綁貨 聽雨族 髮夾彎 翻車 陣雨 夕陽 石桌交割 早到的窗影 夜雨與收據 第五趟 光路 井邊開門 井壁與核心 溫室 收貨窗 片名'.split()
+labels='山坡與浮島 山頂村 綁貨 瑟嵐族 髮夾彎 翻車 陣雨 夕陽 石桌交割 早到的窗影 夜雨與收據 第五趟 光路 井邊開門 井壁與核心 溫室 收貨窗 片名'.split()
 pick=[s['startFrame']+round(t*60) for t,s in zip(seconds,T)]
 assert all(s['startFrame']<=k<s['endFrame'] for k,s in zip(pick,T))
 width=576;height=324;gap=24;pad=40;top=136;row=394

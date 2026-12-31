@@ -60,7 +60,7 @@ const shots = [
     },text:t=>t>=2.8?line(opening[1],'不要講客人是誰。'):null },
   {id:'strap', end:12.53, desc:'拉緊袋子的綁帶，阿桂嬸追問', warm:.55,
     set(){ at('cBind',{intro:9.65}); }, text:()=>line(leaving[0][0]) },
-  {id:'rider', end:15.33, desc:'聽雨族的送貨員，從沒見過下單的客人', warm:.43,
+  {id:'rider', end:15.33, desc:'瑟嵐族（Seran）的送貨員，從沒見過下單的客人', warm:.43,
     set(){ at('cRider',{intro:13.82}); }, text:()=>line(opening[2]) },
   {id:'turn', end:18.12, desc:'種子上路，壓彎穿過髮夾彎',warm:1.18,
     set(){ slope('A',.201); }, input:auto('pro'),bell:.33,
