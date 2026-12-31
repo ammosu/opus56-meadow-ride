@@ -398,6 +398,7 @@ export class UI {
     const [, who, text, from] = q || [];
     if (this.lastWords === text) return;
     this.lastWords = text;
+    this.g.sound?.dialogue?.say(text);
     if (text) {
       this.who.textContent = who; this.from.textContent = from || '';
       // 手機要換行時先讓整個短句下去，照說話的停頓斷。
@@ -412,7 +413,10 @@ export class UI {
     const skip = { pad:translate("按 A 略過"), touch:translate("點一下略過") }[device] || translate("按任意鍵略過");
     if (t >= 0 && this.skip.textContent !== skip) this.skip.textContent = skip;
   }
-  line(t, sec, card = false) { this.ln.classList.toggle('chapter', card); this.ln.textContent = t; this.ln.classList.add('show'); this.lT = sec; }
+  line(t, sec, card = false) {
+    this.g.sound?.dialogue?.say(t);
+    this.ln.classList.toggle('chapter', card); this.ln.textContent = t; this.ln.classList.add('show'); this.lT = sec;
+  }
   drawRings(g, ride) {
     const touch = g.input.touch;
     let left, right;

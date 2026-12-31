@@ -51,7 +51,10 @@ export class Reunion {
       : t<17 ? tr("那一天，浮游城落在了草原上。")
       : t<20 ? '' : t<24.8 ? tr("「請問……這裡是不是順風行？」")
       : t<29.4 ? tr("「我有一封信，想寄到山上。」") : '';
-    if (g.ui.dialogue.textContent !== line) g.ui.dialogue.textContent = line;
+    if (g.ui.dialogue.textContent !== line) {
+      g.ui.dialogue.textContent = line;
+      g.sound.dialogue?.say(line);
+    }
     if (t<16) return;
     this.group.visible = t < 31;
     const sx=Math.sin(yaw), sz=-Math.cos(yaw);

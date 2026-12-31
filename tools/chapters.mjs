@@ -43,9 +43,12 @@ await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
  }});
 await p.waitForURL(url+'chapter2.html');await ready();
 assert.match(await p.locator('.last-order').innerText(),en?/give us back the sky/:/把天空還給我們/);
-const result=await p.evaluate(()=>{
+const result=await p.evaluate(async ()=>{
  const g=__game.game, q=g.quest, en=document.documentElement.lang==='en';
  g.manual=true;
+ g.sound.start();
+ const voice=g.sound.dialogue;
+ await voice.preloadGroup('island-');
  g.begin();
  if(g.life.homes.length<5)throw Error('Missing herds');
  g.toggleMenu(true);
@@ -72,8 +75,13 @@ const result=await p.evaluate(()=>{
  }
  const until=t=>{while(g.finT<t && g.state==='finale')g.update(1/60)};
  until(22);
+ await Promise.resolve();
+ const greeting=voice.source;
+ if(!greeting || voice.current!=='island-10')throw Error('Missing spoken greeting');
  if(!g.ui.dialogue.textContent.includes(en?'Tailwind Couriers':'順風行') || g.islands.landing!==1)throw Error('Missing reunion');
  until(27);
+ await Promise.resolve();
+ if(!voice.source || voice.source===greeting || voice.current!=='island-11')throw Error('Missing spoken reply');
  if(!g.ui.dialogue.textContent.includes(en?'a letter':'一封信') || !g.reunion.group.visible)throw Error('Missing letter');
  g.draw(1/60);
  return phases;

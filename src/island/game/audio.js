@@ -1,5 +1,6 @@
 import { tr } from '../../locale.js';
-// 聲音：全部用程式合成，沒有錄音檔。動作聲一律是「一顆顆短雜訊」堆出來的（草莖、碎土、鏈節），沒有乾淨單音。
+import { Dialogue } from '../../game/dialogue.js';
+// 角色語音使用錄音。動作聲由短雜訊合成。
 // 沒有人耳驗收過，只以頻譜與波形檢查（tools/audio.mjs）。
 import { clamp, sat, lerp, rng } from '../core/noise.js';
 const VOL = .46, /* 環境聲留在限幅器門檻之下，落地與摔車才有力道 */ SR = 44100, TAU = Math.PI * 2;
@@ -69,6 +70,7 @@ export class Sound {
     // 戰鬥的弓弦：一樣是雜訊激發的窄共振，像很大的低音琴被慢慢拉；平常是 0
     this.bow = [[73.4, 44, -.35], [110, 50, .35], [146.8, 60, -.12], [155.6, 60, .15], [220, 70, 0]].map(([f, q, pn]) => loop('brown', [['bandpass', f, q], ['bandpass', f * 1.003, q * .4]], pn)); this.warT = 0; this.phT = 6; this.warK = 0; this.phr = 0;
     this.nextBird = 2; this.nextBleat = 3; this.pad();
+    if (!ctx) this.dialogue = new Dialogue(this);
     if (!ctx && (this.paused || this.hidden)) this.sleep(this.hidden);
   }
   pad() { const c = this.ctx; this.padG = this.G(0); const lp = this.F('lowpass', 620); this.padG.connect(lp); lp.connect(this.master); const s = this.G(.5); lp.connect(s).connect(this.rev); this.mus = this.G(0); this.mus.connect(this.F('lowpass', 1900)).connect(this.rev); const m2 = this.G(.35); this.mus.connect(m2).connect(this.master); this.osc = [0, 1, 2, 3].map(i => { const a = c.createOscillator(), b = c.createOscillator(), g = this.G(.05); a.type = 'triangle'; b.type = 'sine'; b.detune.value = 7; a.connect(g); b.connect(g); g.connect(this.padG); a.start(); b.start(); return { a, b, g }; }); this.ch = 0; this.chT = 0; this.noteT = 5; }

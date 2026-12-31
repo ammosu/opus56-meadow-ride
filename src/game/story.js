@@ -28,6 +28,7 @@ export class Story {
   open() {
     const g = this.g, d = this.dl;
     if (!this.on || d.opened || d.n || d.st !== 'order') return false;
+    g.sound.dialogue?.preloadGroup('intro-');
     this.village ??= new Village(g);
     g.state = 'scene'; this.sc = { kind: 'opening', t: 0 };
     this.aside?.stop(); this.aside = new IntroAside(g);
@@ -60,6 +61,7 @@ export class Story {
     const g = this.g, d = this.dl, meet = g.jn.city.meet;
     let q;
     if (d.st === 'order') {
+      if (!this.lines) g.sound.dialogue?.preloadGroup(`run${d.n+1}-`);
       const a = this.lines ??= { t: 0, said: d.said, words: orderWords(d.n, d.said) };
       q = atTime(a.words, a.t += dt);
       if (!d.n && !d.said && q) g.sound.event({type:'bucket', knock:true});
@@ -117,6 +119,8 @@ export class Story {
     if (this.g.extras.event(k, a)) return;
     const g = this.g, u = g.ui, s = g.sound;
     if (k === 'go') {
+      if (this.dl.n < 4) s.dialogue?.preloadGroup('home-');
+      else s.dialogue?.preloadGroup('south-');
       u.speak(); u.slip(null); this.standT = 0; this.save();
       if (this.dl.n === 0 && !this.g.extras.rides.active) {
         u.pedal();

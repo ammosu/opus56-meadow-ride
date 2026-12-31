@@ -3,6 +3,7 @@ import { tr } from '../locale.js';
 import { Samples } from './samples.js';
 import { Music } from './music.js';
 import { Dialogue } from './dialogue.js';
+import { meeting } from './words.js';
 import { acoustics, CityAudio, freewheel } from './city-audio.js';
 import { clamp, sat, lerp, rng } from '../core/noise.js';
 const VOL = .46, /* 環境聲留在限幅器門檻之下，落地與摔車才有力道 */ SR = 44100, TAU = Math.PI * 2;
@@ -100,7 +101,7 @@ export class Sound {
     this.rat = loop('ratch', [['bandpass', 3300, .9]]); this.chain = loop('link', [['highpass', 1300]], .08); this.bugs = loop('night', []); this.bugs2 = loop('day', []); this.water = loop('water', [['lowpass', 5200]], 0);
     // 島：雜訊激發的三個低頻共振，慢慢漲落
     this.hum = loop('brown', [['lowpass', 70, .8], ['highpass', 34]]); this.hum2 = loop('brown', [['bandpass', 78, 9]]); this.hum3 = loop('brown', [['bandpass', 118, 12]], -.3);
-    this.nextBird = 2; this.nextBleat = 3; this.pad(); if (!ctx) { this.score = new Music(this); this.score.open(); this.loadSamples(); if (this.paused || this.hidden) this.sleep(this.hidden); }
+    this.nextBird = 2; this.nextBleat = 3; this.pad(); if (!ctx) { this.dialogue = new Dialogue(this); this.score = new Music(this); this.score.open(); this.loadSamples(); if (this.paused || this.hidden) this.sleep(this.hidden); }
   }
   pad() { const c = this.ctx; this.padG = this.G(0); const lp = this.F('lowpass', 620); this.padG.connect(lp); lp.connect(this.master); const s = this.G(.5); lp.connect(s).connect(this.rev); this.mus = this.G(0); this.mus.connect(this.F('lowpass', 1900)).connect(this.rev); const m2 = this.G(.35); this.mus.connect(m2).connect(this.master); this.osc = [0, 1, 2, 3].map(i => { const a = c.createOscillator(), b = c.createOscillator(), g = this.G(.05); a.type = 'triangle'; b.type = 'sine'; b.detune.value = 7; a.connect(g); b.connect(g); g.connect(this.padG); a.start(); b.start(); return { a, b, g }; }); this.ch = 0; this.chT = 0; this.noteT = 5; }
   // 配樂偶爾落下的一兩個音：像很遠的鋼琴，從當下的和弦裡挑
@@ -177,8 +178,9 @@ export class Sound {
     const city=env.city, x=city?acoustics(city):null, out=env.card?.154:(x?.out??1);
     if(city) (this.rooms??=new CityAudio(this)).update(city,p,x);
     else this.rooms?.quiet();
-    if (city && !c.startRendering) this.dialogue ??= new Dialogue(this);
-    this.dialogue?.update(city?.meet || 0);
+    if (city && this.dialogue && !this.cityVoices) {
+      this.cityVoices = this.dialogue.preload(...meeting.map(row => row[2]));
+    }
     const breeze=out+(x?.deck||0)*.529;
     const slip = Math.max(p.skid * 1.1, (p.wash || 0) * 3.4) * sat(v / 5) * g;
     const bank = this.samples;

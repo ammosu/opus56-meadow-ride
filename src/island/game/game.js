@@ -41,6 +41,7 @@ export class Game {
     this.islands.landing = 0;
     this.reunion?.hide();
     this.openingTime = null;
+    this.sound.dialogue?.say();
     this.ui.dialogue.textContent = '';
   }
   blendCam(T = 1.7) { this.blend = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), r: new THREE.Quaternion(), f: this.camera.fov, t: 0, T }; }
@@ -160,6 +161,7 @@ export class Game {
         this.ui.dialogue.textContent = elapsed < 5.6
           ? tr("再睜眼時，我躺在草原上。老闆的單子夾在車鈴下。")
           : tr("湖水退了。那座會走路的山，正在等我。");
+        this.sound.dialogue?.say(this.ui.dialogue.textContent);
       }
     }
     this.ui.dialogue.classList.toggle('awakening', this.openingTime != null);
@@ -213,6 +215,7 @@ export class Game {
   ending() { this.state = 'finale'; this.finT = .001; this.finH = this.hour; this.finSide = null; this._bell = this._said = 0; this.quest.sinkT = 2.1;
     const city = ISLANDS[0];
     this.islands.groundY = this.data.macro0(city.x, city.z) + city.D * 1.12;
+    this.sound.dialogue?.preloadGroup('island-');
     this.reunion ??= new Reunion(this); this.setStage(0); }
   updFinale(dt) {
     const f = this.finT += dt, p = this.phys, c = this.camera, H0 = this.finH, d = ((19.3 - H0) % 24 + 24) % 24; this.hour = (H0 + d * smooth(0, 12, f) + .45 * smooth(14, 34, f)) % 24; this.hourSel = 'auto'; this.islands.finale = 0;

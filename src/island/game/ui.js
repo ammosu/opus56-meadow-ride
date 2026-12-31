@@ -181,7 +181,10 @@ export class UI {
     this.hint.classList.toggle('show',!!text);
   }
   dropTip() { this.hq.length = 0; if (this.hT > .01) this.hT = .01; }
-  say(t, sec = 3.4, sub = '', low = false) { this.toast.classList.toggle('low', low); this.toast.innerHTML = ''; h('div', '', this.toast, t); if (sub) h('small', '', this.toast, sub); this.toast.classList.add('show'); this.tT = sec; }
+  say(t, sec = 3.4, sub = '', low = false) {
+    if (sub) this.g.sound.dialogue?.narrate(sub);
+    this.toast.classList.toggle('low', low); this.toast.innerHTML = ''; h('div', '', this.toast, t); if (sub) h('small', '', this.toast, sub); this.toast.classList.add('show'); this.tT = sec;
+  }
   // 耐力：平常看不到，用到才浮出來；弱點只在你爬上牠之後才顯示
   quest(g, ride, dt) { const Q = g.quest, m = Q.man, c = Q.col, on = ride && Q.off && !(c?.dead && m.on) && (m.stam < .985 || m.mode === 'climb' || m.charge > 0); this.stK = on ? 1.2 : Math.max(0, (this.stK || 0) - dt); this.st.style.opacity = this.stK > 0 && ride ? .92 : 0; const v = Math.round(m.stam * 100), ch = Math.round(m.charge * 100); if (v !== this._sv) { this._sv = v; this.stV.style.strokeDasharray = `${v} 200`; this.st.classList.toggle('low', v < 28); } if (ch !== this._cv) { this._cv = ch; this.stC.style.strokeDasharray = `${ch} 200`; }
     const W = c?.weak || [], sh = ride && Q.off && m.on && !c.dead, sg = sh ? W.map(w => Math.round(w.hp * 20)).join() : ''; if (sg !== this._wk) { this._wk = sg; if (sg) { this.wk.innerHTML = ''; for (const w of W) { const e = h('i', '', this.wk), b = h('b', '', e); b.style.width = w.hp * 100 + '%'; } } this.wk.style.opacity = sg ? .85 : 0; } const hu = ride ? Math.max(m.hitT * .5, (1 - m.hp) * .55) : 0; if (Math.abs(hu - (this._hu || 0)) > .01) { this._hu = hu; this.hurtE.style.opacity = hu; } }
