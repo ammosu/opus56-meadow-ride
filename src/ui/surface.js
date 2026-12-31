@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 讀取車輪使用的路面圖，包含已壓實的車轍。以目前行進方向估計，不假設一定沿草徑走。
 export class SurfaceNotice {
   sample={};
@@ -49,7 +50,7 @@ export class SurfaceNotice {
         // 擦過邊緣不用提醒。只在行進方向兩側也有同一種路況時才提示。
         if(terrain.coverAt(x+p.vz*.21,z-p.vx*.21,this.sample)[key]<.42||
            terrain.coverAt(x-p.vz*.21,z+p.vx*.21,this.sample)[key]<.42)continue;
-        return this.confirm(p,before,key==='wet'?'前方有濕草，先減速':'前方有碎石，先減速');
+        return this.confirm(p,before,key==='wet'?tr("前方有濕草，先減速"):tr("前方有碎石，先減速"));
       }
     }
     // 碎石與濕草優先。離開主徑、抄捷徑或逆向時不拿原路線猜彎道。
@@ -70,7 +71,7 @@ export class SurfaceNotice {
       const bend=Math.abs(curve)>.18&&p.vf*p.vf*2*Math.abs(curve)/(left+right)>3.25;
       if(!bump&&!bend)continue;
       if(lead<1.75)break;
-      return this.confirm(p,before,bump?'前方有起伏，先減速':curve>0?'前方右彎，先減速':'前方左彎，先減速',k);
+      return this.confirm(p,before,bump?tr("前方有起伏，先減速"):curve>0?tr("前方右彎，先減速"):tr("前方左彎，先減速"),k);
     }
     return '';
   }

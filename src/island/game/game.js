@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 import { Reunion } from './reunion.js';
 import { readCheckpoint, saveCheckpoint } from './checkpoint.js';
 import { RideControls } from '../../game/extras/controls.js';
@@ -8,7 +9,7 @@ import { BikePhysics, DT } from '../bike/physics.js'; import { Rig } from '../bi
 // 自動畫質的階梯：每一階都比上一階省，[畫質, 解析度倍率]
 const LADDER = [['high', 1], ['high', .86], ['mid', 1], ['mid', .86], ['low', 1], ['low', .85], ['low', .72]];
 const V = (x, y, z) => new THREE.Vector3(x, y, z), NEUTRAL = { pedal: 0, brake: 0, rear: 0, steer: 0, sprint: false, hop: false, pitch: 0 };
-const CHANGES = ['窗燈一排排亮起', '巨環開始轉動', '龍骨的燈帶點亮', '水閘打開，瀑布加寬', '副島的環一起動了', '核心恢復呼吸', '艇群離港巡航'];
+const CHANGES = [tr("窗燈一排排亮起"), tr("巨環開始轉動"), tr("龍骨的燈帶點亮"), tr("水閘打開，瀑布加寬"), tr("副島的環一起動了"), tr("核心恢復呼吸"), tr("艇群離港巡航")];
 const DAY = [5.3, 6.2, 7.4, 9.2, 12, 15.4, 17.7, 18.7]; // 亮了幾道光時，天色至少走到幾點
 import {trialRecord} from '../../game/trial-record.js';
 export class Game {
@@ -68,7 +69,7 @@ export class Game {
     } else {
       this.openingTime = this.time;
       this.blendCam();
-      if (!this.auto) this.ui.tip('go','W 踩踏　A、D 轉彎　S 煞車','左側滑動轉彎|右側按住踩踏',3.6,'RT 踩踏　左搖桿轉彎　LT 煞車');
+      if (!this.auto) this.ui.tip('go',tr("W 踩踏　A、D 轉彎　S 煞車"),tr("左側滑動轉彎|右側按住踩踏"),3.6,tr("RT 踩踏　左搖桿轉彎　LT 煞車"));
     }
     this.dotT = 6;
     this.guideAt = this.time + 7;
@@ -86,17 +87,17 @@ export class Game {
   togglePhoto() { const i = this.input; if (this.state === 'photo') { this.state = 'ride'; this.controls.photo(false); this.shot = null; this.fx.hideBeams = this.hb0; this.cam.leavePhoto(); this.ui.setPhoto(false); } else if (this.state === 'ride') { this.state = 'photo'; this.controls.photo(true); i.pressed.clear(); this.hb0 = this.fx.hideBeams; this.shot = { x: .5, y: .5, lv: 0, beams: true }; this.cam.enterPhoto(); this.ui.setPhoto(true); } }
   // 相片模式的開關：景深（關、弱、中、強）、構圖線、光柱
   photoSet(k) { const s = this.shot; if (!s) return; if (k === 'dof') s.lv = (s.lv + 1) % 4; if (k === 'grid') s.grid = !s.grid; if (k === 'beams') { s.beams = !s.beams; this.fx.beams.forEach(b => { b.m.material.visible = s.beams; }); } this.ui.syncPhoto(s); }
-  savePhoto() { this.draw(0); this.P.r.domElement.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `草原騎行_${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); }
+  savePhoto() { this.draw(0); this.P.r.domElement.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${tr("草原騎行_")}${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); }
   // ---- 計時 ----
   bestOf(id) { return trialRecord('ride.island.' + id); }
   makeGhost() { if (this.ghost) return; ghostMode(true); this.ghost = new Rig(); ghostMode(false); ghostPrepass(this.ghost.root); this.scene.add(this.ghost.root); this.gp = new BikePhysics(this.data); }
-  setMode(m) { this.mode = m; const T = TRIALS.find(t => t.id === m); if (!T) { this.trial = null; this.fx.only = null; if (this.ghost) this.ghost.root.visible = false; return; } const yaw = Math.atan2(T.to[0] - T.from[0], -(T.to[1] - T.from[1])); this.phys.reset(T.from[0], T.from[1], yaw); this.cam.snap(); this.state = 'ride'; const best = this.bestOf(m); this.trial = { T, state: 'count', c: 3, t: 0, rec: [], best, next: 0, bi: 0, gap: null, left: Math.hypot(T.to[0] - T.from[0], T.to[1] - T.from[1]) }; if (best?.rec) { let m = 1e9; this.trial.bd = best.rec.map(a => m = Math.min(m, Math.hypot(a[0] - T.to[0], a[2] - T.to[1]))); } this.fx.only = PLACES.reduce((a, b) => Math.hypot(b.x - T.to[0], b.z - T.to[1]) < Math.hypot(a.x - T.to[0], a.z - T.to[1]) ? b : a).id; this.ui.say(T.name, 3.4, best ? '最佳 ' + fmt(best.time) + (best.rec ? '，追上淡藍色的自己' : '，這次沒有回放') : '朝光柱騎，走哪條路都可以'); if (best?.rec) this.makeGhost(); if (this.ghost) this.ghost.root.visible = false; // 倒數時別顯示上一趟的位置
+  setMode(m) { this.mode = m; const T = TRIALS.find(t => t.id === m); if (!T) { this.trial = null; this.fx.only = null; if (this.ghost) this.ghost.root.visible = false; return; } const yaw = Math.atan2(T.to[0] - T.from[0], -(T.to[1] - T.from[1])); this.phys.reset(T.from[0], T.from[1], yaw); this.cam.snap(); this.state = 'ride'; const best = this.bestOf(m); this.trial = { T, state: 'count', c: 3, t: 0, rec: [], best, next: 0, bi: 0, gap: null, left: Math.hypot(T.to[0] - T.from[0], T.to[1] - T.from[1]) }; if (best?.rec) { let m = 1e9; this.trial.bd = best.rec.map(a => m = Math.min(m, Math.hypot(a[0] - T.to[0], a[2] - T.to[1]))); } this.fx.only = PLACES.reduce((a, b) => Math.hypot(b.x - T.to[0], b.z - T.to[1]) < Math.hypot(a.x - T.to[0], a.z - T.to[1]) ? b : a).id; this.ui.say(T.name, 3.4, best ? tr("最佳 ") + fmt(best.time) + (best.rec ? tr("，追上淡藍色的自己") : tr("，這次沒有回放")) : tr("朝光柱騎，走哪條路都可以")); if (best?.rec) this.makeGhost(); if (this.ghost) this.ghost.root.visible = false; // 倒數時別顯示上一趟的位置
   }
-  updTrial(dt) { const r = this.trial, p = this.phys; if (!r) return; if (r.state === 'count') { const a = Math.ceil(r.c); r.c -= dt; if (r.c <= 0) { r.state = 'run'; r.t = 0; this.sound.event({ type: 'go' }); } else if (Math.ceil(r.c) !== a || !r.beep) { r.beep = 1; this.sound.event({ type: 'count' }); } return; } if (r.state === 'run') { r.t += dt; if (r.t >= r.next) { r.next += .1; r.rec.push([p.x, p.y, p.z, p.yaw, p.pitch, p.lean, p.crank, p.speed].map(v => Math.round(v * 1000) / 1000)); } r.left = Math.hypot(p.x - r.T.to[0], p.z - r.T.to[1]); /* 跟最佳紀錄比：同樣離終點這麼遠時，當時用了幾秒 */ if (r.bd) { while (r.bi < r.bd.length - 1 && r.bd[r.bi] > r.left) r.bi++; while (r.bi > 0 && r.bd[r.bi - 1] <= r.left) r.bi--; const a = r.bd[r.bi - 1], b = r.bd[r.bi]; r.gap = r.t - .1 * (r.bi - (a > b ? clamp((r.left - b) / (a - b), 0, 1) : 0)); } if (r.left < 9) { r.state = 'done'; this.fx.beacons.forEach(b => { if (b.P.id === this.fx.only) b.flash = 2.2; }); this.ring(p.x, p.z); this.sound.event({ type: 'beacon' }); const nb = !r.best || r.t < r.best.time; if (nb) try { localStorage.setItem('ride.island.' + r.T.id, JSON.stringify({ time: r.t, rec: r.rec })); } catch { } const dl = r.best ? `${r.t < r.best.time ? '快' : '慢'}了 ${Math.abs(r.t - r.best.time).toFixed(2)} 秒` : '第一筆紀錄'; this.ui.say(fmt(r.t), 9, (nb && r.best ? '新的最佳時間，' : '') + dl + '　' + ({ touch: '從選單可以再騎一次', pad: 'B 再騎一次' }[this.input.device] || 'R 再騎一次　Esc 換路線')); } }
+  updTrial(dt) { const r = this.trial, p = this.phys; if (!r) return; if (r.state === 'count') { const a = Math.ceil(r.c); r.c -= dt; if (r.c <= 0) { r.state = 'run'; r.t = 0; this.sound.event({ type: 'go' }); } else if (Math.ceil(r.c) !== a || !r.beep) { r.beep = 1; this.sound.event({ type: 'count' }); } return; } if (r.state === 'run') { r.t += dt; if (r.t >= r.next) { r.next += .1; r.rec.push([p.x, p.y, p.z, p.yaw, p.pitch, p.lean, p.crank, p.speed].map(v => Math.round(v * 1000) / 1000)); } r.left = Math.hypot(p.x - r.T.to[0], p.z - r.T.to[1]); /* 跟最佳紀錄比：同樣離終點這麼遠時，當時用了幾秒 */ if (r.bd) { while (r.bi < r.bd.length - 1 && r.bd[r.bi] > r.left) r.bi++; while (r.bi > 0 && r.bd[r.bi - 1] <= r.left) r.bi--; const a = r.bd[r.bi - 1], b = r.bd[r.bi]; r.gap = r.t - .1 * (r.bi - (a > b ? clamp((r.left - b) / (a - b), 0, 1) : 0)); } if (r.left < 9) { r.state = 'done'; this.fx.beacons.forEach(b => { if (b.P.id === this.fx.only) b.flash = 2.2; }); this.ring(p.x, p.z); this.sound.event({ type: 'beacon' }); const nb = !r.best || r.t < r.best.time; if (nb) try { localStorage.setItem('ride.island.' + r.T.id, JSON.stringify({ time: r.t, rec: r.rec })); } catch { } const dl = r.best ? `${r.t < r.best.time ? tr("快") : tr("慢")}${tr("了 ")}${Math.abs(r.t - r.best.time).toFixed(2)}${tr(" 秒")}` : tr("第一筆紀錄"); this.ui.say(fmt(r.t), 9, (nb && r.best ? tr("新的最佳時間，") : '') + dl + '　' + ({ touch: tr("從選單可以再騎一次"), pad: tr("B 再騎一次") }[this.input.device] || tr("R 再騎一次　Esc 換路線"))); } }
     if (r.best?.rec && this.ghost) { const a = r.best.rec, f = r.t / .1, i = Math.min(a.length - 2, f | 0), k = clamp(f - i, 0, 1), A = a[i], B = a[i + 1], g = this.gp; if (A && B) { const L = j => lerp(A[j], B[j], k); Object.assign(g, { x: L(0), y: L(1), z: L(2), yaw: L(3), pitch: L(4), lean: L(5), crank: L(6), speed: L(7), cad: 60, foot: 0, wheelF: r.t * 12, wheelR: r.t * 12 }); this.ghost.root.visible = true; this.ghost.update(g, dt); } } }
   // ---- 引導：最近一道還沒點亮的光在哪裡 ----
   ring(x, z) { this.pul = { x, z, t: 0 }; }
-  guide(sec = 5) { if (this.mode !== 'roam' || this.state !== 'ride') return; const p = this.phys, L = this.fx.beacons.filter(b => !b.done); if (!L.length) { this.ui.say('七道光都亮了', sec, '草原還很大，想去哪就去哪'); return; } const D = b => Math.hypot(b.P.x - p.x, b.P.z - p.z), b = L.reduce((a, c) => D(c) < D(a) ? c : a), m = D(b); let e = Math.atan2(b.P.x - p.x, -(b.P.z - p.z)) - p.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const k = ((Math.round(e / (Math.PI / 4)) % 8) + 8) % 8, w = ['正前方', '右前方', '右手邊', '右後方', '正後方', '左後方', '左手邊', '左前方'][k]; b.flash = Math.max(b.flash || 0, 1.6); this.dotT = Math.max(this.dotT, sec); this.ui.say(b.P.name, sec, `${w}　${m > 950 ? (m / 1000).toFixed(1) + ' 公里' : Math.round(m / 10) * 10 + ' 公尺'}`); }
+  guide(sec = 5) { if (this.mode !== 'roam' || this.state !== 'ride') return; const p = this.phys, L = this.fx.beacons.filter(b => !b.done); if (!L.length) { this.ui.say(tr("七道光都亮了"), sec, tr("草原還很大，想去哪就去哪")); return; } const D = b => Math.hypot(b.P.x - p.x, b.P.z - p.z), b = L.reduce((a, c) => D(c) < D(a) ? c : a), m = D(b); let e = Math.atan2(b.P.x - p.x, -(b.P.z - p.z)) - p.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const k = ((Math.round(e / (Math.PI / 4)) % 8) + 8) % 8, w = [tr("正前方"), tr("右前方"), tr("右手邊"), tr("右後方"), tr("正後方"), tr("左後方"), tr("左手邊"), tr("左前方")][k]; b.flash = Math.max(b.flash || 0, 1.6); this.dotT = Math.max(this.dotT, sec); this.ui.say(b.P.name, sec, `${w}　${m > 950 ? (m / 1000).toFixed(1) + tr(" 公里") : Math.round(m / 10) * 10 + tr(" 公尺")}`); }
   // ---- 自動騎：朝目標走，避開樹石 ----
   autoInput() { const p = this.phys, o = { ...NEUTRAL, pedal: 1 }; const order = [0, 4, 5, 2, 6, 3, 1]; let tx, tz; if (this.trial) [tx, tz] = this.trial.T.to; else { const i = order.find(i => !this.fx.beacons[i].done); if (i == null) return NEUTRAL; tx = PLACES[i].x; tz = PLACES[i].z; } let a = Math.atan2(tx - p.x, -(tz - p.z)); const look = 5 + p.speed * 1.6; this.data.obstacles(p.x + Math.sin(p.yaw) * look * .6, p.z - Math.cos(p.yaw) * look * .6, look * .6, b => { const dx = b.x - p.x, dz = b.z - p.z, f = dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw), s = dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw); if (f > 0 && Math.abs(s) < b.r + 1.3) a += (s > 0 ? -1 : 1) * (1.2 * (1 - f / (look * 1.3))); }); let e = a - p.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); o.steer = clamp(e * 2.2, -1, 1); if (Math.abs(e) > .9 && p.speed > 6) { o.brake = .5; o.pedal = 0; } o.hop = p.speed > 8 && Math.sin(this.time * 1.3) > .93; return o; }
   // 選單裡：方向鍵、十字鍵或左搖桿移動，Enter／A 選，B／Esc 關
@@ -133,7 +134,7 @@ export class Game {
     if (this.state === 'title') { if (inp.any && !this.manual) { this.sound.start(); this.begin(); } o = NEUTRAL; } inp.any = false; if (this.state === 'finale') o = { ...NEUTRAL, brake: 1 }; if (this.trial?.state === 'count') o = { ...NEUTRAL, brake: 1 };
     const Q = this.quest, o0 = o; if (Q.off) o = Q.bikeInput(); if (!frozen) { this.acc += dt; let n = 0; while (this.acc >= DT && n < 60) { p.step(o); this.acc -= DT; n++; } if (n >= 60) this.acc = 0; }
     const pv = this.pv ??= Object.create(p); Object.setPrototypeOf(pv, p); pv.x = p.x + p.vx * this.acc; pv.y = p.y + p.vy * this.acc; pv.z = p.z + p.vz * this.acc; pv.yaw = p.yaw + p.yawV * this.acc; pv.lean = p.lean + p.leanV * this.acc; { const Q = this.quest; if (!frozen) Q.park = damp(Q.park || 0, Q.off && p.speed < .5 && p.ground > .5 && !(Q.calling > 0) && Q.offT > .5 && !p.crash ? 1 : 0, Q.off ? 7 : 12, dt); pv.park = Q.park > .004 ? Q.park : 0; pv.lean -= pv.park * .13; } pv.pitch = p.pitch + p.pitchV * this.acc; pv.crank = p.crank + p.cad / 60 * Math.PI * 2 * this.acc; /* 不到一步的零頭也外推，影格不穩時才不會抖 */
-    if (!frozen) Q.update(dt, inp, o0); const A = Q.actor(pv); const ST = this.stats ??= {}; for (const e of p.ev) { ST[e.type] = (ST[e.type] || 0) + 1; this.sound.event(e, p); if (e.type === 'land') { inp.rumble(e.imp / 9, 90 + e.imp * 14); if (!Q.off) this.cam.kick(e.imp); this.fx.burst(p.x, this.data.height(p.x, p.z), p.z, 4 + e.imp * 1.6 | 0, 'dust', 1.2); } if (e.type === 'clean') { if (e.turns) this.ui.tip('spun', e.turns > 1 ? '轉滿兩圈，落地更快' : '轉滿一圈，落地更快', '', 2.6); else this.ui.tip('clean', '落地乾淨，速度會留住', '落地乾淨，速度會留住', 2.6); if (!e.turns && e.T > .85 && this.ui.seen?.clean && inp.device !== 'touch' && !this.auto && !this.simInput) this.ui.tip('spin', '跳得夠高時，空中按住空白鍵和 A 或 D 轉一圈', '', 4, '跳得夠高時，空中按住 A 並左右推搖桿轉一圈'); } if (e.type === 'splash') { const wl = this.data.water(p.x, p.z); this.fx.splash(p, wl); this.props.wake(p.x, p.z, sat(p.speed / 7)); } if (e.type === 'bump') inp.rumble(.3, 70); if (e.type === 'crash') { inp.rumble(1, 320); this.cam.shake = 1.1; this.cam.kick(5 + Math.min(3, e.v * .3)); this.fx.burst(p.x, this.data.height(p.x, p.z), p.z, 16, 'dust', 2); } if (e.type === 'up' && e.far || e.type === 'sink') this.cam.snap(); /* 原地站起來就讓鏡頭自己跟上，不硬切 */ } p.ev.length = 0;
+    if (!frozen) Q.update(dt, inp, o0); const A = Q.actor(pv); const ST = this.stats ??= {}; for (const e of p.ev) { ST[e.type] = (ST[e.type] || 0) + 1; this.sound.event(e, p); if (e.type === 'land') { inp.rumble(e.imp / 9, 90 + e.imp * 14); if (!Q.off) this.cam.kick(e.imp); this.fx.burst(p.x, this.data.height(p.x, p.z), p.z, 4 + e.imp * 1.6 | 0, 'dust', 1.2); } if (e.type === 'clean') { if (e.turns) this.ui.tip('spun', e.turns > 1 ? tr("轉滿兩圈，落地更快") : tr("轉滿一圈，落地更快"), '', 2.6); else this.ui.tip('clean', tr("落地乾淨，速度會留住"), tr("落地乾淨，速度會留住"), 2.6); if (!e.turns && e.T > .85 && this.ui.seen?.clean && inp.device !== 'touch' && !this.auto && !this.simInput) this.ui.tip('spin', tr("跳得夠高時，空中按住空白鍵和 A 或 D 轉一圈"), '', 4, tr("跳得夠高時，空中按住 A 並左右推搖桿轉一圈")); } if (e.type === 'splash') { const wl = this.data.water(p.x, p.z); this.fx.splash(p, wl); this.props.wake(p.x, p.z, sat(p.speed / 7)); } if (e.type === 'bump') inp.rumble(.3, 70); if (e.type === 'crash') { inp.rumble(1, 320); this.cam.shake = 1.1; this.cam.kick(5 + Math.min(3, e.v * .3)); this.fx.burst(p.x, this.data.height(p.x, p.z), p.z, 16, 'dust', 2); } if (e.type === 'up' && e.far || e.type === 'sink') this.cam.snap(); /* 原地站起來就讓鏡頭自己跟上，不硬切 */ } p.ev.length = 0;
     // 時間與天氣
     if (!frozen && (!this.manual || this.flow)) { if (this.hourSel === 'auto') { const h = this.hour, gold = h > 18.2 && h < 20.4 || h > 4.2 && h < 7 ? .45 : h > 21 || h < 3.6 ? 1.6 : 1; let r = gold / 95; /* 漫遊時每亮一道光，天色就往前走一段：清晨出發、黃昏抵達最後一道；走在前面就放慢，不會停 */ if (this.mode === 'roam' && this.stage < PLACES.length && h > 4.5 && h < 19.6) { const lag = DAY[this.stage] - h, over = h - DAY[this.stage + 1]; if (lag > 0 && lag < 5) r += Math.min(lag, 1.2) / 26; else if (over > -.6) r *= lerp(1, .3, smooth(-.6, .2, over)); } this.rate = damp(this.rate ?? r, r, .8, dt); this.hour = (h + dt * this.rate) % 24; } else { let d = this.hourT - this.hour; d -= Math.round(d / 24) * 24; this.hour = (this.hour + clamp(d, -dt * 1.6, dt * 1.6) + 24) % 24; } } const h = this.hour, wx = this.wx; wx.cloud = .40 + .09 * Math.sin(t * .006 + 1) + .03 * Math.sin(t * .017); const dawn = smooth(3.4, 5, h) * (1 - smooth(6.2, 8.6, h)); wx.mist = dawn * .010 + smooth(20.6, 22.5, h) * .0016; wx.haze = 2.3e-5 + dawn * 1.8e-5 + smooth(17, 19, h) * (1 - smooth(20.5, 22, h)) * 1.7e-5; U.uMistH.value = 36; U.uWet.value = dawn; U.uWind.value.z = .75 + .3 * Math.sin(t * .013) + .5 * sat((p.x - 900) / 400); U.uCloud.value.y = t * 6.5; U.uCloud.value.z = t * 4.2; U.uTime.value = t;
     if (this.state !== 'finale') this.islands.finale = damp(this.islands.finale, 0, .3, dt); this.fx.finale = this.islands.finale; this.islands.sink = Q.sink;
@@ -157,8 +158,8 @@ export class Game {
         this.ui.dialogue.textContent = '';
       } else {
         this.ui.dialogue.textContent = elapsed < 5.6
-          ? '再睜眼時，我躺在草原上。老闆的單子夾在車鈴下。'
-          : '湖水退了。那座會走路的山，正在等我。';
+          ? tr("再睜眼時，我躺在草原上。老闆的單子夾在車鈴下。")
+          : tr("湖水退了。那座會走路的山，正在等我。");
       }
     }
     this.ui.dialogue.classList.toggle('awakening', this.openingTime != null);
@@ -177,22 +178,22 @@ export class Game {
     this.tipContext=context;
     if(context==='bike'){
       if(Q.phase==='fight'&&Math.hypot(Q.col.x-p.x,Q.col.z-p.z)<60){
-        if(!p.crash)tip('off','按 E 下車','按 X 下車','點「下車」靠近巨像');
+        if(!p.crash)tip('off',tr("按 E 下車"),tr("按 X 下車"),tr("點「下車」靠近巨像"));
         return;
       }
-      if(p.dist>40)tip('bell','按 F 搖鈴，往亮起的地方騎','按十字鍵 ↑ 搖鈴，循光前進','點「鈴」，往亮起的地方騎');
-      if(p.dist>160)tip('sprint','按住 Shift 衝刺　空白鍵跳躍','按住 RB 衝刺　A 跳躍','按住右側踩踏，上滑跳躍，下滑煞車');
+      if(p.dist>40)tip('bell',tr("按 F 搖鈴，往亮起的地方騎"),tr("按十字鍵 ↑ 搖鈴，循光前進"),tr("點「鈴」，往亮起的地方騎"));
+      if(p.dist>160)tip('sprint',tr("按住 Shift 衝刺　空白鍵跳躍"),tr("按住 RB 衝刺　A 跳躍"),tr("按住右側踩踏，上滑跳躍，下滑煞車"));
     }else if(context==='tool'){
-      tip('tool','按住 E 舉起金屬桿，放開敲擊','按住 X 舉起金屬桿，放開敲擊','按住「桿」舉起金屬桿，放開敲擊');
+      tip('tool',tr("按住 E 舉起金屬桿，放開敲擊"),tr("按住 X 舉起金屬桿，放開敲擊"),tr("按住「桿」舉起金屬桿，放開敲擊"));
     }else if(context==='climb'){
-      tip('hold','按住 Shift，用 WASD 攀爬','按住 RT，用左搖桿攀爬','滑動左側攀爬，點「放」鬆手');
+      tip('hold',tr("按住 Shift，用 WASD 攀爬"),tr("按住 RT，用左搖桿攀爬"),tr("滑動左側攀爬，點「放」鬆手"));
     }else if(!Q.mnt&&m.mode==='foot'){
       if(Q.phase==='fight'&&Q.col&&!Q.col.dead&&Q.col.dist(m.p.x,m.p.y+1,m.p.z)<3){
-        tip('grab','靠近長草或藤蔓，按住 Shift 抓緊','靠近長草或藤蔓，按住 RT 抓緊','靠近長草或藤蔓，點「抓」');
+        tip('grab',tr("靠近長草或藤蔓，按住 Shift 抓緊"),tr("靠近長草或藤蔓，按住 RT 抓緊"),tr("靠近長草或藤蔓，點「抓」"));
       }else if(!m.on&&Q.offT>8&&Math.hypot(p.x-m.p.x,p.z-m.p.z)>12){
-        tip('call','按 F 叫車，靠近後按 E 上車','按十字鍵 ↑ 叫車，靠近後按 X 上車','點「鈴」叫車，靠近後點「上車」');
+        tip('call',tr("按 F 叫車，靠近後按 E 上車"),tr("按十字鍵 ↑ 叫車，靠近後按 X 上車"),tr("點「鈴」叫車，靠近後點「上車」"));
       }else if(!m.on){
-        tip('foot','WASD 走動，靠近單車按 E 上車','左搖桿走動，靠近單車按 X 上車','滑動左側走動，滑動右側轉頭');
+        tip('foot',tr("WASD 走動，靠近單車按 E 上車"),tr("左搖桿走動，靠近單車按 X 上車"),tr("滑動左側走動，滑動右側轉頭"));
       }
     }
   }
@@ -200,7 +201,7 @@ export class Game {
   quietP(A, p) { const q = this._qp ??= Object.create(p); Object.assign(q, { speed: 0, cad: 0, skid: 0, grass: 0, bush: 0, ground: 1, surf: 'grass', x: A.x, z: A.z, yaw: A.yaw }); return q; }
   // 登場：騎行不中斷，鏡頭只是慢慢把視線帶過去，幾秒後交還
   cineCam(dt, Q) { const c = this.camera, k = Q.cine ? smooth(0, 2.0, Q.cine.t) * (1 - smooth(Q.cine.T - 1.7, Q.cine.T, Q.cine.t)) : 0; if (k <= 0 || this.cam.mode === 'photo') return; let l = Q.lookPt(), f = Q.cine.fov || 38; if (Q.cine.tall) { /* 登場：往後退同時拉長焦距，騎士變小、巨像變大 */ const p = this.phys, dx = Q.col.x - p.x, dz = Q.col.z - p.z, D = Math.hypot(dx, dz), ux = dx / D, uz = dz / D, B = 21, s = Q.cine.side ||= ((c.position.x - p.x) * -uz + (c.position.z - p.z) * ux) < 0 ? -1 : 1, x = p.x - ux * B - uz * 3.0 * s, z = p.z - uz * B + ux * 3.0 * s; f = clamp(114.6 * Math.atan(Q.cine.tall * .98 / (D + B)), 17, 38); const y = Math.max(this.data.height(x, z) + 2.2, this.data.height((x + p.x) / 2, (z + p.z) / 2) + 1.9, p.y + .9), T = V(x, y, z), up = Math.tan((f * .5 - 7.2) * Math.PI / 180); c.position.lerp(T, k); l = V(c.position.x + ux * 100, c.position.y + 100 * up, c.position.z + uz * 100); } const m = new THREE.Matrix4().lookAt(c.position, l, V(0, 1, 0)), q = new THREE.Quaternion().setFromRotationMatrix(m); c.quaternion.slerp(q, k * (Q.cine.tall ? 1 : .8)); c.fov = lerp(c.fov, f, k); c.updateProjectionMatrix(); c.updateMatrixWorld(); }
-  checkBeacons() { if (this.mode !== 'roam') return; const p = this.phys; if (this.guideAt && this.time > this.guideAt) { this.guideAt = 0; if (this.stage < PLACES.length) this.guide(5); } this.fx.beacons.forEach((b, i) => { if (b.done || Math.hypot(p.x - b.P.x, p.z - b.P.z) > 13) return; /* 早一點觸發，才看得到花瓣在眼前張開 */ b.done = true; b.flash = 2.6; this.ring(b.P.x, b.P.z); this.guideAt = this.time + 6.5; this.ui.say(b.P.name + '的光亮了', 5, '島上：' + CHANGES[this.stage]); this.stage++; this.save(); this.input.rumble(.35, 260); this.dotT = 7; this.sound.event({ type: 'beacon' }); this.fx.burst(b.P.x, b.y + .6, b.P.z, 10, 'dust', 1); if (this.stage >= PLACES.length) this.finaleAt = this.time + 5.5; }); if (this.finaleAt && this.time > this.finaleAt) { this.finaleAt = 0; this.state = 'finale'; this.finT = .001; this.finH = this.hour; } }
+  checkBeacons() { if (this.mode !== 'roam') return; const p = this.phys; if (this.guideAt && this.time > this.guideAt) { this.guideAt = 0; if (this.stage < PLACES.length) this.guide(5); } this.fx.beacons.forEach((b, i) => { if (b.done || Math.hypot(p.x - b.P.x, p.z - b.P.z) > 13) return; /* 早一點觸發，才看得到花瓣在眼前張開 */ b.done = true; b.flash = 2.6; this.ring(b.P.x, b.P.z); this.guideAt = this.time + 6.5; this.ui.say(b.P.name + tr("的光亮了"), 5, tr("島上：") + CHANGES[this.stage]); this.stage++; this.save(); this.input.rumble(.35, 260); this.dotT = 7; this.sound.event({ type: 'beacon' }); this.fx.burst(b.P.x, b.y + .6, b.P.z, 10, 'dust', 1); if (this.stage >= PLACES.length) this.finaleAt = this.time + 5.5; }); if (this.finaleAt && this.time > this.finaleAt) { this.finaleAt = 0; this.state = 'finale'; this.finT = .001; this.finH = this.hour; } }
   // 結局的機位：車手一定在畫面裡；樹與大石頭可以當邊框，但不能擋住主島。原地怎麼擺都擋，就趁轉暗時把車手移到附近看得開的地方
   planFinale() {
     const p = this.phys, c = this.camera, W = this.data.world, core = this.islands.corePos(V(0, 0, 0)), col = this.quest.col?.dead ? this.quest.col : null, M = col ? (col.segs ? col.segs[3].p : col) : p, O = [...W.trees.map(t => [t[0], t[1], 4.6 * t[2]]), ...W.rocks.filter(r => r[2] > 1.2).map(r => [r[0], r[1], r[2] * 1.2])].filter(o => Math.hypot(o[0] - M.x, o[1] - M.z) < (col ? 260 : 120)), hf = Math.atan(Math.tan((c.aspect < 1 ? 74 : 54) * Math.PI / 360) * c.aspect), ov = (b, r, h) => Math.max(0, Math.min(b + r, h) - Math.max(b - r, -h)) / (2 * h), H = (x, z) => this.data.height(x, z), g0 = H(p.x, p.z);
@@ -222,7 +223,7 @@ export class Game {
     this.reunion.update(f, a);
     if (f > 31 && !this._said) {
       this._said = 1;
-      this.ui.say('第二章　島影之下　完', 6, '', true);
+      this.ui.say(tr("第二章　島影之下　完"), 6, '', true);
     }
     if (f > 39 || (f > 31 && this.input.pressed.size)) {
       // 略過時直接收起章卡，不能把剩餘的顯示時間和淡出帶回騎乘。

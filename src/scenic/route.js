@@ -1,12 +1,13 @@
+import { tr } from '../locale.js';
 import {smooth,clamp,ridged,fbm} from '../core/noise.js';
 
 export const routes = {
-  coast: {name:'潮風海岸',bike:'road',hour:12.85,width:2.55,length:1440,finish:'白浪岬'},
-  river: {name:'夕照河濱',bike:'city',hour:18.68,width:2.35,length:1200,finish:'落日橋'},
-  forest:{name:'杉林古道',bike:'trail',hour:13.7,width:1.36,length:960,finish:'山頂林場'},
-  glacier:{name:'冰川湖岸',bike:'trail',hour:14.1,width:2.45,length:960,finish:'冰舌觀景台'}
+  coast: {name:tr("潮風海岸"),bike:'road',hour:12.85,width:2.55,length:1440,finish:tr("白浪岬")},
+  river: {name:tr("夕照河濱"),bike:'city',hour:18.68,width:2.35,length:1200,finish:tr("落日橋")},
+  forest:{name:tr("杉林古道"),bike:'trail',hour:13.7,width:1.36,length:960,finish:tr("山頂林場")},
+  glacier:{name:tr("冰川湖岸"),bike:'trail',hour:14.1,width:2.45,length:960,finish:tr("冰舌觀景台")}
 };
-export const bikes={road:'公路車',city:'城市車',trail:'登山車'};
+export const bikes={road:tr("公路車"),city:tr("城市車"),trail:tr("登山車")};
 
 // 里程向西，橫向往北。繪圖、輪胎接地和護欄均取樣同一條曲線。
 export class Route {

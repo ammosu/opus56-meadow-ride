@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 import * as THREE from 'three';
 import { lakeUniforms, lakeWeather, lightShaft } from './lake-weather.js';
 import { Hill } from '../island/colossus/hill.js';
@@ -67,7 +68,7 @@ export class LakeWatcher {
       if (this.echo > 0 && (this.echo -= dt) <= 0) {
         game.sound.event({ type: 'watcherCall' });
         game.input.rumble(.24, 300);
-        game.ui.say('湖心傳來回音', 3.5, '低低的，像有人跟著車鈴哼了一聲。');
+        game.ui.say(tr("湖心傳來回音"), 3.5, tr("低低的，像有人跟著車鈴哼了一聲。"));
       }
       if (game.story.on && game.story.dl.st === 'ride' && game.jn.st === 'down') {
         this.stepsIn = (this.stepsIn ?? 23) - dt;

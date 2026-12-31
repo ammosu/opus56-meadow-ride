@@ -1,7 +1,8 @@
+import { tr } from '../../locale.js';
 // 只記平面座標、時間和實際貨損，重看時才畫圖。點位抽稀，等在路旁或繞圈也不會無限長大。
 import { mountainEast } from '../../world/mountain.js';
 const LIMIT = 480, MARKS = 8;
-export const REASONS = ['顛簸','落地','擦撞','摔車'];
+export const REASONS = [tr("顛簸"),tr("落地"),tr("擦撞"),tr("摔車")];
 const clock = t => Math.round(t * 10) / 10;
 const finite = Number.isFinite;
 const xy = v => finite(v) && Math.abs(v) <= 4096;

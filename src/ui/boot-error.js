@@ -1,11 +1,12 @@
+import { tr } from '../locale.js';
 import './boot-error.css';
 
 export function bootError(boot, error) {
   console.error(error);
   boot.classList.add('bad');
   offerRetry(boot, /creating WebGL context/i.test(error?.message)
-    ? '無法啟動繪圖功能，請確認瀏覽器支援 WebGL 2。'
-    : '遊戲資料載入失敗，請重新載入。');
+    ? tr("無法啟動繪圖功能，請確認瀏覽器支援 WebGL 2。")
+    : tr("遊戲資料載入失敗，請重新載入。"));
 }
 
 function offerRetry(panel, text) {
@@ -14,7 +15,7 @@ function offerRetry(panel, text) {
   message.textContent = text;
   const retry = document.createElement('button');
   retry.type = 'button';
-  retry.textContent = '重新載入';
+  retry.textContent = tr("重新載入");
   retry.onclick = () => location.reload();
   retry.onkeydown = event => event.stopPropagation();
   panel.append(retry);
@@ -33,6 +34,6 @@ export function watchGraphics(game) {
     panel.append(document.createElement('p'));
     document.body.append(panel);
     panel.showModal();
-    offerRetry(panel, '畫面中斷，恢復後會自動重新載入。');
+    offerRetry(panel, tr("畫面中斷，恢復後會自動重新載入。"));
   }, { once: true });
 }

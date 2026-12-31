@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 記住使用者最後看的位置。旋轉時即使碰到圖邊，也不改寫原來的中心。
 const centers=new WeakMap();
 function move(frame,left,top){
@@ -11,16 +12,11 @@ function move(frame,left,top){
 export function postcard(image){
   const viewer=document.createElement('dialog');
   viewer.id='viewer';
-  viewer.setAttribute('aria-label','冰舌觀景台紀念照');
-  viewer.innerHTML=`<div class="photo-window"></div>
-    <form method="dialog">
-      <span>冰舌觀景台</span>
-      <button type="button" aria-pressed="false">原尺寸</button>
-      <button autofocus>關閉照片</button>
-    </form>`;
+  viewer.setAttribute('aria-label',tr("冰舌觀景台紀念照"));
+  viewer.innerHTML=`${tr("<div class=\"photo-window\"></div>\n    <form method=\"dialog\">\n      <span>冰舌觀景台</span>\n      <button type=\"button\" aria-pressed=\"false\">原尺寸</button>\n      <button autofocus>關閉照片</button>\n    </form>")}`;
   const frame=viewer.firstElementChild;
   const caption=viewer.querySelector('span'),zoom=viewer.querySelector('button');
-  image.alt='深色山脊之間，藍白冰舌伸向漂滿碎冰的湖面';
+  image.alt=tr("深色山脊之間，藍白冰舌伸向漂滿碎冰的湖面");
   image.draggable=false;
   frame.append(image);
   document.body.append(viewer);
@@ -35,8 +31,8 @@ export function postcard(image){
     drag=null;
     viewer.classList.toggle('detail',on);
     zoom.ariaPressed=String(on);
-    zoom.textContent=on?'看全圖':'原尺寸';
-    caption.textContent=on?'拖曳看細節':'冰舌觀景台';
+    zoom.textContent=on?tr("看全圖"):tr("原尺寸");
+    caption.textContent=on?tr("拖曳看細節"):tr("冰舌觀景台");
     // 從冰舌與湖面交界開始，保留整幅照片的可達範圍。
     if(on){
       if(!centers.has(frame))centers.set(frame,{x:image.naturalWidth/2,y:image.naturalHeight*.62});
@@ -75,7 +71,7 @@ export function postcard(image){
 export function panPhoto(viewer,x,y,device){
   if(!viewer?.open||!viewer.classList.contains('detail'))return;
   const caption=viewer.querySelector('span');
-  const hint=device==='pad'?'右搖桿移動':device==='key'?'方向鍵移動':'拖曳看細節';
+  const hint=device==='pad'?tr("右搖桿移動"):device==='key'?tr("方向鍵移動"):tr("拖曳看細節");
   if(caption.textContent!==hint)caption.textContent=hint;
   if(x||y){
     const frame=viewer.firstElementChild;

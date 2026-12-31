@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 《順風行》的現場：訂單紙條、五趟的時刻與天氣、雨、過場、鈴、騎出來的路。規則在 delivery.js，這裡只管看到與聽到的。
 import * as THREE from 'three'; import { U } from '../render/glsl.js'; import { SUMMIT, DOCK } from '../world/layout.js'; import { Worn, WS } from '../world/worn.js'; import { GoodsWorld, buildCargo } from '../world/goods.js'; import { Delivery, TRIPS, NUM } from './delivery.js'; import { clamp, damp, lerp, sat, smooth } from '../core/noise.js';
 import { LakeGuide } from './lake-guide.js';
@@ -22,7 +23,7 @@ export class Story {
   savePaths(part) { if (this.g.extras?.rides.active || !this.keep || this.g.auto && !this.g.q.has('keep')) return; try { localStorage.setItem(KP, JSON.stringify(this.worn.save(part))); } catch { } }
   peek() { if (!this.keep) return null; try { const o = JSON.parse(localStorage.getItem(KS)); return o && o.v === 1 && Number.isInteger(o.n) && o.n >= 0 && o.n < 5 && (o.n > 0 || o.opened || o.st !== 'order') && !o.over ? o : null; } catch { return null; } }
   save() { if (this.g.extras.rides.active) return this.g.extras.rides.save(); /* 還在開場時不能存：會把上次的進度蓋掉 */ if (!this.on || !this.keep || this.g.state === 'title' || this.g.trip0 || this.sc || this.dl.over || this.g.auto && !this.g.q.has('keep')) return; this.g.extras.records.save(KS, this.dl.save(this.g.hour)); if (document.hidden || (this.sv = (this.sv || 0) + 1) % 6 === 0) this.savePaths(true); }
-  name() { const o = this.peek(); return o ? `第${NUM[o.n]}趟` : ''; }
+  name() { const o = this.peek(); return o ? `${tr("第")}${NUM[o.n]}${tr("趟")}` : ''; }
   // ---- 開場與對白 ----
   open() {
     const g = this.g, d = this.dl;
@@ -89,11 +90,11 @@ export class Story {
     if (d.st !== 'order' || this.g.state !== 'ride') { u.slip(null); return; }
     const t = d.trip, k = d.good;
     u.slip({
-      storyTrip: d.n, head: `第${NUM[d.n]}趟`, main: t.order || k.name,
-      unit: t.order ? '帶空箱到城裡的收貨窗' : d.n===2 ? '一大袋・48 公斤' : k.unit,
-      note: t.order ? (d.requested ? '' : '請騎車下山的那位來。') + t.note :
-        d.more ? [t.note, '多載 24 公斤土，騎穩多換雨'] :
-        d.felt ? [t.note, '村裡送的羊毛氈，防震'] : t.note,
+      storyTrip: d.n, head: `${tr("第")}${NUM[d.n]}${tr("趟")}`, main: t.order || k.name,
+      unit: t.order ? tr("帶空箱到城裡的收貨窗") : d.n===2 ? tr("一大袋・48 公斤") : k.unit,
+      note: t.order ? (d.requested ? '' : tr("請騎車下山的那位來。")) + t.note :
+        d.more ? [t.note, tr("多載 24 公斤土，騎穩多換雨")] :
+        d.felt ? [t.note, tr("村裡送的羊毛氈，防震")] : t.note,
       rules: t.rules, par: d.n < 4 && t.par,
       requested: d.requested, pick: d.pick, picks: d.picks
     });
@@ -134,16 +135,16 @@ export class Story {
       const before = d.unsteady;
       d.update(dt, ev);
       if (before < 1 && d.unsteady >= 1) {
-        const hint = '土袋晃得厲害，入彎前先減速，保住多載的獎勵';
+        const hint = tr("土袋晃得厲害，入彎前先減速，保住多載的獎勵");
         g.ui.tip('extraSway',hint,hint,4);
       }
       this.talk(dt);
     }
     /* 路太顛：到受傷門檻的六成就開始響，越接近越密。過了才會傷 */
     if (this.on && d.st === 'ride' && g.state === 'ride' && d.rat > .6 && (this.rt = (this.rt || 0) - dt) < 0) { this.rt = lerp(.42, .10, sat((d.rat - .6) / .6)); g.sound.event({ type: 'rattle', k: sat(d.rat - .3), glass: d.trip.good === 'glass' }); }
-    /* 第二趟起，快到近路的入口時提一次：鈴聲照得出來 */ if (this.on && d.n > 0 && d.st === 'ride' && g.jn.st === 'down' && this.ct?.some(i => g.jn.i > i - 14 && g.jn.i < i - 3)) g.ui.tip('near', '按 E 響鈴，找找附近的捷徑', '按鈴找找附近的捷徑', 4, '按 X 響鈴，找找附近的捷徑');
+    /* 第二趟起，快到近路的入口時提一次：鈴聲照得出來 */ if (this.on && d.n > 0 && d.st === 'ride' && g.jn.st === 'down' && this.ct?.some(i => g.jn.i > i - 14 && g.jn.i < i - 3)) g.ui.tip('near', tr("按 E 響鈴，找找附近的捷徑"), tr("按鈴找找附近的捷徑"), 4, tr("按 X 響鈴，找找附近的捷徑"));
     if (this.on && !this.sc) this.shower(dt);
-    /* 第一次騎上自己以前的線，提一次 */ if (this.on && d.n > 0 && d.st === 'ride' && g.jn.st === 'down' && !p.crash) { this.wt = (p.cv?.worn || 0) > .25 && p.speed > 4 ? (this.wt || 0) + dt : 0; if (this.wt > 1.2) g.ui.tip('worn', '沿著舊車轍騎，貨比較穩。', '沿著舊車轍騎，貨比較穩。', 4); }
+    /* 第一次騎上自己以前的線，提一次 */ if (this.on && d.n > 0 && d.st === 'ride' && g.jn.st === 'down' && !p.crash) { this.wt = (p.cv?.worn || 0) > .25 && p.speed > 4 ? (this.wt || 0) + dt : 0; if (this.wt > 1.2) g.ui.tip('worn', tr("沿著舊車轍騎，貨比較穩。"), tr("沿著舊車轍騎，貨比較穩。"), 4); }
     if (this.on && g.state === 'ride') g.extras.ride(dt, ev);
     this.sync(false, dt);
   }
@@ -176,7 +177,7 @@ export class Story {
     const B = this.B; if (B && dt) { B.t += dt; U.uBw.value = B.w || 1; U.uBell.value.set(B.x, B.z, Math.min(B.R, B.t * (B.v || 24)), (1 - smooth(B.f || 3.6, B.f ? 3.1 : 6.2, B.t)) * (B.k || 1) * lerp(3.1 / U.uExposure.value, .9, U.uNight.value)); if (B.t > 6.2) { this.B = null; U.uBell.value.w = 0; } }
     if (this.answer > 0 && dt) { this.answer -= dt; if (this.answer <= 0) { g.sound.event({ type: 'bellFar' }); if (!this.heardReply && this.on && d.n===4 && d.st==='ride' && !g.extras.rides.active) {
         this.heardReply=true;
-        g.ui.say('〔雲上也響了一聲〕',2.8,'');
+        g.ui.say(tr("〔雲上也響了一聲〕"),2.8,'');
       }
       g.islands.finale = Math.max(g.islands.finale, .55); this.reply(lerp(.30, .065, U.uNight.value)); } }
     W.update(on && f, this.tips.gifts);
@@ -213,7 +214,7 @@ export class Story {
   updScene(dt) {
     if (this.sc?.kind === 'opening') return this.intro(dt);
     const g = this.g, c = g.camera, s = this.sc, f = s.t += dt, r = s.res, END = r.n === 3 ? 9.6 : 8.4; g.ui.speak(atTime(s.words, f)); if (f > 1.6 && f < END - .7 && ((s.skip || g.input.pressed.size) && !g.simInput)) s.t = END - .7; g.input.pressed.clear(); g.fade = f < .7 ? 1 - smooth(0, .6, f) : smooth(.8, 1.5, f) * (1 - smooth(END - .7, END, f));
-    if (f > .7) { if (!s.in) { s.in = 1; g.phys.reset(SUMMIT.x, SUMMIT.z, SUMMIT.yaw); g.W3.zone = 'ground'; g.rig.root.visible = false; g.ui.receipt({ storyTrip:r.n, head: `第${NUM[r.n]}趟`, main: this.dl.good.name, unit:this.dl.good.unit, state: r.q > .92 ? '完好' : r.q > .6 ? '有損傷' : r.q > 0 ? '破損' : '全毀', late: r.late, t: r.t, q: r.q, early: r.early, tip: r.tip,
+    if (f > .7) { if (!s.in) { s.in = 1; g.phys.reset(SUMMIT.x, SUMMIT.z, SUMMIT.yaw); g.W3.zone = 'ground'; g.rig.root.visible = false; g.ui.receipt({ storyTrip:r.n, head: `${tr("第")}${NUM[r.n]}${tr("趟")}`, main: this.dl.good.name, unit:this.dl.good.unit, state: r.q > .92 ? tr("完好") : r.q > .6 ? tr("有損傷") : r.q > 0 ? tr("破損") : tr("全毀"), late: r.late, t: r.t, q: r.q, early: r.early, tip: r.tip,
         drops: clamp(Math.round(r.rain / .29) + (r.early ? 1 : 0), 0, 6) }); }
       const wet = sat(.09 + r.rain * .34 + (r.early ? .46 : 0)); /* 雨漸漸停了，看到山上濕草的反光 */ this.wx.rain = smooth(.8, 1.9, f) * (1 - (r.n === 3 ? smooth(3.4, 4.8, f) : smooth(5.0, 6.6, f))); this.wx.dim = this.wx.rain * lerp(.42, 1, wet); this.world.uR.value = g.sound.rain = this.wx.rain * wet; U.uRn.value = smooth(1.2, 3, f) * (1 - .55 * smooth(5.4, 8, f)) * wet; s.lush = lerp(this.dl.lush, s.to, smooth(2.2, 5.6, f)); g.hour = lerp(s.h0, s.h1, smooth(.7, END, f));
       s.insert=!!r.tip && f<3.27;
@@ -221,7 +222,7 @@ export class Story {
       else if (r.n===2 && f>=3.27 && g.watcher.hill) this.lakeGuide.evening(c);
       else if (r.n===3 && f>=5.95 || r.n===1 && f>=4.85) this.village.night(3,smooth(4.85,END,f));
       else if (r.n < 3) this.village.night(r.n,smooth(.7,END,f)); else { /* 第四趟夜裡：山頂往下看，島在左邊，鈴聲從那裡回來 */ const p = g.phys, k = smooth(.7, END, f), b = .20 + .06 * k, bk = lerp(30, 24, k), sd = -8, gy = g.data.height(p.x, p.z); c.position.set(p.x - Math.sin(b) * bk + Math.cos(b) * sd, gy + 21, p.z + Math.cos(b) * bk + Math.sin(b) * sd); c.lookAt(c.position.x + Math.sin(b) * 100, c.position.y - 15, c.position.z - Math.cos(b) * 100); c.fov = c.aspect < 1 ? 62 : 48; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
-      if (r.n===2 && f>=4.85 && s.words[1][1]==='主角') g.ui.paper.classList.add('reveal');
+      if (r.n===2 && f>=4.85 && s.words[1][1]===tr("主角")) g.ui.paper.classList.add('reveal');
       if(r.n===0 && f>1.25 && !s.drip){s.drip=true;g.sound.event({type:'bucket'});}
       if (r.n === 3 && f > 4.5 && !s.rang) { /* 島上有人按了那個車鈴：一點暖光，然後聲音沿著整片谷地的草推過來。跟玩家自己按鈴是同一種光 */ s.rang = 1; g.sound.event({ type: 'bellFar', cracked:r.q===0 }); this.reply(.048); } }
     if (f >= END) { g.ui.speak(); this.wx.rain = this.wx.dim = 0; this.world.uR.value = 0; g.sound.rain = 0; g.rig.root.visible = true; this.dl.next(); this.sc = null; this.fly?.o?.removeFromParent(); this.fly = null; g.state = 'ride'; this.stand(); this.near(); this.standT = 0; g.upT = .55; g.ui.slip(null); this.show(); this.sync(true); this.save(); }
@@ -244,7 +245,7 @@ export class Story {
       }
       if (f>=25.1 && !L.callCaption) {
         L.callCaption=true;
-        g.ui.line('湖心傳來一聲長鳴。腳下的城，動了。', 3.6);
+        g.ui.line(tr("湖心傳來一聲長鳴。腳下的城，動了。"), 3.6);
       }
       if (f > 25 && f < 26.4 && !g.cam.reduced) {
         const shake = Math.sin((f-25)*Math.PI/1.4);
@@ -252,7 +253,7 @@ export class Story {
         c.rotateZ(.012 * Math.sin((f-25)*4.49) * shake);
         c.updateMatrixWorld();
       }
-      if (f > 30 && !L.card) { L.card = 1; g.ui.line('第一章　順風行　完', 4.6, true);
+      if (f > 30 && !L.card) { L.card = 1; g.ui.line(tr("第一章　順風行　完"), 4.6, true);
         this.dl.over = true;
         const saved=this.g.extras.records.finish();
         // 通關記號和接續點至少保留一份。這次仍可透過 history 進第二章。

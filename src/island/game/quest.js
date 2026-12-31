@@ -1,10 +1,11 @@
+import { tr } from '../../locale.js';
 // 旅程：趕路 → 登場 → 攀戰 → 倒下 → 下一座 → 結局。也管下車、上車、呼喚單車、搖鈴問路，以及巨像動作對世界的影響。
 import * as THREE from 'three';
 import { Man } from './man.js'; import { OffPose } from '../bike/pose.js'; import { Canal } from '../colossus/canal.js'; import { Hill } from '../colossus/hill.js'; import { Falls } from '../colossus/falls.js'; import { Skin } from '../colossus/skin.js'; import { Deco } from '../colossus/deco.js'; import { V, clamp, sat, lerp, smooth } from '../colossus/rig.js'; import { damp } from '../core/noise.js'; import { AutoPlay } from './autoplay.js'; import { START } from '../world/layout.js'; import { U } from '../render/glsl.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SOUND = 340;
 const CX = -905, CZ = -800; // 湖東岸：半徑 120 的圈，西半邊踩進不到 1.3 公尺深的淺水，東半邊是平坦的草
-export const SITES = [{ id: 'hill', name: '負丘', Make: Hill, x: 100, z: -300, yaw: 2.6, wake: 210, bike: [20, 60], opt: { h: .42, hs: { shin: .3, thigh: .3, knee: .26, foot: .26, ring: .26, neck: .28, eye: .16 } } },
-  { id: 'canal', name: '長渠', Make: Canal, x: CX, z: CZ, yaw: 1.2, wake: 165, bike: [20, 60], opt: { h: .36, hs: { eye: .1, wheel: .2, head: .28 } } }];
+export const SITES = [{ id: 'hill', name: tr("負丘"), Make: Hill, x: 100, z: -300, yaw: 2.6, wake: 210, bike: [20, 60], opt: { h: .42, hs: { shin: .3, thigh: .3, knee: .26, foot: .26, ring: .26, neck: .28, eye: .16 } } },
+  { id: 'canal', name: tr("長渠"), Make: Canal, x: CX, z: CZ, yaw: 1.2, wake: 165, bike: [20, 60], opt: { h: .36, hs: { eye: .1, wheel: .2, head: .28 } } }];
 const IDLE = { x: 0, y: 0, dx: 0, dz: 0, grab: false, jump: false, act: false };
 export class Quest {
   constructor(g) { this.g = g; this.man = new Man(g.data); this.pose = new OffPose(g.rig, g.scene); this.cols = []; this.waves = []; this.late = []; this.sees = {}; this.ch = 0; this.phase = 'travel'; this.t = 0; this.bellT = 0; this.light = 0; this.dark = 0; this.sink = 0; g.phys.solid = (x, y, z, r) => this.solid(x, y, z, r); this.load(0); this.reset(); }
@@ -99,14 +100,14 @@ export class Quest {
   clear(a, c) { const D = this.g.data, y0 = D.height(a.x, a.z) + 2, y1 = c.y0() + (c.topH || 20); for (let i = 1; i < 14; i++) { const k = i / 14; if (D.height(lerp(a.x, c.x, k), lerp(a.z, c.z, k)) > lerp(y0, y1, k)) return false; } return true; }
   flow(dt, c, a) {
     const g = this.g; if (!c || g.state !== 'ride') return; const d = Math.hypot(c.x - a.x, c.z - a.z);
-    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name + (this.ch ? '　／　引水巨像' : '　／　托城巨像'), 5, this.ch === 0
-        ? '牠背上那圈銅環，托著整座浮游城。'
-        : '長渠每跑一步，就把水送上天空，推動城裡的輪機。'); this.hearCol('answer', c.x, c.z, .8); }
+    if (this.phase === 'travel' && d < this.site.wake && (d < 85 || this.clear(a, c))) { this.phase = 'intro'; this.pt = 0; this.cine = { t: 0, T: 6, tall: this.site.tall || 40 }; this.g.ui.say(this.site.name + (this.ch ? tr("　／　引水巨像") : tr("　／　托城巨像")), 5, this.ch === 0
+        ? tr("牠背上那圈銅環，托著整座浮游城。")
+        : tr("長渠每跑一步，就把水送上天空，推動城裡的輪機。")); this.hearCol('answer', c.x, c.z, .8); }
     if (this.phase === 'intro') { this.pt += dt; if (this.pt > 5) { this.phase = 'fight'; this.pt = 0; } }
     if (this.phase === 'fight') { this.pt += dt; this.firstUp(dt, c); this.hintUpd(dt, c, a); if (c.dead) { this.phase = 'fall'; this.pt = 0; } else if (d > 520) { this.phase = 'travel'; c.st = 'patrol'; } }
     if (this.phase === 'fall') { this.pt += dt; this.fallT = c.dieT; if (c.dieT > 13.4 && !c.freed) { c.freed = 1; this.light = 1.15; } /* 最後一點光離開牠，往島上去；光到了，島才歪下去 */ if (c.dieT > 15 && this.sinkT !== this.ch + 1) { this.sinkT = this.ch + 1; this.bikeOut(c); this.later(1.4, () => g.sound.event({ type: 'isle' })); } if (c.dieT > 18.5) { c.gone = false; this.phase = 'after'; this.pt = 0;
-        if (this.ch === 0) g.ui.say('銅環鬆開了', 7, '城在往下降。負丘終於能歇一歇了。');
-        else g.ui.say('最後一道閥門開了', 8, '幾百年來，牠們一直在等人換班。'); c.settled = true; g.setStage(Math.max(0, 6 - 2 * (this.ch + 1))); } }
+        if (this.ch === 0) g.ui.say(tr("銅環鬆開了"), 7, tr("城在往下降。負丘終於能歇一歇了。"));
+        else g.ui.say(tr("最後一道閥門開了"), 8, tr("幾百年來，牠們一直在等人換班。")); c.settled = true; g.setStage(Math.max(0, 6 - 2 * (this.ch + 1))); } }
     if (this.phase === 'after') { this.pt += dt; if (this.pt > 9 && !this.next) { if (SITES[this.ch + 1]) { this.ch++; this.load(this.ch); this.phase = 'travel'; g.save(); /* 安靜一會兒之後，遠處有另一個聲音與一道光 */ this.later(5, () => { const q = this.col, b = this.actor(this.g.phys); if (this.phase !== 'travel') return; q.answer = 1; this.light = Math.max(this.light, 1.1); this.later(Math.min(3, Math.hypot(q.x - b.x, q.z - b.z) / SOUND), () => this.hearCol('answer', q.x, q.z, 1)); }); } else if (!this.off && this.pt > 14) { this.next = 1; this.phase = 'end'; g.ending(); } /* 最後一座：等騎士回到車上 */ } }
     if (this.cine) { this.cine.t += dt; if (this.cine.t > this.cine.T) this.cine = null; }
   }
@@ -137,7 +138,7 @@ export class Quest {
     this.pt = 0;
     if (!s.open.length) {
       this.returnToSite(SITES[0], this.site);
-      g.ui.say('銅環鬆開了', 6, '搖一搖車鈴，聽聽另一座巨像在哪裡。');
+      g.ui.say(tr("銅環鬆開了"), 6, tr("搖一搖車鈴，聽聽另一座巨像在哪裡。"));
     } else {
       this.returnToSite(this.site);
       if (s.open.length === c.weak.length) {
@@ -147,7 +148,7 @@ export class Quest {
       } else {
         this.phase = 'fight';
         c.st = 'wary';
-        g.ui.say(this.site.name, 5, '已開啟 ' + s.open.length + ' 道閥門，還有 ' + (c.weak.length - s.open.length) + ' 道。');
+        g.ui.say(this.site.name, 5, tr("已開啟 ") + s.open.length + tr(" 道閥門，還有 ") + (c.weak.length - s.open.length) + tr(" 道。"));
       }
     }
   }

@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 草徑教學只讀車況和當趟路線。固定在地上的箭頭不跟著車頭轉，也不介入操控。
 import * as THREE from 'three';
 import { PAD } from './delivery.js';
@@ -50,8 +51,8 @@ export class TrailGuide {
     if (!this.available(g) || g.ui.menuOn) return;
     this.on=!this.on;
     if (g.ui.seen) g.ui.seen.routeGuide=1;
-    if(this.on) g.ui.say('建議路線',3.4,'沿箭頭騎，看到金色雙箭頭就減速',true);
-    else g.ui.say('已關閉建議路線',1.6,'',true);
+    if(this.on) g.ui.say(tr("建議路線"),3.4,tr("沿箭頭騎，看到金色雙箭頭就減速"),true);
+    else g.ui.say(tr("已關閉建議路線"),1.6,'',true);
   }
   build(g) {
     const T=this.route=g.jn.T, pad=this.pad=g.jn.pad;

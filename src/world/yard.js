@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 村子的地基。x 朝山頂出發方向的右手邊，z 朝車尾。西坡的路要從田和車棚之間穿出去。
 import { SUMMIT } from './layout.js';
 export const HOUSE = { x: -8, z: 1.12, w: 6.8, d: 6.6, h: .64 };
@@ -13,7 +14,7 @@ const C = Math.cos(SUMMIT.yaw), S = Math.sin(SUMMIT.yaw);
 const point = (x,z) => ({ x: SUMMIT.x + C * x - S * z, z: SUMMIT.z + S * x + C * z });
 export function yardBlocks() {
   const a = [];
-  const add = (x,z,r,h) => a.push({ ...point(x,z), r, h, kind:'rock', why:'撞到矮牆' });
+  const add = (x,z,r,h) => a.push({ ...point(x,z), r, h, kind:'rock', why:tr("撞到矮牆") });
   for (const H of [HOUSE, SHED]) {
     const n = H === HOUSE ? 6 : 5;
     for (let j = 0; j < n; j++) for (let i = 0; i < 6; i++)

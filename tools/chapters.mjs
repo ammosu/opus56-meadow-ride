@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 const b=await chromium.launch({executablePath:process.env.CHROME, args:['--enable-unsafe-swiftshader','--mute-audio']});
 try {
 const p=await b.newPage({viewport:{width:800,height:450}});
+if(process.env.RIDE_LANG==='en')await p.addInitScript(()=>localStorage.setItem('ride.lang','en'));
+const en=process.env.RIDE_LANG==='en';
 const errors=[];
 p.on('pageerror',e=>{console.log(e); errors.push(e.message)});
 p.on('console',m=>{if(m.type()==='error'||(process.argv.includes('--strict')&&m.type()==='warning')){console.log(m.text().slice(-900));errors.push(m.text())}});
@@ -31,15 +33,18 @@ const cover=await p.addStyleTag({content:'#ui{visibility:hidden!important}'});
 await p.screenshot({path:'out/chapter-lake.jpg',quality:95,animations:'disabled'});
 await cover.evaluate(el=>el.remove());
 await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
- for(const [t,line] of [[2,'燈罩'],[7,'車轍'],[12,'一封信'],[16,'阿桂嬸'],[21,'我到了'],[26,'長鳴'],[31,'第一章'],[36,'']]){
+ const lines=document.documentElement.lang==='en'
+   ? [[2,'shades'],[7,'tracks'],[12,'a letter'],[16,'Auntie Gui'],[21,'I’m here'],[26,'long call'],[31,'End of Chapter I'],[36,'']]
+   : [[2,'燈罩'],[7,'車轍'],[12,'一封信'],[16,'阿桂嬸'],[21,'我到了'],[26,'長鳴'],[31,'第一章'],[36,'']];
+ for(const [t,line] of lines){
    g.look.t=t;
    g.story.ending(.016);
    if(!g.ui.ln.textContent.includes(line))throw Error('Missing '+line);
  }});
 await p.waitForURL(url+'chapter2.html');await ready();
-assert.match(await p.locator('.last-order').innerText(),/把天空還給我們/);
+assert.match(await p.locator('.last-order').innerText(),en?/give us back the sky/:/把天空還給我們/);
 const result=await p.evaluate(()=>{
- const g=__game.game, q=g.quest;
+ const g=__game.game, q=g.quest, en=document.documentElement.lang==='en';
  g.manual=true;
  g.begin();
  if(g.life.homes.length<5)throw Error('Missing herds');
@@ -48,8 +53,8 @@ const result=await p.evaluate(()=>{
  const phases=[];
  const step=n=>{for(let i=0;i<n*60;i++)g.update(1/60)};
  step(1);
- if(!g.ui.dialogue.textContent.includes('老闆'))throw Error('Missing order');
- for(const name of ['負丘','長渠']){
+ if(!g.ui.dialogue.textContent.includes(en?'delivery slip':'老闆'))throw Error('Missing order');
+ for(const name of en?['Fuqiu','Changqu']:['負丘','長渠']){
    const c=q.col;
    if(q.site.name!==name)throw Error(q.site.name);
    g.phys.reset(c.x+30,c.z+26,.6,0);
@@ -67,9 +72,9 @@ const result=await p.evaluate(()=>{
  }
  const until=t=>{while(g.finT<t && g.state==='finale')g.update(1/60)};
  until(22);
- if(!g.ui.dialogue.textContent.includes('順風行') || g.islands.landing!==1)throw Error('Missing reunion');
+ if(!g.ui.dialogue.textContent.includes(en?'Tailwind Couriers':'順風行') || g.islands.landing!==1)throw Error('Missing reunion');
  until(27);
- if(!g.ui.dialogue.textContent.includes('一封信') || !g.reunion.group.visible)throw Error('Missing letter');
+ if(!g.ui.dialogue.textContent.includes(en?'a letter':'一封信') || !g.reunion.group.visible)throw Error('Missing letter');
  g.draw(1/60);
  return phases;
 });
@@ -122,7 +127,7 @@ for(const [width,height] of [[390,844],[320,480],[375,667],[768,1024],[412,412],
    });
    return {counts,margin,gap,text:g.ui.dialogue.textContent};
  });
- assert(outline.text.includes('一封信')&&outline.counts.every(n=>n>0)&&outline.margin>.01&&outline.gap>8,
+ assert(outline.text.includes(en?'a letter':'一封信')&&outline.counts.every(n=>n>0)&&outline.margin>.01&&outline.gap>8,
    width+'×'+height+' '+JSON.stringify(outline));
 }
 // 片尾章卡在寬螢幕曾受一般訊息 640px 上限影響，最後的「完」掉到下一行。
@@ -141,7 +146,7 @@ for(const [width,height] of [[1280,720],[844,390],[390,844],[320,480],[800,450]]
    return {title:t.textContent,lines:new Set([...range.getClientRects()].map(q=>Math.round(q.top))).size,
      inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};
  });
- assert.equal(card.title,'第二章　島影之下　完');
+ assert.equal(card.title,en?'End of Chapter II':'第二章　島影之下　完');
  assert(card.inside&&card.lines===1,width+'×'+height+' '+JSON.stringify(card));
 }
 const completed=await p.evaluate(()=>{

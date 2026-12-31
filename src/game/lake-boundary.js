@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 第一章只在湖岸遠望。以實際水線為準，保留沿岸騎行和離開的自由。
 export class LakeBoundary {
   constructor(data) {
@@ -38,11 +39,11 @@ export class LakeBoundary {
       this.hold=3.5;
     }
     if (this.hold>0) {
-      this.message='湖水太深，已回到岸上';
+      this.message=tr("湖水太深，已回到岸上");
       return input;
     }
     if (gap>65 || p.crash || (inward<.3 && (p.speed>1 || facing<.35))) return input;
-    this.message=gap>22 ? '巨像就在湖心，留在岸上看吧' : '水太深了，快沿著湖岸轉彎';
+    this.message=gap>22 ? tr("巨像就在湖心，留在岸上看吧") : tr("水太深了，快沿著湖岸轉彎");
     if (gap>Math.min(22, 2+inward*inward/12) || inward<1 || facing<.35) return input;
     return {...input,pedal:0,sprint:false,brake:Math.max(input.brake,.72),back:false};
   }

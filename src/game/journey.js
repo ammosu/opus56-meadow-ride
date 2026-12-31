@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 主線流程：山頂 → 草徑下山 → 錨座充能 → 衝上重力流 → 錨島 → 城內 → 南崖回望。不依賴畫面，Node 模擬用同一份。
 import { mountainPosition } from '../world/mountain.js';
 import { CityRide } from './city-ride.js';
@@ -60,7 +61,7 @@ export class Journey {
   // 物理每一步都呼叫；ev 是這一步新增的事件
   pre() { const p = this.p; p.hard = true; p.gv = this.W.track(p); if (this.catchT) p.gv = { x: 0, y: 0, z: 0 }; }
   update(dt, ev = []) {
-    const p = this.p, W = this.W; if (!this.done) this.t += dt; for (const e of ev) if (e.type === 'crash') { this.falls++; this.log.push({ t: +this.t.toFixed(1), st: this.st, sec: TRAIL_SECS[this.sec]?.name, x: +p.x.toFixed(1), z: +p.z.toFixed(1), v: +(e.v * 3.6).toFixed(0), kmh: +((e.sp ?? p.speed) * 3.6).toFixed(0), off: +(this.off ?? 0).toFixed(1), why: (this.st === 'down' && this.off > this.T[this.i][3] + .7 ? '衝出路外，' : '') + e.why }); }
+    const p = this.p, W = this.W; if (!this.done) this.t += dt; for (const e of ev) if (e.type === 'crash') { this.falls++; this.log.push({ t: +this.t.toFixed(1), st: this.st, sec: TRAIL_SECS[this.sec]?.name, x: +p.x.toFixed(1), z: +p.z.toFixed(1), v: +(e.v * 3.6).toFixed(0), kmh: +((e.sp ?? p.speed) * 3.6).toFixed(0), off: +(this.off ?? 0).toFixed(1), why: (this.st === 'down' && this.off > this.T[this.i][3] + .7 ? tr("衝出路外，") : '') + e.why }); }
     // 扶車時就朝能騎走的方向轉，讓原本的起身動作帶到附近的落腳點。
     if (this.st === 'down' && p.crash && p.crashT > 1.3 && !this.rs) {
       // 高速滑過十公尺時改從摔倒處找，滾進水裡則從岸邊找。

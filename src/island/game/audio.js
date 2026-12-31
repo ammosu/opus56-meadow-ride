@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 // 聲音：全部用程式合成，沒有錄音檔。動作聲一律是「一顆顆短雜訊」堆出來的（草莖、碎土、鏈節），沒有乾淨單音。
 // 沒有人耳驗收過，只以頻譜與波形檢查（tools/audio.mjs）。
 import { clamp, sat, lerp, rng } from '../core/noise.js';
@@ -53,7 +54,7 @@ export class Sound {
     (stopped ? c.suspend() : c.resume()).catch(() => {});
   }
   // 聲音出任何問題都不該讓遊戲停下來
-  start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn('聲音無法啟動', e.message); } }
+  start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn(tr("聲音無法啟動"), e.message); } }
   open(ctx) {
     if (this.ctx) { if (!this.paused && !this.hidden && this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || new AC(), R = this.R = rng(7); this.B = {}; for (const k in MAKE) { const d = make(k), b = c.createBuffer(d.length, d[0].length, k === 'space' ? c.sampleRate : SR); /* 殘響的取樣率一定要跟裝置相同 */ d.forEach((x, i) => b.getChannelData(i).set(x)); this.B[k] = b; }
     const G = v => { const g = c.createGain(); g.gain.value = v; return g; }, F = (type, f, q = .7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }; this.G = G; this.F = F;
@@ -78,7 +79,7 @@ export class Sound {
   // 雜訊吹出來的共鳴：有音高但帶氣聲，像風吹過很大的玻璃杯
   glass(f, at, d, g) { const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), Q = 55; s.buffer = this.B.white; s.loop = true; const a = this.F('bandpass', f, Q), b = this.F('bandpass', f * 1.002, Q * .5), e = c.createGain(), k = g * Math.sqrt(22050 * Q / f); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(k, t + d * .16); e.gain.exponentialRampToValueAtTime(k * .002, t + d); s.connect(a).connect(b).connect(e); e.connect(this.rev); const m = this.G(.6); e.connect(m).connect(this.master); s.start(t, this.R() * 3); s.stop(t + d + .1); }
   // 一個音效算錯不該讓整個遊戲停住：記一次錯誤就好（檢查工具看得到）
-  event(e, p) { try { this.play(e, p); } catch (x) { const b = this.bad ??= {}; if (!b[e.type]) { b[e.type] = 1; console.error('音效 ' + e.type + '：' + x.message); } } }
+  event(e, p) { try { this.play(e, p); } catch (x) { const b = this.bad ??= {}; if (!b[e.type]) { b[e.type] = 1; console.error(tr("音效 ") + e.type + '：' + x.message); } } }
   play(e, p) {
     if (!this.ctx) return; const R = this.R, soft = p?.surf === 'grass' || !p?.surf, ground = p?.surf === 'water' ? 'water' : soft ? 'rustle' : 'crunch', B = o => this.burst(o); switch (e.type) {
       case 'land': { const k = sat(e.imp / 8); B({ f: 130, f2: 55, q: .7, d: .22, g: .5 + k, type: 'lowpass', buf: 'brown' }); /* 避震油壓的一口氣 */ B({ f: 620, f2: 260, q: .7, d: .16, g: .10 + .22 * k, at: .02 }); B({ f: soft ? 2600 : 1700, q: .4, d: .20 + .14 * k, g: .35 + .8 * k, buf: ground }); /* 鏈條拍在後叉上 */ for (let i = 0; i < 2 + 2 * k; i++) B({ f: 2300 + 900 * R(), q: 1.6, d: .03, g: (.10 + .16 * k) / (1 + i), at: .05 + i * .055 + R() * .015 }); break; }

@@ -1,37 +1,38 @@
+import { tr } from '../../locale.js';
 // 只讀真實煞車、壓彎事件和貨物的震動。學過就收起，不改物理或交貨條件。
 const KEY = 'ride.lessons';
 const brake = {
-  key: '進彎前，按 S 煞車',
-  pad: '進彎前，按 LT 煞車',
-  touch: '進彎前，右手往下拉煞車'
+  key: tr("進彎前，按 S 煞車"),
+  pad: tr("進彎前，按 LT 煞車"),
+  touch: tr("進彎前，右手往下拉煞車")
 };
 const turn = {
-  key: '放開煞車，用 A、D 轉彎',
-  pad: '放開煞車，輕推左搖桿轉彎',
-  touch: '右手放開，左手滑動轉彎'
+  key: tr("放開煞車，用 A、D 轉彎"),
+  pad: tr("放開煞車，輕推左搖桿轉彎"),
+  touch: tr("右手放開，左手滑動轉彎")
 };
 const care = {
-  key: '按 E 找草徑，貨比較穩',
-  pad: '按 X 找草徑，貨比較穩',
-  touch: '按鈴找草徑，貨比較穩'
+  key: tr("按 E 找草徑，貨比較穩"),
+  pad: tr("按 X 找草徑，貨比較穩"),
+  touch: tr("按鈴找草徑，貨比較穩")
 };
 export const reverse = {
-  key: '放開再按住 S，退到白石線外',
-  pad: '放開再按住 LT，退到白石線外',
-  touch: '右手放開，再往下拉住，退到白石線外'
+  key: tr("放開再按住 S，退到白石線外"),
+  pad: tr("放開再按住 LT，退到白石線外"),
+  touch: tr("右手放開，再往下拉住，退到白石線外")
 };
 const trail = {
-  key: '連按兩次 R，回到草徑',
-  pad: '連按兩次 B，回到草徑',
-  touch: '開選單，按「回到草徑」'
+  key: tr("連按兩次 R，回到草徑"),
+  pad: tr("連按兩次 B，回到草徑"),
+  touch: tr("開選單，按「回到草徑」")
 };
 
 // 送貨簿和車上提示共用按法，換裝置時一起換。
 export const lessons = [
-  ['brake','下坡先放慢',brake],
-  ['turn','鬆煞再壓彎',turn],
-  ['care','貨架響了就慢一點',care],
-  ['','在石桌放好貨',reverse]
+  ['brake',tr("下坡先放慢"),brake],
+  ['turn',tr("鬆煞再壓彎"),turn],
+  ['care',tr("貨架響了就慢一點"),care],
+  ['',tr("在石桌放好貨"),reverse]
 ];
 
 export class Guide {
@@ -115,7 +116,7 @@ export class Guide {
       if (ev.some(e => e.type === 'carve')) {
         done.turn = true;
         this.save();
-        if (u.hT <= 0) u.tip('carve', '這個彎過得很穩', '這個彎過得很穩', 2.3);
+        if (u.hT <= 0) u.tip('carve', tr("這個彎過得很穩"), tr("這個彎過得很穩"), 2.3);
       }
     }
     if (done.care || t < 13) return;
@@ -136,7 +137,7 @@ export class Guide {
     if (s.road >= .85 && t - s.asked > 3.6) {
       done.care = true;
       this.save();
-      if (u.hT <= 0 && !u.hq.length) u.tip('steady', '貨穩下來了', '貨穩下來了', 2.2);
+      if (u.hT <= 0 && !u.hq.length) u.tip('steady', tr("貨穩下來了"), tr("貨穩下來了"), 2.2);
     }
   }
 }

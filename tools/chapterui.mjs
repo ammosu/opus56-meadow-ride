@@ -8,7 +8,7 @@ for(const width of [568,630,669,670,700,701,844]){
     if(!sizes.some(([w,h])=>w===width&&h===height))sizes.push([width,height]);
   }
 }
-const {b,p,errs}=await open('?mode=story&manual=1&q=low',390,844,{page:{hasTouch:true}});
+const {b,p,errs}=await open('?mode=story&manual=1&q=low'+(process.env.RIDE_LANG==='en'?'&lang=en':''),390,844,{page:{hasTouch:true}});
 try {
   // 計算穩定顯示時的位置，不能拿過場尚未滑入的框來測。
   await p.addStyleTag({content:'#ui * {transition:none !important}'});

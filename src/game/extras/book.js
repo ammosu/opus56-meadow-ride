@@ -1,9 +1,10 @@
+import { tr } from '../../locale.js';
 import { GOODS, NUM, TRIPS } from '../delivery.js';
 import { button, el, showReceipt, receiptStamp } from './receipt.js';
 import { lessons } from './guide.js';
 import { drawJobs } from './job-pages.js';
 
-const NAME = '送貨簿';
+const NAME = tr("送貨簿");
 const shortcut = { key:'L', pad:'X', touch:'' };
 
 export class Book {
@@ -14,12 +15,12 @@ export class Book {
     this.rides = extras.rides;
     const cover = el(u.root,'div','ex-cover');
     this.title = button(cover,'ex-title',NAME,()=>this.open());
-    this.jobs = button(cover,'ex-jobs','送貨挑戰',()=>this.open(true));
+    this.jobs = button(cover,'ex-jobs',tr("送貨挑戰"),()=>this.open(true));
     this.title.hidden = this.jobs.hidden = true;
     this.titleKey = el(this.title,'kbd');
     this.jobsKey = el(this.jobs,'kbd');
     this.title.setAttribute('aria-label',NAME);
-    this.jobs.setAttribute('aria-label','送貨挑戰');
+    this.jobs.setAttribute('aria-label',tr("送貨挑戰"));
     this.title.setAttribute('aria-keyshortcuts','L');
     this.jobs.setAttribute('aria-keyshortcuts','J');
     // 標題的入口共用 UI 的 Tab 順序。翻開後由對話框自己接手。
@@ -152,15 +153,15 @@ export class Book {
     if (this.practice) return drawJobs(this,spread,index,top);
     el(top,'h2','',NAME);
     const can = this.rides.available;
-    if (can) this.switcher(top,'送貨挑戰 '+this.rides.cleared+'/4');
-    const help = button(top,'ex-help',can?'提示':'騎車提示',()=>{
+    if (can) this.switcher(top,tr("送貨挑戰 ")+this.rides.cleared+'/4');
+    const help = button(top,'ex-help',can?tr("提示"):tr("騎車提示"),()=>{
       this.help = !this.help || this.n<0;
       this.draw();
       this.focus(this.active);
     });
     help.setAttribute('aria-pressed',this.help);
     const nav = el(index,'nav','ex-list');
-    nav.setAttribute('aria-label','選一趟');
+    nav.setAttribute('aria-label',tr("選一趟"));
     this.active = help;
     this.data.pages.forEach((page,n)=>{
       const r = page?.last;
@@ -169,9 +170,9 @@ export class Book {
         this.draw();
         this.focus(this.active);
       });
-      const label = '第'+NUM[n]+'趟';
+      const label = tr("第")+NUM[n]+tr("趟");
       el(b,'span','ex-number',label);
-      el(b,'span','ex-item-name',r ? GOODS[TRIPS[n].good].name : '還沒送到');
+      el(b,'span','ex-item-name',r ? GOODS[TRIPS[n].good].name : tr("還沒送到"));
       if (r) el(b,'span','ex-state',receiptStamp(r));
       b.disabled = !r;
       b.setAttribute('aria-label',label + (r?' '+GOODS[r.good].name:''));
@@ -180,10 +181,10 @@ export class Book {
         this.active = b;
       }
     });
-    const close = button(index,'ex-close','合上',()=>this.close());
-    close.setAttribute('aria-label','合上送貨簿');
+    const close = button(index,'ex-close',tr("合上"),()=>this.close());
+    close.setAttribute('aria-label',tr("合上送貨簿"));
     const detail = el(spread,'article','ex-detail');
-    if (this.data.unsaved) el(detail,'p','ex-warning','紀錄儲存失敗。請先別關閉遊戲，重開送貨簿可再試一次。').setAttribute('role','alert');
+    if (this.data.unsaved) el(detail,'p','ex-warning',tr("紀錄儲存失敗。請先別關閉遊戲，重開送貨簿可再試一次。")).setAttribute('role','alert');
     if (this.help) this.tips(detail);
     else showReceipt(detail,this.g,this.data.pages[this.n],this.best,()=>{
       this.best = !this.best;
@@ -213,12 +214,12 @@ export class Book {
     this.advice = parent;
     this.adviceDevice = dev;
     parent.querySelectorAll('.ex-folio,.ex-tip-title,.ex-lesson').forEach(e=>e.remove());
-    el(parent,'div','ex-folio','第一趟');
-    el(parent,'h3','ex-tip-title',this.n<0?'送完就能翻收據':'下坡怎麼騎');
+    el(parent,'div','ex-folio',tr("第一趟"));
+    el(parent,'h3','ex-tip-title',this.n<0?tr("送完就能翻收據"):tr("下坡怎麼騎"));
     for (const [key,title,words] of lessons) {
       const row = el(parent,'div','ex-lesson');
       el(row,'b','',title);
-      if (guide.done[key]) el(row,'small','','學會了');
+      if (guide.done[key]) el(row,'small','',tr("學會了"));
       const tip = el(row,'p');
       for (const phrase of words[dev].split(/(?<=，)/)) el(tip,'span','',phrase);
     }

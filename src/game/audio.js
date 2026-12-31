@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 環境與單車用 Samples。保留合成器供載入中、缺檔與特殊事件使用。
 import { Samples } from './samples.js';
 import { Music } from './music.js';
@@ -82,7 +83,7 @@ export class Sound {
     }
   }
   // 聲音出任何問題都不該讓遊戲停下來
-  start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn('聲音無法啟動', e.message); } }
+  start(ctx) { if (this.dead) return; try { this.open(ctx); } catch (e) { this.dead = true; this.ctx = null; console.warn(tr("聲音無法啟動"), e.message); } }
   open(ctx) {
     if (this.ctx) { if (!this.paused && !this.hidden && this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => { }); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && !AC) return; const c = this.ctx = ctx || this.primed || new AC(), R = this.R = rng(7);
     if (c === this.primed && c.state !== 'running') c.resume()?.catch(() => {});

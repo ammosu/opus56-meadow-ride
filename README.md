@@ -2,6 +2,10 @@
 
 [![草原騎行](public/og.jpg)](https://ammosu.github.io/opus56-meadow-ride/)
 
+## Meadow Ride in English
+
+Choose **English** on the title screen or append `?lang=en` to the game URL. Choose **繁體中文** to switch back. Both chapters and all four scenic rides use the same language preference and share your existing progress. Dialogue has English subtitles with the original voice recordings.
+
 你是山頂村的瑟嵐族（Seran）送貨員，從小就能聽出雨落在誰家的桶裡。如今你替順風行騎車送貨。貨放上谷底的石桌，退到白線外，今晚村裡就有雨。你送了這麼多年，從沒見過客人。直到有一天，單子上寫著「請送一個人上來」。
 
 **線上玩：<https://ammosu.github.io/opus56-meadow-ride/>**。第一章的開場、對白和城內由 Codex（gpt-6.3-astra 持續模式，約 6 小時）寫成，之前的部分由 Claude Opus 5.6 寫成。遊戲用 three.js 和自寫單車物理，模型、材質與天空由程式產生，單車與草原音效混用 OpenAI Sound 素材和程式合成，九首配樂也由 OpenAI Sound 製作（見 [ASSETS.md](ASSETS.md)）。原始規格見 [PROMPT.md](PROMPT.md)。

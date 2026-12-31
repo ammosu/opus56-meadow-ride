@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 import * as THREE from 'three';
 import { Citizen } from '../../world/city-folk.js';
 import { worldMat } from '../render/glsl.js';
@@ -45,11 +46,11 @@ export class Reunion {
 
   update(t, yaw) {
     const g=this.game, p=g.phys, c=g.camera;
-    const line = t<4 ? '' : t<9 ? '長渠停了。城裡的輪機也靜了下來。'
-      : t<14 ? '原來，守望者也會累。'
-      : t<17 ? '那一天，浮游城落在了草原上。'
-      : t<20 ? '' : t<24.8 ? '「請問……這裡是不是順風行？」'
-      : t<29.4 ? '「我有一封信，想寄到山上。」' : '';
+    const line = t<4 ? '' : t<9 ? tr("長渠停了。城裡的輪機也靜了下來。")
+      : t<14 ? tr("原來，守望者也會累。")
+      : t<17 ? tr("那一天，浮游城落在了草原上。")
+      : t<20 ? '' : t<24.8 ? tr("「請問……這裡是不是順風行？」")
+      : t<29.4 ? tr("「我有一封信，想寄到山上。」") : '';
     if (g.ui.dialogue.textContent !== line) g.ui.dialogue.textContent = line;
     if (t<16) return;
     this.group.visible = t < 31;

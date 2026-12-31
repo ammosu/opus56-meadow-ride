@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 // 送貨簿上的地圖。只在翻開一頁時用地形高度畫等高線，山頂朝左，石桌朝右。
 const W = 440, H = 184, margin = 16;
 const round = n => Math.round(n*10)/10;
@@ -65,7 +66,7 @@ export function routeMap(parent, terrain, route, trace, select, stops=[]) {
   const points = trace?.path || [];
   const view = projection(T,points);
   const m = svg(parent,'svg',{class:'ex-route',viewBox:'0 0 '+W+' '+H,role:'img',
-    'aria-label':points.length ? '山頂到谷底，實線是車痕，虛線是草徑' : '下山草徑'});
+    'aria-label':points.length ? tr("山頂到谷底，實線是車痕，虛線是草徑") : tr("下山草徑")});
   svg(m,'path',{d:contours(terrain,view),class:'ex-contours'});
   svg(m,'path',{d:routeLine(T,view,false),class:'ex-trail'});
   if (points.length) {

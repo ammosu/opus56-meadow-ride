@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 // 四張自由接的挑戰訂單，沿用原來的貨、路線、車和石桌。都從空車、沒裝零件開始。
 import { Delivery, GOODS, TRIPS, EARLY_Q } from '../delivery.js';
 
@@ -5,7 +6,7 @@ export const SECONDS = 250, GLASS = .90, KILOS = 46;
 export const BENDS = [71,297,619], RADIUS = 62; // 後山三個彎，取草徑中心點
 export const ringCount = mask => (mask&1) + ((mask>>1)&1) + ((mask>>2)&1);
 export const soil = r => (GOODS.earth.m + (r.more ? GOODS.earth.xm : 0)) * r.q;
-export const kg = r => Math.floor(soil(r)*10)/10 + ' 公斤';
+export const kg = r => Math.floor(soil(r)*10)/10 + tr(" 公斤");
 
 class Job {
   constructor(good,road,label) {
@@ -21,21 +22,21 @@ class Job {
     const order = { main:cargo.name, unit:cargo.unit };
     switch (this.good) {
       case 'seed':
-        order.head = '送貨挑戰　東側長坡';
-        order.note = ['4 分 10 秒內送到','至少七成完好'];
+        order.head = tr("送貨挑戰　東側長坡");
+        order.note = [tr("4 分 10 秒內送到"),tr("至少七成完好")];
         break;
       case 'glass':
-        order.head = '送貨挑戰　髮夾彎';
-        order.note = ['至少九成完好','不限時間'];
+        order.head = tr("送貨挑戰　髮夾彎");
+        order.note = [tr("至少九成完好"),tr("不限時間")];
         break;
       case 'earth':
-        order.head = '送貨挑戰　夕陽斜坡';
-        order.unit = more ? '兩袋　72 公斤' : '一袋　48 公斤';
-        order.note = ['送到時要有 46 公斤',more?'車重，下坡先慢到時速 30':'多載一袋會多 24 公斤'];
+        order.head = tr("送貨挑戰　夕陽斜坡");
+        order.unit = more ? tr("兩袋　72 公斤") : tr("一袋　48 公斤");
+        order.note = [tr("送到時要有 46 公斤"),more?tr("車重，下坡先慢到時速 30"):tr("多載一袋會多 24 公斤")];
         break;
       case 'bell':
-        order.head = '送貨挑戰　後山';
-        order.note = ['在三個彎各按一次鈴','看到提示再按'];
+        order.head = tr("送貨挑戰　後山");
+        order.note = [tr("在三個彎各按一次鈴"),tr("看到提示再按")];
         break;
     }
     return order;
@@ -58,10 +59,10 @@ class Job {
 }
 
 export const JOBS = [
-  new Job('seed',2,'趕時間'),
-  new Job('glass',0,'護燈罩'),
-  new Job('earth',3,'載泥土'),
-  new Job('bell',1,'響三次')
+  new Job('seed',2,tr("趕時間")),
+  new Job('glass',0,tr("護燈罩")),
+  new Job('earth',3,tr("載泥土")),
+  new Job('bell',1,tr("響三次"))
 ];
 
 // 這張單沒有前一趟，永遠不排入章節、不拿小費。損傷、重量、放貨和退線依然用 Delivery。

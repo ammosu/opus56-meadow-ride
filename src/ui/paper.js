@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 只有單據使用芫荽。時間與完好度照交割當下的值，不改判定。
 import { cracked } from '../game/words.js';
 import { condition, duration } from './format.js';
@@ -9,7 +10,7 @@ export function sketch(parent) {
   svg.setAttribute('viewBox','0 0 64 42');
   svg.setAttribute('class','bell-sketch');
   svg.setAttribute('role','img');
-  svg.setAttribute('aria-label','客人畫的小圓頂、短柄和兩道彎線');
+  svg.setAttribute('aria-label',tr("客人畫的小圓頂、短柄和兩道彎線"));
   const path=document.createElementNS(ns,'path');
   path.setAttribute('d','M8 29Q9 9 26 9T45 29Q26 31 8 29ZM7 32Q26 34 47 31M23 9Q22 3 27 4T30 9M42 20L52 17 54 20 44 24M20 34L21 39 32 38 33 33M44 8Q50 9 51 13M47 3Q55 4 57 12');
   svg.append(path);parent.append(svg);
@@ -46,8 +47,8 @@ export class Paper {
     const o = this.order, device = this.g.input.device;
     if (!o || this.device === device) return;
     this.device = device;
-    this.go.textContent = { touch: '按住右側，出發', pad: 'RT 出發' }[device] || 'W 出發';
-    if (this.choose) this.choose.textContent = { touch: '點選貨物', pad: '十字鍵選貨' }[device] || 'A D 選貨';
+    this.go.textContent = { touch: tr("按住右側，出發"), pad: tr("RT 出發") }[device] || tr("W 出發");
+    if (this.choose) this.choose.textContent = { touch: tr("點選貨物"), pad: tr("十字鍵選貨") }[device] || tr("A D 選貨");
   }
   slip(o) {
     if (!o) return this.remove();
@@ -57,11 +58,11 @@ export class Paper {
     this.order = o;
     if (!same) {
       p.replaceChildren(); p.className = 'slip show'; p.inert = false;
-      p.setAttribute('aria-label', '訂單');
-      const heading=h('small', '', p, '順風行　' + o.head);
+      p.setAttribute('aria-label', tr("訂單"));
+      const heading=h('small', '', p, tr("順風行　") + o.head);
       if(o.storyTrip<4){
         heading.className='with-price';
-        h('span','price',heading,'貨款　今晚的雨');
+        h('span','price',heading,tr("貨款　今晚的雨"));
       }
       if(o.storyTrip===3)sketch(p);
       h('b', o.main.length > 6 ? 'long' : '', p, o.main);
@@ -73,17 +74,17 @@ export class Paper {
       }
       if (o.par) {
         const term = h('div', 'term', p);
-        const limit = h('span', '', term, '早到　' + duration(o.par) + '前');
-        h('i', '', limit, '送到');
-        h('span', '', term, '貨物至少七成完好');
+        const limit = h('span', '', term, tr("早到　") + duration(o.par) + tr("前"));
+        h('i', '', limit, tr("送到"));
+        h('span', '', term, tr("貨物至少七成完好"));
       }
-      if (o.requested) h('p', 'asked', p, '請同一個人送');
+      if (o.requested) h('p', 'asked', p, tr("請同一個人送"));
       this.buttons = [];
       if (multi) {
         const w = h('div', 'pick', p);
-        w.setAttribute('role', 'group'); w.setAttribute('aria-label', '選貨');
+        w.setAttribute('role', 'group'); w.setAttribute('aria-label', tr("選貨"));
         for (const i of o.picks) {
-          const b = h('button', '', w, ['照單', '多載一袋', '鋪羊毛氈'][i]);
+          const b = h('button', '', w, [tr("照單"), tr("多載一袋"), tr("鋪羊毛氈")][i]);
           b.onclick = e => { e.stopPropagation(); this.g.story.pick(i); };
           this.buttons.push([i, b]);
         }
@@ -105,18 +106,18 @@ export class Paper {
     const p = this.page, h = this.h;
     this.order = null;
     p.replaceChildren(); p.className = 'slip show paid'; p.inert = false;
-    p.setAttribute('aria-label', '收據');
-    h('small', '', p, '順風行　' + o.head);
+    p.setAttribute('aria-label', tr("收據"));
+    h('small', '', p, tr("順風行　") + o.head);
     h('b', '', p, o.main);
-    h('span', 'unit', p, (o.unit ? o.unit+'・' : '') + o.state + (o.late ? '，遲了' : ''));
+    h('span', 'unit', p, (o.unit ? o.unit+'・' : '') + o.state + (o.late ? tr("，遲了") : ''));
     if (o.t != null) h('div', 'term', p,
-      duration(o.t, this.g.story.dl.trip.par) + '　完好 ' + condition(o.q));
+      duration(o.t, this.g.story.dl.trip.par) + tr("　完好 ") + condition(o.q));
     const d = h('div', 'drops', p);
     for (let i = 0; i < 6; i++) h('i', i < o.drops ? 'on' : '', d);
-    h('div', 'pay', d, o.early ? '貨款・雨量加碼' : '貨款・今晚的雨');
+    h('div', 'pay', d, o.early ? tr("貨款・雨量加碼") : tr("貨款・今晚的雨"));
     if(o.storyTrip===2)sketch(p);
     if(o.storyTrip===3 && o.q===0)h('p','tip',p,cracked);
-    if (o.tip) h('p', 'tip', p, '小費　' + o.tip + '，下趟換上');
-    h('u', '', p, o.early ? '早到' : '已收');
+    if (o.tip) h('p', 'tip', p, tr("小費　") + tr(o.tip) + tr("，下趟換上"));
+    h('u', '', p, o.early ? tr("早到") : tr("已收"));
   }
 }

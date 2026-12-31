@@ -1,3 +1,4 @@
+import { tr } from '../../locale.js';
 // 右手下拉原本 46px 開始、106px 煞到底。只有底邊空間不夠才縮短，仍留一小段防手震。
 export function pullDistance(dy, room) {
   if (dy <= 0 || room >= 115) return dy;
@@ -103,7 +104,7 @@ export class RideControls {
       if (!lost && !this.note.hidden) return;
     } else g.toggleMenu(true);
     this.note.hidden = false;
-    this.note.textContent = lost ? '手把已斷線' : '已暫停';
+    this.note.textContent = lost ? tr("手把已斷線") : tr("已暫停");
   }
   drop(index) {
     if (this.index == null || index != null && index !== this.index) return;
@@ -134,13 +135,13 @@ export class RideControls {
       // 接回來那一刻，還壓著的 A、B、扳機或搖桿都不是一次新的輸入。
       // 只等遊戲有讀取的兩支搖桿。有的手把其他軸靜止時也不會歸零。
       if (padInUse(pad)) {
-        const text = '先放開手把按鈕和搖桿';
+        const text = tr("先放開手把按鈕和搖桿");
         if (!this.note.hidden && this.note.textContent !== text) this.note.textContent = text;
         i.gamepad = null;
         return;
       }
       this.release = false;
-      if (!this.note.hidden) this.note.textContent = '已暫停';
+      if (!this.note.hidden) this.note.textContent = tr("已暫停");
     }
     i.gamepad = pad;
   }

@@ -1,3 +1,4 @@
+import { tr as translate, english, switchLanguage } from '../locale.js';
 // 介面：騎乘時只在需要時顯示時間、車況和操作提示
 import { PLACES, TRIALS, ROAM_STARTS } from '../world/layout.js';
 import { NUM } from './delivery.js';
@@ -12,12 +13,16 @@ export class UI {
   constructor(g) {
     this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.flow = h('i', 'flow', this.hud); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r);
     const book = h('small', 'book', this.title);
-    h('i', 'ridge', book); h('span', '', book, '第一章　順風行');
-    h('h1', '', this.title, '草原騎行'); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
-    this.island = h('button', 'island-link', r, '第二章　島影之下　›');
+    h('i', 'ridge', book); h('span', '', book, translate("第一章　順風行"));
+    h('h1', '', this.title, translate("草原騎行")); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
+    this.island = h('button', 'island-link', r, translate("第二章　島影之下　›"));
     this.island.hidden = true;
-    this.scenic = h('button', 'scenic-link', r, '風景騎行　›');
+    this.scenic = h('button', 'scenic-link', r, translate("風景騎行　›"));
     this.scenic.hidden = true;
+    this.language = h('button','language',r,english ? '繁體中文' : 'English');
+    this.language.lang=english ? 'zh-Hant' : 'en';
+    this.language.hidden=true;
+    this.language.onclick=switchLanguage;
     this.scenic.onclick = () => location.assign('./rides.html');
     this.island.onclick = () => location.assign('./chapter2.html');
     this.scenic.setAttribute('aria-keyshortcuts','3');
@@ -52,13 +57,13 @@ export class UI {
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
-    this.where = h('div', 'where', r); h('small', '', this.where, '地上國　山頂村'); h('b', '', this.where, '順風行　山頂貨行');
+    this.where = h('div', 'where', r); h('small', '', this.where, translate("地上國　山頂村")); h('b', '', this.where, translate("順風行　山頂貨行"));
     this.skip = h('div', 'skip', r);
     this.paper = h('div', 'slip', r); this.ticket = new Paper(g, this.paper, h);
-    this.ln = h('div', 'line', r); this.lT = 0; this.routeB = h('button', 'bell route-key', r, '路線');
-    this.routeB.setAttribute('aria-label','建議路線');
+    this.ln = h('div', 'line', r); this.lT = 0; this.routeB = h('button', 'bell route-key', r, translate("路線"));
+    this.routeB.setAttribute('aria-label',translate("建議路線"));
     this.routeB.onclick = e => { e.stopPropagation(); g.guide(); };
-    this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
+    this.bellB = h('button', 'bell', r, translate("鈴")); this.bellB.setAttribute('aria-label', translate("按鈴")); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', translate("選單")); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
   }
   // 暫停時只有這一組按鈕能接收操作。鍵盤、手把與點選都以同一個位置移動焦點。
   row(group, label, items, cur, cb) {
@@ -121,7 +126,7 @@ export class UI {
   }
   cancelRestart() {
     if (!this.sure) return;
-    this.sure = false; this.acts[3].textContent = '從頭開始';
+    this.sure = false; this.acts[3].textContent = translate("從頭開始");
     this.acts[3].classList.remove('armed'); this.menuHelp.classList.remove('warn');
     this.menuHelp.textContent = this.controls;
   }
@@ -129,9 +134,9 @@ export class UI {
     const g = this.g, S = g.story.on && g.story.dl.n > 0;
     const J = S || g.mode === 'journey' && !g.jn.done && g.jn.t > 25;
     if ((g.stage || J) && !this.sure) {
-      this.sure = true; this.acts[3].textContent = '再按一次'; this.acts[3].classList.add('armed');
+      this.sure = true; this.acts[3].textContent = translate("再按一次"); this.acts[3].classList.add('armed');
       this.menuHelp.classList.add('warn');
-      this.menuHelp.textContent = S ? '會從第一趟重來' : J ? '會回到山頂重來' : `${g.stage} 道光會熄掉`;
+      this.menuHelp.textContent = S ? translate("會從第一趟重來") : J ? translate("會回到山頂重來") : `${g.stage}${translate(" 道光會熄掉")}`;
       return;
     }
     g.toggleMenu(false); g.restart();
@@ -144,7 +149,7 @@ export class UI {
     this.menuBtn.setAttribute('aria-controls', menu.id); this.menuBtn.setAttribute('aria-expanded', 'false');
     bindRideTap(this.menuBtn,()=>!this.menuOn && !this.menuBtn.inert);
     const panel = h('div', 'panel', menu), header = h('header', '', panel);
-    h('i', 'ridge', header); h('h2', '', header, '暫停').id = 'pause-title';
+    h('i', 'ridge', header); h('h2', '', header, translate("暫停")).id = 'pause-title';
     this.place = h('div', 'place', header);
     const groups = this.groups = h('div', 'groups', panel);
     // 手機隱藏系統捲軸。只在真的需要捲動時，於右緣留一小截位置記號。
@@ -166,37 +171,37 @@ export class UI {
     const group = (name, cls) => {
       const e = h('section', cls, this.groups); e.setAttribute('aria-label', name); return e;
     };
-    const rides = group('騎乘', 'rides'), settings = group('畫面', 'settings'), audio = group('聲音', 'audio');
+    const rides = group(translate("騎乘"), 'rides'), settings = group(translate("畫面"), 'settings'), audio = group(translate("聲音"), 'audio');
     const go = v => {
       g.toggleMenu(false);
       if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v);
     };
-    this.row(rides, '模式', [['story', '順風行'], ['journey', '全程騎行'], ['roam', '自由探索']], () => g.story.on ? 'story' : g.mode, go);
-    this.row(rides, '計時', TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
+    this.row(rides, translate("模式"), [['story', english ? 'Story' : translate("順風行")], ['journey', translate("全程騎行")], ['roam', translate("自由探索")]], () => g.story.on ? 'story' : g.mode, go);
+    this.row(rides, translate("計時"), TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
     this.tbs = this.rows[1].bs.map(b => h('small', '', b));
-    this.row(settings, '時刻', [['auto', '隨時間'], [5.2, '清晨'], [12, '正午'], [19, '黃昏'], [23.4, '星夜']], () => g.hourSel, v => g.setHour(v));
-    this.row(settings, '鏡頭', [['chase', '跟隨'], ['first', '第一人稱'], ['orbit', '環繞']], () => g.cam.mode, v => g.setCam(v));
-    this.row(settings, '畫質', [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); });
-    const auto = this.rows[4].bs[0]; auto.setAttribute('aria-label', '自動'); auto.setAttribute('aria-describedby', 'actual-quality');
+    this.row(settings, translate("時刻"), [['auto', translate("隨時間")], [5.2, translate("清晨")], [12, translate("正午")], [19, translate("黃昏")], [23.4, translate("星夜")]], () => g.hourSel, v => g.setHour(v));
+    this.row(settings, translate("鏡頭"), [['chase', translate("跟隨")], ['first', translate("第一人稱")], ['orbit', translate("環繞")]], () => g.cam.mode, v => g.setCam(v));
+    this.row(settings, translate("畫質"), [['auto', translate("自動")], ['high', translate("高")], ['mid', translate("中")], ['low', translate("低")]], () => g.qSel, v => { g.setQuality(v); g.saveOpt(); });
+    const auto = this.rows[4].bs[0]; auto.setAttribute('aria-label', translate("自動")); auto.setAttribute('aria-describedby', 'actual-quality');
     this.quality = h('small', 'current', auto); this.quality.id = 'actual-quality';
-    this.row(rides, '風景騎行', [['coast','海岸'],['river','河濱'],['forest','杉林'],['glacier','冰川']], () => null, route => {
+    this.row(rides, translate("風景騎行"), [['coast',translate("海岸")],['river',translate("河濱")],['forest',translate("杉林")],['glacier',translate("冰川")]], () => null, route => {
       g.saveTrip();
       location.assign('./rides.html?route=' + route);
     });
-    this.starts=this.row(rides,'換起點',ROAM_STARTS.map(p=>[p,p.name]),()=>null,p=>g.changeStart(p));
-    this.row(audio, '聲音', [[true, '開'], [false, '關']], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); });
-    const track = this.row(audio, '配樂', [[true, '開'], [false, '關']], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); });
-    this.mute = h('small', 'mute', track, '聲音已關');
+    this.starts=this.row(rides,translate("換起點"),ROAM_STARTS.map(p=>[p,p.name]),()=>null,p=>g.changeStart(p));
+    this.row(audio, translate("聲音"), [[true, translate("開")], [false, translate("關")]], () => g.sound.on, v => { g.sound.on = v; g.saveOpt(); });
+    const track = this.row(audio, translate("配樂"), [[true, translate("開")], [false, translate("關")]], () => g.sound.music, v => { g.sound.music = v; g.saveOpt(); });
+    this.mute = h('small', 'mute', track, translate("聲音已關"));
     const actions = h('div', 'row act', panel);
     const guide = () => {
       g.toggleMenu(false);
       if (g.mode === 'journey') g.back(true);
       else { if (g.mode !== 'roam') g.setMode('roam'); g.guide(); }
     };
-    this.acts = [['繼續騎', () => g.toggleMenu(false)], ['找下一道光', guide],
-      ['相片模式', () => { g.toggleMenu(false); g.togglePhoto(); }],
-      ['從頭開始', () => this.restart()],
-      ['送貨簿', () => g.extras.book.open()]].map(([t, f]) => {
+    this.acts = [[translate("繼續騎"), () => g.toggleMenu(false)], [translate("找下一道光"), guide],
+      [translate("相片模式"), () => { g.toggleMenu(false); g.togglePhoto(); }],
+      [translate("從頭開始"), () => this.restart()],
+      [translate("送貨簿"), () => g.extras.book.open()]].map(([t, f]) => {
       const b = h('button', '', actions, t); b.onclick = f; return b;
     });
     this.acts[4].className = 'ex-entry';
@@ -225,10 +230,10 @@ export class UI {
         b.classList.toggle('on', b._v === c); b.setAttribute('aria-pressed', String(b._v === c));
       });
     }
-    this.quality.textContent = g.qSel === 'auto' ? ({ high: '高', mid: '中', low: '低' })[g.qNow] : '';
+    this.quality.textContent = g.qSel === 'auto' ? ({ high: translate("高"), mid: translate("中"), low: translate("低") })[g.qNow] : '';
     this.mute.hidden = g.sound.on || !g.sound.music;
     TRIALS.forEach((t, i) => {
-      const b = g.bestOf(t.id); this.tbs[i].textContent = b ? '最佳 ' + fmt(b.time) : '還沒騎過';
+      const b = g.bestOf(t.id); this.tbs[i].textContent = b ? translate("最佳 ") + fmt(b.time) : translate("還沒騎過");
     });
   }
   hide(hidden) {
@@ -247,17 +252,17 @@ export class UI {
     this.hide(!!g.hideUI && !on);
     mb.inert = !(on || g.state === 'ride' && !g.hideUI);
     mb.classList.toggle('visible', !mb.inert);
-    mb.setAttribute('aria-expanded', String(on)); mb.setAttribute('aria-label', on ? '關閉選單' : '選單');
+    mb.setAttribute('aria-expanded', String(on)); mb.setAttribute('aria-label', on ? translate("關閉選單") : translate("選單"));
     this.paper.inert = on || !this.paper.classList.contains('show');
     this.cancelRestart(); this.at = null;
     if (!on) { this.mark(); if (this.root.contains(document.activeElement)) document.activeElement.blur(); return; }
     this.sync();
-    this.place.textContent = g.story.on ? `順風行　第${NUM[d.n]}趟　${d.good.name}`
-      : g.trial ? '計時　' + g.trial.T.name : g.mode === 'journey' ? '全程騎行　' + duration(g.jn.t)
-      : `自由探索　${g.stage} / ${PLACES.length}`;
+    this.place.textContent = g.story.on ? `${translate("順風行　第")}${NUM[d.n]}${translate("趟　")}${d.good.name}`
+      : g.trial ? translate("計時　") + g.trial.T.name : g.mode === 'journey' ? translate("全程騎行　") + duration(g.jn.t)
+      : `${translate("自由探索　")}${g.stage} / ${PLACES.length}`;
     if (g.story.on && !g.extras.rides.active && g.extras.records.progressUnsaved)
-      this.place.textContent = '進度未存，請重開選單再試';
-    this.acts[1].textContent = g.trial ? '退出計時找光' : g.mode !== 'journey' ? '找下一道光' : g.jn.st === 'down' ? '回到草徑' : '回到路上';
+      this.place.textContent = translate("進度未存，請重開選單再試");
+    this.acts[1].textContent = g.trial ? translate("退出計時找光") : g.mode !== 'journey' ? translate("找下一道光") : g.jn.st === 'down' ? translate("回到草徑") : translate("回到路上");
     this.acts[1].disabled = g.story.on && d.st === 'order';
     this.groups.scrollTop = 0;
     this.showControls();
@@ -265,7 +270,7 @@ export class UI {
   }
   showControls() {
     const device = this.menuDevice = this.g.input.device;
-    this.controls = { touch: '左側滑動轉彎　右側按住踩踏、下拉煞車', pad: '十字鍵移動　A 選擇　B 返回' }[device] || '方向鍵移動　Enter 選擇　Esc 返回';
+    this.controls = { touch: translate("左側滑動轉彎　右側按住踩踏、下拉煞車"), pad: translate("十字鍵移動　A 選擇　B 返回") }[device] || translate("方向鍵移動　Enter 選擇　Esc 返回");
     if (!this.sure) this.menuHelp.textContent = this.controls;
   }
   setPhoto(on) {
@@ -294,7 +299,7 @@ export class UI {
   }
   turnText() {
     const k = this.g.input.device;
-    return k === 'touch' ? '選單裡按「回到路上」轉正' : '按 ' + (k === 'pad' ? 'B' : 'R') + ' 把車轉回去';
+    return k === 'touch' ? translate("選單裡按「回到路上」轉正") : translate("按 ") + (k === 'pad' ? 'B' : 'R') + translate(" 把車轉回去");
   }
   turn() {
     this.action(this.turnText(), 3.4);
@@ -307,12 +312,12 @@ export class UI {
       if (this.promptText) this.action();
       return;
     }
-    const key = { touch: '畫面', pad: ' A' }[this.g.input.device] || '空白鍵';
-    const text = (fly.ready ? '' : '放開再') + '按住' + key + '，抬頭看';
+    const key = { touch: translate("畫面"), pad: ' A' }[this.g.input.device] || translate("空白鍵");
+    const text = (fly.ready ? '' : translate("放開再")) + translate("按住") + key + translate("，抬頭看");
     if (text !== this.promptText || this.hT <= 0) this.action(text, left);
   }
   pedal() {
-    this.tip('go', 'W 踩踏　A D 轉彎　S 煞車', '左側滑動轉彎|右側按住踩踏', 3.6, 'RT 踩踏　左搖桿轉彎　LT 煞車');
+    this.tip('go', translate("W 踩踏　A D 轉彎　S 煞車"), translate("左側滑動轉彎|右側按住踩踏"), 3.6, translate("RT 踩踏　左搖桿轉彎　LT 煞車"));
   }
   tip(id, key, touch, t = 3.6, pad = key) {
     const s = this.seen ??= {};
@@ -351,7 +356,7 @@ export class UI {
           Math.hypot(g.phys.x - spot.x, g.phys.z - spot.z) >= 8) this.roadTip = null;
       else {
         const k = g.input.device;
-        this.prompt(k === 'touch' ? '選單裡可以回到草徑' : '再按一次 ' + (k === 'pad' ? 'B' : 'R') + '，回到草徑');
+        this.prompt(k === 'touch' ? translate("選單裡可以回到草徑") : translate("再按一次 ") + (k === 'pad' ? 'B' : 'R') + translate("，回到草徑"));
         return;
       }
     }
@@ -377,13 +382,13 @@ export class UI {
   }
   trialResult(time, best, saveFailed = false) {
     const gap = time - best, diff = Math.abs(gap);
-    const result = best == null ? '第一筆紀錄' : !gap ? '追平最佳時間' :
-      (gap < 0 ? '新的最佳時間，快' : '慢') + (diff < .005 ? '不到\u00a00.01\u00a0秒' : '了\u00a0' + diff.toFixed(2) + '\u00a0秒');
+    const result = best == null ? translate("第一筆紀錄") : !gap ? translate("追平最佳時間") :
+      (gap < 0 ? translate("新的最佳時間，快") : translate("慢")) + (diff < .005 ? translate("不到 0.01 秒") : translate("了 ") + diff.toFixed(2) + translate(" 秒"));
     this.say(fmt(time), 9, device => result + '\n' +
-      ({ touch: '從選單可以再騎一次', pad: 'B 再騎一次' }[device] || 'R 再騎一次　Esc 換路線'));
+      ({ touch: translate("從選單可以再騎一次"), pad: translate("B 再騎一次") }[device] || translate("R 再騎一次　Esc 換路線")));
     this.toast.classList.add('trial-result');
     if (saveFailed) {
-      const warning=h('span','save-error',this.toast.firstElementChild,'成績未儲存');
+      const warning=h('span','save-error',this.toast.firstElementChild,translate("成績未儲存"));
       warning.setAttribute('role','alert');
     }
   }
@@ -404,7 +409,7 @@ export class UI {
   intro(t, device) {
     this.where.classList.toggle('show', t > .2 && t < 2.25);
     this.skip.classList.toggle('show', t > .3 && t < 25.3);
-    const skip = { pad:'按 A 略過', touch:'點一下略過' }[device] || '按任意鍵略過';
+    const skip = { pad:translate("按 A 略過"), touch:translate("點一下略過") }[device] || translate("按任意鍵略過");
     if (t >= 0 && this.skip.textContent !== skip) this.skip.textContent = skip;
   }
   line(t, sec, card = false) { this.ln.classList.toggle('chapter', card); this.ln.textContent = t; this.ln.classList.add('show'); this.lT = sec; }
@@ -448,7 +453,7 @@ export class UI {
   }
   titleEntries() {
     const book=this.g.extras?.book;
-    return [this.res,this.island,this.scenic,book?.title,book?.jobs].filter(b=>b?.offsetWidth);
+    return [this.res,this.island,this.scenic,book?.title,book?.jobs,this.language].filter(b=>b?.offsetWidth);
   }
   stepTitle(entries,index,back) {
     const n=entries.length;
@@ -472,6 +477,7 @@ export class UI {
     return true;
   }
   titleInfo(g) {
+    this.language.hidden = g.hideUI || g.state !== 'title';
     this.scenic.hidden = g.hideUI || g.state !== 'title';
     this.island.hidden = g.hideUI || g.state !== 'title' || !g.extras.records.completed;
     this.title.classList.toggle('show', !g.hideUI && g.state === 'title');
@@ -480,14 +486,14 @@ export class UI {
     this.root.classList.toggle('title-keys',device==='key');
     this.root.classList.toggle('title-pad',device==='pad');
     // 自由騎乘有舊進度時，Enter 和手把 Y 會接續，不能說任意鍵。
-    const choosing=document.activeElement?.matches('.res,.island-link,.scenic-link,.ex-cover button');
+    const choosing=document.activeElement?.matches('.res,.island-link,.scenic-link,.language,.ex-cover button');
     const s = choosing && device!=='touch'
-      ? device==='pad'?'十字鍵切換　A 確認　B 返回':'↑↓ 選擇　Enter 確認　Esc 返回'
-      : name ? ({ touch: '點一下畫面，接續', pad: '按 A 接續' }[device] || '按任意鍵，接續') + name
-      : g.trip ? ({ touch: '點空白處從山頂出發', pad: '按 A 從山頂出發　十字鍵選擇' }[device] || '按 W 從山頂出發')
-      : { touch: '點一下畫面開始', pad: '按 A 開始　十字鍵選擇' }[device] || '按任意鍵或點一下開始';
+      ? device==='pad'?translate("十字鍵切換　A 確認　B 返回"):translate("↑↓ 選擇　Enter 確認　Esc 返回")
+      : name ? ({ touch: translate("點一下畫面，接續"), pad: translate("按 A 接續") }[device] || translate("按任意鍵，接續")) + name
+      : g.trip ? ({ touch: translate("點空白處從山頂出發"), pad: translate("按 A 從山頂出發　十字鍵選擇") }[device] || translate("按 W 從山頂出發"))
+      : { touch: translate("點一下畫面開始"), pad: translate("按 A 開始　十字鍵選擇") }[device] || translate("按任意鍵或點一下開始");
     if (s !== this.sT) this.start.textContent = this.sT = s;
-    const r = g.trip ? `接續上次：${g.tripName()}` + ({ touch: '', pad: '　Y' }[device] ?? '　Enter') : '';
+    const r = g.trip ? `${translate("接續上次：")}${g.tripName()}` + ({ touch: '', pad: '　Y' }[device] ?? '　Enter') : '';
     if (r !== this.rT) { this.res.textContent = this.rT = r; this.res.classList.toggle('on', !!r); }
   }
   update(dt, g) {
@@ -536,6 +542,6 @@ export class UI {
         meter.classList.toggle('covered', covered);
       }
     }
-    const tr = g.trial; this.time.style.opacity = g.trial && ride ? 1 : 0; const cn = tr?.state === 'count' ? Math.ceil(tr.c) + '' : tr?.state === 'run' && tr.t < .9 ? '出發' : ''; if (this.cs !== cn) { this.cs = cn; if (cn) this.cnt.textContent = cn; this.cnt.classList.toggle('show', !!cn && ride); } if (tr) { const s = fmt(tr.t); if (this.ts !== s) { this.tb.textContent = s; this.ts = s; } const run = tr.state === 'run', gp = run && tr.gap != null && tr.t > 2 ? tr.gap : null, gs = gp == null ? '' : Math.abs(gp) < .05 ? '並肩' : (gp < 0 ? '快 ' : '慢 ') + Math.abs(gp).toFixed(1) + ' 秒', s2 = (run ? '剩 ' + Math.round(tr.left / 5) * 5 + ' 公尺' : ''); if (this.t2 !== s2) { this.ts2.textContent = s2; this.t2 = s2; } if (this.t3 !== gs) { this.tgap.textContent = gs; this.t3 = gs; this.tgap.className = gp < 0 ? 'up' : ''; } this.time.classList.toggle('up', gp != null && gp < 0); }
+    const tr = g.trial; this.time.style.opacity = g.trial && ride ? 1 : 0; const cn = tr?.state === 'count' ? Math.ceil(tr.c) + '' : tr?.state === 'run' && tr.t < .9 ? translate("出發") : ''; if (this.cs !== cn) { this.cs = cn; if (cn) this.cnt.textContent = cn; this.cnt.classList.toggle('show', !!cn && ride); } if (tr) { const s = fmt(tr.t); if (this.ts !== s) { this.tb.textContent = s; this.ts = s; } const run = tr.state === 'run', gp = run && tr.gap != null && tr.t > 2 ? tr.gap : null, gs = gp == null ? '' : Math.abs(gp) < .05 ? translate("並肩") : (gp < 0 ? translate("快 ") : translate("慢 ")) + Math.abs(gp).toFixed(1) + translate(" 秒"), s2 = (run ? translate("剩 ") + Math.round(tr.left / 5) * 5 + translate(" 公尺") : ''); if (this.t2 !== s2) { this.ts2.textContent = s2; this.t2 = s2; } if (this.t3 !== gs) { this.tgap.textContent = gs; this.t3 = gs; this.tgap.className = gp < 0 ? 'up' : ''; } this.time.classList.toggle('up', gp != null && gp < 0); }
   }
 }

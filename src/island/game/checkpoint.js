@@ -1,6 +1,7 @@
+import { tr } from '../../locale.js';
 // 只記已完全開啟的閥門，和失足後重試的規則一致。舊版七道光的資料另存。
 const key = 'ride.island.quest';
-const failed = '無法儲存第二章進度';
+const failed = tr("無法儲存第二章進度");
 
 export function readCheckpoint() {
   try {
@@ -29,10 +30,10 @@ export function saveCheckpoint(g, clear = false) {
     }
     // 補寫完成時只替換仍可見的警告，保留後來出現的劇情文字。
     if (g.saveFailed && !clear && g.ui.tT > 0 && g.ui.toast.firstElementChild?.textContent === failed)
-      g.ui.say('第二章進度已儲存', 2.5);
+      g.ui.say(tr("第二章進度已儲存"), 2.5);
     g.saveFailed = false;
   } catch {
-    if (!g.saveFailed) g.ui.say(failed, 6, '離開前請確認瀏覽器有足夠的儲存空間。');
+    if (!g.saveFailed) g.ui.say(failed, 6, tr("離開前請確認瀏覽器有足夠的儲存空間。"));
     g.saveFailed = true;
   }
 }

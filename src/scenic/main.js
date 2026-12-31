@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 import * as T from 'three';
 import {Pipeline,QUALITY} from '../render/pipeline.js';
 import {Clouds} from '../render/clouds.js';
@@ -28,11 +29,11 @@ const route=new Route(id);
 const bike=pick(bikes,args.get('bike'),route.bike);
 const panel=document.querySelector('main'), title=document.querySelector('h1'), hint=el('hint');
 const canvas=el('view'), go=el('go');
-const distance=route.length<1000?route.length+' 公尺':(route.length/1000).toFixed(2)+' km';
+const distance=route.length<1000?route.length+tr(" 公尺"):(route.length/1000).toFixed(2)+' km';
 const meta=el('meta');
 function showRoute(arrived=false){
-  title.textContent=arrived?'抵達'+route.finish:route.name;
-  meta.textContent=(arrived?route.name:'終點　'+route.finish)+'　·　'+distance;
+  title.textContent=arrived?tr("抵達")+route.finish:route.name;
+  meta.textContent=(arrived?route.name:tr("終點　")+route.finish)+'　·　'+distance;
 }
 showRoute();
 // 選線或換車會重載頁面。只帶過鍵盤操作的群組，讀完就移除，不加入存檔。
@@ -77,8 +78,8 @@ const help=el('help'),controls=el('controls');
 options('routes',routes,id,(k,focus)=>{
   const url='?route='+k+focus;
   if(position<1)return location.replace(url);
-  el('destination').textContent='改騎「'+routes[k].name+'」？';
-  el('loss').textContent='你在'+route.name+'已騎了 '+Math.floor(position)+' 公尺。換路線會放棄這段進度，從新路線的起點出發。';
+  el('destination').textContent=tr("改騎「")+routes[k].name+tr("」？");
+  el('loss').textContent=tr("你在")+route.name+tr("已騎了 ")+Math.floor(position)+tr(" 公尺。換路線會放棄這段進度，從新路線的起點出發。");
   change.returnValue='cancel';
   change.onclose=()=>{if(change.returnValue==='switch')location.replace(url)};
   change.showModal();
@@ -87,27 +88,27 @@ const resumeURL=k=>'?route='+id+'&bike='+k+'&m='+position.toFixed(2);
 options('bikes',bikes,bike,(k,focus)=>location.replace(resumeURL(k)+focus));
 const instructions={
   key:hint.innerHTML,
-  touch:'右手按住踩踏，左滑衝刺、下滑煞車、上滑起跳。左手左右滑動調整位置，單車自動過彎。拖曳眼睛環顧，輕點看向前方。',
-  pad:'方向鍵選擇，A 確認。RT 踩踏、RB 衝刺、LT 煞車，左搖桿左右移動。X 按鈴，Y 換視角，右搖桿環顧。單車自動過彎。'
+  touch:tr("右手按住踩踏，左滑衝刺、下滑煞車、上滑起跳。左手左右滑動調整位置，單車自動過彎。拖曳眼睛環顧，輕點看向前方。"),
+  pad:tr("方向鍵選擇，A 確認。RT 踩踏、RB 衝刺、LT 煞車，左搖桿左右移動。X 按鈴，Y 換視角，右搖桿環顧。單車自動過彎。")
 };
 let device=matchMedia('(pointer:coarse)').matches?'touch':'key';
 hint.innerHTML=instructions[device];
 // 暫停時可以完整查閱。路線入口仍保留較短的騎行摘要。
 const bindings={
-  key:[['W / ↑','踩踏'],['Shift','衝刺'],['S / ↓','煞車'],['A D','左右移動'],
-    ['空白鍵','放開起跳'],['F','按鈴'],['C','換視角'],['拖曳','環顧'],
-    ['Home','看向前方'],['H','切換介面'],['M','切換聲音'],['Esc','暫停']],
-  pad:[['RT','踩踏'],['RB','衝刺'],['LT','煞車'],['左搖桿','左右移動'],
-    ['A','放開起跳'],['X','按鈴'],['Y','換視角'],['右搖桿','環顧'],
-    ['選單鍵','暫停'],['方向鍵','選擇'],['A','確認'],['B','取消']],
+  key:[['W / ↑',tr("踩踏")],['Shift',tr("衝刺")],['S / ↓',tr("煞車")],['A D',tr("左右移動")],
+    [tr("空白鍵"),tr("放開起跳")],['F',tr("按鈴")],['C',tr("換視角")],[tr("拖曳"),tr("環顧")],
+    ['Home',tr("看向前方")],['H',tr("切換介面")],['M',tr("切換聲音")],['Esc',tr("暫停")]],
+  pad:[['RT',tr("踩踏")],['RB',tr("衝刺")],['LT',tr("煞車")],[tr("左搖桿"),tr("左右移動")],
+    ['A',tr("放開起跳")],['X',tr("按鈴")],['Y',tr("換視角")],[tr("右搖桿"),tr("環顧")],
+    [tr("選單鍵"),tr("暫停")],[tr("方向鍵"),tr("選擇")],['A',tr("確認")],['B',tr("取消")]],
   // 三種裝置都排六行，手指按下返回鍵時切換文案也不會推移按鈕。
-  touch:[['右側','按住踩踏，左滑衝刺'],['右側','下滑煞車，上滑起跳'],
-    ['左側','左右滑動調整位置'],['眼睛','拖曳環顧'],['眼睛','輕點看向前方'],['車鈴','輕點按鈴']]
+  touch:[[tr("右側"),tr("按住踩踏，左滑衝刺")],[tr("右側"),tr("下滑煞車，上滑起跳")],
+    [tr("左側"),tr("左右滑動調整位置")],[tr("眼睛"),tr("拖曳環顧")],[tr("眼睛"),tr("輕點看向前方")],[tr("車鈴"),tr("輕點按鈴")]]
 };
 function showControls(kind){
   if(controls.dataset.device===kind)return;
   controls.dataset.device=kind;
-  el('control-title').textContent=({key:'鍵盤與滑鼠',touch:'觸控',pad:'手把'})[kind]+'操作';
+  el('control-title').textContent=({key:tr("鍵盤與滑鼠"),touch:tr("觸控"),pad:tr("手把")})[kind]+tr("操作");
   el('control-text').replaceChildren(...bindings[kind].map(([control,action])=>{
     const line=document.createElement('span'),key=document.createElement('kbd');
     key.textContent=control;
@@ -117,8 +118,8 @@ function showControls(kind){
 }
 function showDistance(){
   help.hidden=go.disabled;
-  hint.innerHTML='<span>已騎 '+Math.floor(position)+' 公尺，還有 '+Math.ceil(route.length-position)+' 公尺。</span>'+
-    '<span>換車可續騎，換路線會從起點出發。</span>';
+  hint.innerHTML=tr("<span>已騎 ")+Math.floor(position)+tr(" 公尺，還有 ")+Math.ceil(route.length-position)+tr(" 公尺。</span>")+
+    tr("<span>換車可續騎，換路線會從起點出發。</span>");
 }
 if(position>=1)showDistance();
 function run(){
@@ -149,18 +150,18 @@ function run(){
     const url=new URL('./glacier.png',import.meta.url).href;
     photo=document.createElement('button');
     photo.id='postcard';
-    photo.textContent='正在載入風景照…';
+    photo.textContent=tr("正在載入風景照…");
     photo.disabled=true;
     const load=()=>{
       // 重試時保留焦點，避免載入期間再按手把確認就誤觸重騎。
       photo.onclick=null;
       photo.ariaDisabled='true';
-      photo.textContent='正在載入風景照…';
+      photo.textContent=tr("正在載入風景照…");
       new T.TextureLoader().load(url,texture=>{
         const board=mountPhoto(land,texture);
         redraw=true;
         viewer=postcard(texture.image);
-        photo.textContent='查看紀念照';
+        photo.textContent=tr("查看紀念照");
         photo.disabled=false;
         photo.removeAttribute('aria-disabled');
         photo.onclick=()=>viewer.showModal();
@@ -169,7 +170,7 @@ function run(){
           photo.click();
         });
       },undefined,()=>{
-        photo.textContent='重試載入照片';
+        photo.textContent=tr("重試載入照片");
         photo.disabled=false;
         photo.removeAttribute('aria-disabled');
         photo.onclick=load;
@@ -229,7 +230,7 @@ function run(){
   const speedText=el('speed'),metreText=el('progress').querySelector('span');
   const pauseKey=el('menu').querySelector('span');
   function showPauseKey(kind){
-    pauseKey.textContent=kind==='touch'?'':kind==='pad'?' · 選單鍵':' · Esc';
+    pauseKey.textContent=kind==='touch'?'':kind==='pad'?tr(" · 選單鍵"):' · Esc';
   }
   showPauseKey(device);
   const effort=el('effort');
@@ -248,7 +249,7 @@ function run(){
   canvas.addEventListener('click',()=>document.body.classList.remove('clear'));
   canvas.addEventListener('touchstart',()=>document.body.classList.remove('clear'),{passive:true});
   const label=()=>{
-    el('sound').textContent=sound.on?'靜音':'開啟聲音';
+    el('sound').textContent=sound.on?tr("靜音"):tr("開啟聲音");
     el('sound').title=el('sound').textContent+'（M）';
   };
   label();
@@ -286,18 +287,18 @@ function run(){
       if(tour.done){
         hint.textContent='';
         if(photo)hint.append(photo);
-        else hint.append('再騎一趟，或挑條新路線吧！');
+        else hint.append(tr("再騎一趟，或挑條新路線吧！"));
       }
       else if(position>=1)showDistance();
       else hint.innerHTML=instructions[device];
-      go.textContent=tour.done?'再騎一次':'繼續騎行';
+      go.textContent=tour.done?tr("再騎一次"):tr("繼續騎行");
       go.focus({preventScroll:true});
     }
   }
   const cameraLabel=()=>{
-    const next=cam.mode==='first'?'切換至跟隨視角':'切換至第一人稱';
+    const next=cam.mode==='first'?tr("切換至跟隨視角"):tr("切換至第一人稱");
     el('camera').title=next+'（C）';
-    el('camera').setAttribute('aria-label','換視角，'+next);
+    el('camera').setAttribute('aria-label',tr("換視角，")+next);
   };
   cameraLabel();
   const swap=()=>{redraw=true;cam.mode=cam.mode==='first'?'chase':'first';cam.snap();cameraLabel()};
@@ -317,7 +318,7 @@ function run(){
     stopped=true;
     if(error)console.error(error);
     el('camera').disabled=true;
-    offerRetry(error?'畫面無法更新':'畫面中斷了',tour.done&&photo);
+    offerRetry(error?tr("畫面無法更新"):tr("畫面中斷了"),tour.done&&photo);
   }
   canvas.addEventListener('webglcontextlost',()=>interrupt());
   addEventListener('keydown',e=>{
@@ -374,8 +375,8 @@ function run(){
           else hint.innerHTML=instructions[input.device];
         }else{
           const status=document.createElement('b');
-          status.textContent=(pad?'手把已接回':'手把已斷線')+(position>=1?'　已騎 '+Math.floor(position)+' 公尺':'');
-          hint.replaceChildren(status,pad?'請放開按鍵，讓搖桿回到中央。':'可用鍵盤或觸控續騎，也能接回手把。');
+          status.textContent=(pad?tr("手把已接回"):tr("手把已斷線"))+(position>=1?tr("　已騎 ")+Math.floor(position)+tr(" 公尺"):'');
+          hint.replaceChildren(status,pad?tr("請放開按鍵，讓搖桿回到中央。"):tr("可用鍵盤或觸控續騎，也能接回手把。"));
         }
       }
     }
@@ -486,7 +487,7 @@ function run(){
       }
       tour.step(dt,o);t+=dt;
       if(!tour.done&&tour.metres-recorded>=25)remember(tour.metres);
-      const action=p.crash?'':o.brake||o.rear?'煞車':o.sprint&&o.pedal?'衝刺':'';
+      const action=p.crash?'':o.brake||o.rear?tr("煞車"):o.sprint&&o.pedal?tr("衝刺"):'';
       if(effort.textContent!==action)effort.textContent=action;
       if((input.take('KeyF')||input.take('KeyE')||input.take('PadX'))&&t>=bell){
         rang=true;bell=t+.52;rig.ring();if(sound.on)sound.event({type:'bell'},p);
@@ -539,7 +540,7 @@ function run(){
     pipe.render(scene,camera,{focus:rig.root.position,rig:rig.root.matrixWorld,knees:rig.J.kn,fade:1});
     if(go.disabled){
       go.disabled=false;
-      go.textContent=position>0?'繼續騎行':'出發';
+      go.textContent=position>0?tr("繼續騎行"):tr("出發");
       help.hidden=position<1;
       if(tour.done)toggle(false);
       else if(position>=1&&document.activeElement===document.body&&device==='key'&&
@@ -560,21 +561,21 @@ function offerRetry(reason,board){
     panel.classList.add('arrived');
     showRoute(true);
     meta.setAttribute('role','alert');
-    meta.textContent=reason+'　·　已騎 '+route.length+' 公尺';
+    meta.textContent=reason+tr("　·　已騎 ")+route.length+tr(" 公尺");
     hint.replaceChildren(board);
-    go.textContent='重載觀景台';
+    go.textContent=tr("重載觀景台");
     go.setAttribute('aria-describedby','meta');
     go.onclick=()=>location.replace(resumeURL(bike)+'&view=arrival');
     if(!document.querySelector('dialog[open]'))go.focus();
     return;
   }
-  go.textContent=position>=1?'重新載入，從這裡繼續':'重新載入路線';
+  go.textContent=position>=1?tr("重新載入，從這裡繼續"):tr("重新載入路線");
   hint.setAttribute('role','alert');
   const status=document.createElement('b');
-  status.textContent=reason+(position>=1?'　已騎 '+Math.floor(position)+' 公尺':'');
-  hint.replaceChildren(status,'若重試無效，請確認已啟用 WebGL 2。');
+  status.textContent=reason+(position>=1?tr("　已騎 ")+Math.floor(position)+tr(" 公尺"):'');
+  hint.replaceChildren(status,tr("若重試無效，請確認已啟用 WebGL 2。"));
   go.setAttribute('aria-describedby','hint');
   go.onclick=()=>location.replace(resumeURL(bike)+(returnToBoard?'&view=arrival':''));
   go.focus();
 }
-try{run()}catch(e){console.error(e);offerRetry('無法載入路線')}
+try{run()}catch(e){console.error(e);offerRetry(tr("無法載入路線"))}

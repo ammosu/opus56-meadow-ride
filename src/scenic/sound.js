@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 const effects={
   shift:['shift',.43,1],slide:['skid',.36,1],carve:['skid',.16,1.24],
   hop:['rattle',.23,1.1],splash:['splash',.5,1],sink:['splash',.62,.8],
@@ -42,7 +43,7 @@ export class ScenicSound {
         if(this.paused)return;
         if(this.layers.includes(name))this.loop(name);
         if(name==='bell'&&this.pendingBell)this.event({type:'bell'});
-      }catch(err){console.warn('無法載入騎行音效',name,err)}
+      }catch(err){console.warn(tr("無法載入騎行音效"),name,err)}
     }));
   }
   pause(value){

@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 import * as THREE from 'three';
 import { clamp, smooth, damp } from '../core/noise.js';
 import { hearLake } from '../world/herds.js';
@@ -73,7 +74,7 @@ export class LakeGuide {
       if(this.pendingLine && (!clear || !safe))this.pendingLine=false;
       if(this.pendingLine && !g.ui.info?.msg && !g.ui.info?.time && !g.ui.promptText){
         this.pendingLine=false;
-        g.ui.say('怪了，山會走，城倒不會。',3.6,'');
+        g.ui.say(tr("怪了，山會走，城倒不會。"),3.6,'');
       }
     }
     if(!free)return;

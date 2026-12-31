@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 《順風行》：五趟送貨。訂單、綁在車上的貨、損傷、交割、雨量與存檔。不依賴畫面，Node 模擬用同一份。
 import { clamp, sat, lerp, smooth, damp } from '../core/noise.js';
 import { leaving } from './words.js';
@@ -11,21 +12,21 @@ export const PAD = { x: -21.9, z: 422.4, yaw: .71, stop: { x: -24.9, z: 420.2 },
 // m 公斤、xm 多載的那一份（一袋泥土）；sway 會不會晃；land 落地多重才會傷（公尺/秒）、kl 每重一公尺/秒傷多少；bump 擦撞；crash 摔一次
 // jar 顛簸警戒值，kj 每次持續顛簸的基本損傷。六成開始響，超過警戒仍有時間收速。
 export const GOODS = {
-  seed: { name: '種子', unit: '三袋', m: 8, sway: .15, land: 6.0, kl: .03, bump: .02, crash: .11, jar: 1.9, kj: .02 },
-  glass: { name: '玻璃燈罩', unit: '一箱', m: 11, sway: .25, land: 3.6, kl: .055, bump: .05, crash: .21, jar: .90, kj: .040 },
-  earth: { name: '泥土', unit: '一大袋', m: 48, xm: 24, sway: 1, land: 5.0, kl: .045, bump: .012, crash: .13, jar: 1.65, kj: .03 },
-  bell: { name: '車鈴', unit: '一個', m: 1, xm: 24, sway: 0, land: 8.5, kl: .02, bump: .01, crash: .08 },
-  box: { name: '空箱', unit: '一個', m: 5, sway: .3, land: 9, kl: .01, bump: .01, crash: .05 }
+  seed: { name: tr("種子"), unit: tr("三袋"), m: 8, sway: .15, land: 6.0, kl: .03, bump: .02, crash: .11, jar: 1.9, kj: .02 },
+  glass: { name: tr("玻璃燈罩"), unit: tr("一箱"), m: 11, sway: .25, land: 3.6, kl: .055, bump: .05, crash: .21, jar: .90, kj: .040 },
+  earth: { name: tr("泥土"), unit: tr("一大袋"), m: 48, xm: 24, sway: 1, land: 5.0, kl: .045, bump: .012, crash: .13, jar: 1.65, kj: .03 },
+  bell: { name: tr("車鈴"), unit: tr("一個"), m: 1, xm: 24, sway: 0, land: 8.5, kl: .02, bump: .01, crash: .08 },
+  box: { name: tr("空箱"), unit: tr("一個"), m: 5, sway: .3, land: 9, kl: .01, bump: .01, crash: .05 }
 };
 // route 走哪條下山路（terrain-data.js 的 routes）、hour 出發時刻、span 下山途中走過幾小時、par 準時（秒）、wx 天氣
 export const TRIPS = [
-  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: '收貨處　谷底石桌', rules: ['車不裝引擎', '貨不夾紙條', '放好貨，退到白線外'] },
-  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: '怕震。碎石彎前先減速。' },
-  { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: '下坡前，先試煞車' },
-  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: '加訂，照上張收據配貨。' },
-  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: '請送一個人上來', note: '想當面問問信的事。' }
+  { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: tr("收貨處　谷底石桌"), rules: [tr("車不裝引擎"), tr("貨不夾紙條"), tr("放好貨，退到白線外")] },
+  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: tr("怕震。碎石彎前先減速。") },
+  { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: tr("下坡前，先試煞車") },
+  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: tr("加訂，照上張收據配貨。") },
+  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: tr("請送一個人上來"), note: tr("想當面問問信的事。") }
 ];
-export const NUM = ['一', '二', '三', '四', '五'];
+export const NUM = [tr("一"), tr("二"), tr("三"), tr("四"), tr("五")];
 export class Delivery {
   constructor(jn, on = () => { }) { this.jn = jn; this.p = jn.p; this.on = on; this.fresh(); }
   fresh() { this.n = 0; this.opened = false; this.lush = .42; this.log = []; this.over = false; this.setup(); }
@@ -72,7 +73,7 @@ export class Delivery {
       if (g.jar && this.rat > 1.2 && shock > lim) {
         this.roughTime += dt;
         if (this.roughTime >= 1.15) {
-          this.hurt(g.kj * (1 + .9 * this.more) * Math.min(2, .2 + .8 * (this.rat - 1.2)), '顛簸');
+          this.hurt(g.kj * (1 + .9 * this.more) * Math.min(2, .2 + .8 * (this.rat - 1.2)), tr("顛簸"));
           this.roughTime = 0;
         }
       } else this.roughTime = 0;
@@ -88,10 +89,10 @@ export class Delivery {
             this.kv += Math.min(1, i) * .9 * this.ties / Math.sqrt(1 + g.m / 12);
             if (i <= 1) this.on('near', i);
           }
-          if (impact > g.land) this.hurt((impact - g.land) * g.kl * w, '落地');
-          if (e.type === 'bump') this.hurt(g.bump * Math.min(2, e.v / 2.5) * w, '擦撞');
+          if (impact > g.land) this.hurt((impact - g.land) * g.kl * w, tr("落地"));
+          if (e.type === 'bump') this.hurt(g.bump * Math.min(2, e.v / 2.5) * w, tr("擦撞"));
         }
-        if (e.type === 'crash') this.hurt(g.crash * lerp(.7, 1.2, sat(e.v / 9)) * w, '摔車');
+        if (e.type === 'crash') this.hurt(g.crash * lerp(.7, 1.2, sat(e.v / 9)) * w, tr("摔車"));
       }
       this.kv += (-300 * this.ky - 9 * this.kv) * dt;
       this.ky = Math.max(0, this.ky + this.kv * dt);

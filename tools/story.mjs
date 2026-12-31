@@ -25,7 +25,7 @@ try {
       __game.step(f ? .5 : 1.5);
       return { cue, state: g.state, n: d.n, st: d.st, js: j.st, i: j.i, dmg: d.dmg, t: d.t, falls: j.falls, lush: d.lush, hour: g.hour, sc: S.sc?.t, intro: S.sc?.kind === 'opening', words: g.ui.lastWords, look: g.look?.t, res: d.res, over: d.over, done: S.done,
         upgrades:g.phys.upgrades, requested:d.requested,
-        room: j.st === 'city' ? r.room : '', at: g.W3.city.s, meet: r.meet, lift: r.lift, received: r.received, exited: r.exited, card: !!g.look?.card && g.ui.ln.textContent === '第一章　順風行　完' };
+        room: j.st === 'city' ? r.room : '', at: g.W3.city.s, meet: r.meet, lift: r.lift, received: r.received, exited: r.exited, card: !!g.look?.card && g.ui.ln.textContent === (document.documentElement.lang==='en'?'End of Chapter I · Tailwind Couriers':'第一章　順風行　完') };
     });
     if (s.cue !== cueWas) { cueWas = s.cue; cues.push(`${s.n + 1}:${s.cue || '無'}`); }
     if (!Number.isFinite(s.hour)) throw Error('時刻失效');

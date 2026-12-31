@@ -1,3 +1,4 @@
+import { tr, english } from '../../locale.js';
 import { JOBS, PracticeDelivery, BENDS, RADIUS, SECONDS, GLASS, KILOS, ringCount, kg, soil } from './jobs.js';
 import { EARLY_Q, NUM } from '../delivery.js';
 import { Slot } from './slots.js';
@@ -5,7 +6,7 @@ import { park } from './park.js';
 import { Trace } from './trace.js';
 import { el, percent } from './receipt.js';
 
-const call = {touch:'按鈴',key:'按 E',pad:'按 X'};
+const call = {touch:tr("按鈴"),key:tr("按 E"),pad:tr("按 X")};
 const watch = t => Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 
 // 四條試送路共用一般騎乘的踩踏、裝貨、煞車、放好和退線操作。只改單子和成績。
@@ -19,7 +20,7 @@ export class Rides {
   }
   get available() { return this.e.records.completed && this.g.story.on; }
   get cleared() { return this.slots.filter(a=>a.best).length; }
-  get home() { return this.fromMenu ? '回主線' : '回標題'; }
+  get home() { return this.fromMenu ? tr("回主線") : tr("回標題"); }
   // 先翻到最近騎過的未完單。都送完了就翻到最近一次的結果，舊檔才按單子順序。
   get recent() {
     if (this.active) return this.index;
@@ -132,18 +133,18 @@ export class Rides {
     switch (d.job.good) {
       case 'seed': {
         const s = SECONDS-d.t;
-        text = (s<0?'超過 '+watch(Math.ceil(-s)):'還有 '+watch(Math.ceil(s))) +
-          (q<EARLY_Q?'　不到七成 ':'　完好 ')+percent(q);
+        text = (s<0?tr("超過 ")+watch(Math.ceil(-s)):tr("還有 ")+watch(Math.ceil(s))) +
+          (q<EARLY_Q?tr("　不到七成 "):tr("　完好 "))+percent(q);
         fail = s<0 || q<EARLY_Q;
         break;
       }
       case 'glass':
-        text = '燈罩　'+percent(q)+'　至少九成';
+        text = tr("燈罩　")+percent(q)+tr("　至少九成");
         fail = q<GLASS;
         break;
       case 'earth': {
         const r = { q, more:d.more };
-        text = '泥土　'+kg(r)+'　要 '+KILOS+' 公斤';
+        text = tr("泥土　")+kg(r)+tr("　要 ")+KILOS+tr(" 公斤");
         fail = soil(r)<KILOS;
         break;
       }
@@ -156,24 +157,24 @@ export class Rides {
   }
   bells(d) {
     const g = this.g, j = g.jn, done = d.rings, score = ringCount(done)+'/3';
-    if (this.claim>d.t) return '響了　'+score;
-    if (done===7) return '三處都響了　送去石桌';
+    if (this.claim>d.t) return tr("響了　")+score;
+    if (done===7) return tr("三處都響了　送去石桌");
     const current = d.bellSpot();
     if (current>=0) {
-      const verb = g.story.cool>0?'等 '+Math.ceil(g.story.cool)+' 秒':call[g.input.device];
-      return '第'+NUM[current]+'處　'+verb+'　'+score;
+      const verb = g.story.cool>0?tr("等 ")+Math.ceil(g.story.cool)+tr(" 秒"):call[g.input.device];
+      return (english?"Bend ":tr("第"))+NUM[current]+tr("處　")+verb+'　'+score;
     }
     const next = BENDS.findIndex((i,n)=>!(done & (1<<n)) && j.i<i+17);
     for (let n=BENDS.length-1;n>=0;n--) {
       const passed = j.i-BENDS[n];
       if (!(done & (1<<n)) && passed>=17 && passed<44)
-        return '漏了第'+NUM[n]+'處　可回頭補按';
+        return tr("漏了第")+NUM[n]+tr("處　可回頭補按");
     }
-    if (next<0) return '車鈴　'+score+'　還能回頭補按';
+    if (next<0) return tr("車鈴　")+score+tr("　還能回頭補按");
     const [x,z] = j.T[BENDS[next]];
     const distance = Math.hypot(d.p.x-x,d.p.z-z)-RADIUS;
     if (distance<110 && distance>0)
-      return '第'+NUM[next]+'處　再 '+Math.ceil(distance/5)*5+' 公尺按鈴';
-    return '車鈴　'+score+'　下一處在前面';
+      return (english?"Bend ":tr("第"))+NUM[next]+tr("處　再 ")+Math.ceil(distance/5)*5+tr(" 公尺按鈴");
+    return tr("車鈴　")+score+tr("　下一處在前面");
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from '../locale.js';
 // 井邊到南口。s 是沿路往前的水平公尺數，lat 是往右的公尺數。
 // 用相切的直線、圓弧，不拿 xz 查全圖最近點。井裡同一個 xz 有好幾層住家。
 import { clamp, smooth } from '../core/noise.js';
@@ -109,15 +110,15 @@ export class CityRoute {
     return y + k * (this.level(q.s).y - y);
   }
   jambs(o) {
-    for(const a of this.posts)o.push({x:a.x,z:a.z,r:.147,h:1.4,kind:'rock',why:'撞路標'});
+    for(const a of this.posts)o.push({x:a.x,z:a.z,r:.147,h:1.4,kind:'rock',why:tr("撞路標")});
     for(const k of [-1,1]) for(const t of [-6.98,-5.97]){
       const a=this.at(this.len+t,k*4.82);
-      o.push({x:a.x,z:a.z,r:.91,h:9,kind:'rock',why:'撞升降架'});
+      o.push({x:a.x,z:a.z,r:.91,h:9,kind:'rock',why:tr("撞升降架")});
     }
-    for(const a of this.lights) o.push({x:a.x,z:a.z,r:a.r+.64,h:3.6,kind:'rock',why:'撞到天窗'});
+    for(const a of this.lights) o.push({x:a.x,z:a.z,r:a.r+.64,h:3.6,kind:'rock',why:tr("撞到天窗")});
     for (const side of [-1,1]) for (let i = 0; i < 4; i++) {
       const a = this.at(this.gate + .72, side * (4.18 + i * .83));
-      o.push({ x:a.x, z:a.z, r:.84, h:11, kind:'rock', why:'撞門柱' });
+      o.push({ x:a.x, z:a.z, r:.84, h:11, kind:'rock', why:tr("撞門柱") });
     }
   }
   stage(s = this.s) {
@@ -145,9 +146,9 @@ export class CityRoute {
       }
       d -= reach + .085 - r; // 胎寬、彎道內外差及下一步的旋轉
     }
-    if (d < r) cb({ x: x - q.dz * (2 + d) * side, z: z + q.dx * (2 + d) * side, r: 2, h: 4, kind: 'rock', why: '撞欄杆' });
-    if (q.s < r) cb({ x: x - q.dx * (1 + q.s), z: z - q.dz * (1 + q.s), r: 1, h: 4, kind: 'rock', why: '撞門' });
-    if (q.s > this.len + 3 - r) cb({ x: x + q.dx * (4 + this.len - q.s), z: z + q.dz * (4 + this.len - q.s), r: 1, h: 4, kind: 'rock', why: '撞門' });
+    if (d < r) cb({ x: x - q.dz * (2 + d) * side, z: z + q.dx * (2 + d) * side, r: 2, h: 4, kind: 'rock', why: tr("撞欄杆") });
+    if (q.s < r) cb({ x: x - q.dx * (1 + q.s), z: z - q.dz * (1 + q.s), r: 1, h: 4, kind: 'rock', why: tr("撞門") });
+    if (q.s > this.len + 3 - r) cb({ x: x + q.dx * (4 + this.len - q.s), z: z + q.dz * (4 + this.len - q.s), r: 1, h: 4, kind: 'rock', why: tr("撞門") });
   }
   railPoint(P, i, r, hit) {
     const q = this.near(P[i], P[i + 2]), d = Math.abs(q.lat) + r - ROAD;
