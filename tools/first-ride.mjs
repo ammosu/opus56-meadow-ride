@@ -57,6 +57,8 @@ const [id,key,touch,,pad]=u.hq.shift();
 assert.equal(id,'coastDown');assert.match(key,/S/);assert.match(touch,/下拉/);assert.match(pad,/LT/);
 delivery.t=12;run();assert.equal(u.hq.shift()[0],'bell');
 delivery.t=22;run();assert.equal(u.hq.shift()[0],'keepLoad');
+delivery.t=27;run();const guide=u.hq.shift();assert.equal(guide[0],'routeGuide');
+assert.match(guide[1],/F/);assert.match(guide[2],/路線/);assert.match(guide[4],/十字鍵上/);
 j.i=j.T.length-24;run();assert.equal(u.hq.shift()[0],'table-stop');
 run();assert.equal(u.hq.length,0);
 console.log('第一趟提示時序、鍵鼠、觸控、手把與警告優先順序通過');

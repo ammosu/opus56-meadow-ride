@@ -140,3 +140,5 @@
     top:calc(var(--safe-t) + 70px);bottom:auto;right:calc(var(--safe-r) + 8px);width:52px;height:52px
   }
 }
+.bell.route-key {transform:translateX(-116%);font-size:15px}
+.bell.route-key[aria-pressed="true"] {background:#163e37;color:#a8ffe1;border-color:#a8ffe1}

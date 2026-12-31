@@ -13,6 +13,8 @@ export function firstDeliveryTips(u, p, j, d) {
     u.tip('coastDown','下坡鬆開 W 滑行，入彎前按 S 減速',
       '下坡放開右手滑行|入彎前右手往下拉煞車',4.6,
       '下坡鬆開 RT 滑行，入彎前按 LT 減速');
+  } else if (!seen.routeGuide && d.t>25) {
+    u.tip('routeGuide','按 F 顯示建議路線，再按一次關閉','點「路線」顯示箭頭|再點一次關閉',5,'按十字鍵上顯示建議路線，再按一次關閉');
   } else if (!seen.bell && d.t>11) {
     u.tip('bell','按 E 響鈴，騎慢一點傳得更遠','點右邊的鈴，騎慢一點傳得更遠',3.8,'按 X 響鈴，騎慢一點傳得更遠');
   } else if (!seen.keepLoad && d.t>18 && p.speed>3) {

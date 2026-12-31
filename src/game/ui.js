@@ -55,7 +55,10 @@ export class UI {
     this.where = h('div', 'where', r); h('small', '', this.where, '地上國　山頂村'); h('b', '', this.where, '順風行　山頂貨行');
     this.skip = h('div', 'skip', r);
     this.paper = h('div', 'slip', r); this.ticket = new Paper(g, this.paper, h);
-    this.ln = h('div', 'line', r); this.lT = 0; this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
+    this.ln = h('div', 'line', r); this.lT = 0; this.routeB = h('button', 'bell route-key', r, '路線');
+    this.routeB.setAttribute('aria-label','建議路線');
+    this.routeB.onclick = e => { e.stopPropagation(); g.guide(); };
+    this.bellB = h('button', 'bell', r, '鈴'); this.bellB.setAttribute('aria-label', '按鈴'); this.bellB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); g.story.ring(); }; this.menu = h('div', 'menu', r); this.menuOn = false; this.menu.onclick = e => { if (e.target === this.menu) g.toggleMenu(false); }; this.menuBtn = h('button', 'mbtn', r); h('i', '', this.menuBtn); this.menuBtn.setAttribute('aria-label', '選單'); this.menuBtn.onclick = e => { e.stopPropagation(); g.toggleMenu(); }; this.build(); this.vis = 0; this.hq = []; this.hT = 0; this.tT = 0; this.last = -1;
   }
   // 暫停時只有這一組按鈕能接收操作。鍵盤、手把與點選都以同一個位置移動焦點。
   row(group, label, items, cur, cb) {
@@ -509,6 +512,8 @@ export class UI {
       this.toastDevice = g.input.device;
       this.subtitle.textContent = this.toastText(this.toastDevice);
     }
+    this.routeB.classList.toggle('on', touch && ready && g.trailGuide.available(g));
+    this.routeB.setAttribute('aria-pressed',String(g.trailGuide.on));
     this.bellB.classList.toggle('on', touch && ride && !handoff && !g.phys.crash);
     this.bellB.classList.toggle('cool', g.W3.zone === 'city' ? g.jn.city.bell > 4.45 : g.story.cool > 0);
     this.contextHelp = ready ? (g.lakeBoundary?.message || this.info.help(g, dt)) : '';
