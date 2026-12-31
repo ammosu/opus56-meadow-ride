@@ -39,7 +39,7 @@ void main(){
  s.n=n;s.shade=farShade(vW)*csm(vW,s.n,dist);oC=vec4(aerial(light(s,vW),vW),1.);}`;
 export class SkyProps {
   constructor(W, P, fx) {
-    this.W = W; this.group = new THREE.Group(); const u = this.u = { uPull: { value: new THREE.Vector4(-100,0,0,0) }, uStill: { value: 0 }, uHeart: { value: null }, uRotor: { value: 0 }, uCh: { value: 0 }, uOn: { value: 0 }, uSeg: { value: new THREE.Vector2(1, 1) }, uRev: { value: 0 }, uLen: { value: W.len }, uBk: { value: new THREE.Vector4(-99, 0, 0, 0) }, uY: { value: W.y0 } };
+    this.W = W; this.group = new THREE.Group(); const u = this.u = { uPull: { value: new THREE.Vector4(-100,0,0,0) }, uStill: { value: 0 }, uHeart: { value: null }, uRotor: { value: 0 }, uCh: { value: 0 }, uOn: { value: 0 }, uSeg: { value: new THREE.Vector2(1, 1) }, uRev: { value: 0 }, uLen: { value: W.len }, uTide: {value:0}, uBk: { value: new THREE.Vector4(-99, 0, 0, 0) }, uY: { value: W.y0 } };
     const solid = worldMat({ side: THREE.DoubleSide, uniforms: { ...u, uExposure: U.uExposure }, vs: VS, fs: FS }), shade = worldMat({ side: THREE.DoubleSide, uniforms: u, vs: VS, fs: 'void main(){oC=vec4(0);}' }), y0 = W.y0;
     this.valley = new THREE.Group(); this.well = new THREE.Group();
     this.group.add(this.valley, this.well);
@@ -66,6 +66,7 @@ export class SkyProps {
   }
   update(dt, j, cam, isl, grass) {
     this.u.uStill.value = +reducedMotion();
+    this.u.uTide.value=this.W.tideClock || 0;
     guidePressure(this.u.uPull.value,this.W,this.u.uStill.value);
     const W = this.W, u = this.u; u.uCh.value = j.st === 'down' || j.st === 'dock' ? j.ch : 1; u.uOn.value = W.open; u.uSeg.value.set(j.seg0 || 1, j.segD || 1); u.uRev.value = smooth(0, 1, W.open); { const p = j.p, on = W.zone === 'way', q0 = on ? W.near(p.x, p.z) : null, hs = on ? .79 * q0.sl / Math.hypot(1, q0.sl) : 0, q = on ? W.near(p.x + Math.sin(p.yaw) * hs, p.z - Math.cos(p.yaw) * hs) : null; /* 上坡時車輪著地點在重心前方 */ u.uBk.value.set(on ? q.s : -99, on ? q.lat / Math.cos(W.bankAt(q.s)) : 0, p.speed, on ? sat(1.6 - (p.y - .79 - q0.y) * 1.6) * (Math.abs(q.lat) < 3.9 ? 1 : 0) : 0); if (on && !u.uBk.value.w) u.uBk.value.w = .001; } this.way.visible = W.open > 0; this.motes.update(dt, U.uTime.value, W.zone === 'way' && !u.uStill.value);
     waterBounce(W,j.p,u.uPull.value,u.uBk.value.w,u.uStill.value);

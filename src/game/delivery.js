@@ -1,3 +1,4 @@
+import { RideSkill, rating, readSkill } from './ride-skill.js';
 import { tr } from '../locale.js';
 // 《回聲驛》：五趟送貨。訂單、綁在車上的貨、損傷、交割、運費與存檔。不依賴畫面，Node 模擬用同一份。
 import { clamp, sat, lerp, smooth, damp } from '../core/noise.js';
@@ -21,13 +22,13 @@ export const GOODS = {
 // route 走哪條下山路（terrain-data.js 的 routes）、hour 出發時刻、span 下山途中走過幾小時、par 準時（秒）、wx 天氣
 export const TRIPS = [
   { good: 'seed', route: 'A', hour: 6.1, span: 1.6, par: 330, wx: { cloud: 0, haze: 0 }, note: tr("收貨處　谷底石桌"), rules: [tr("車不裝引擎"), tr("貨不夾紙條"), tr("放好貨，退到白線外")] },
-  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: tr("怕震。碎石彎前先減速。") },
-  { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: tr("下坡前，先試煞車") },
-  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: tr("加訂，照上張收據配貨。") },
+  { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: tr("玻璃怕震，提早煞車，輕落地。") },
+  { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: tr("土袋重，入彎前先煞車。") },
+  { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: tr("別晃響了，讓客人先試鈴。") },
   { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: tr("這趟，請送貨的人上來。"), note: tr("想當面問問信的事。") }
 ];
 export const eveningRain = n => [.22,.55,.92,.18][n] ?? 0;
-export const fare = r => 10 + Math.round(40 * (r.rain ?? 0)) + (r.early ? 5 : 0);
+export const fare = r => 10 + Math.round(40 * (r.rain ?? 0)) + (r.early ? 5 : 0) + (rating(r.skill)?.bonus || 0);
 export const NUM = [tr("一"), tr("二"), tr("三"), tr("四"), tr("五")];
 export class Delivery {
   constructor(jn, on = () => { }) { this.jn = jn; this.p = jn.p; this.on = on; this.fresh(); }
@@ -47,7 +48,7 @@ export class Delivery {
   get picks() { const o = [0]; if (this.canMore) o.push(1); if (this.canFelt) o.push(2); return o; }
   get pick() { return this.felt ? 2 : this.more ? 1 : 0; }
   setPick(v) { if (this.st !== 'order' || !this.picks.includes(v)) return; this.more = v === 1 ? 1 : 0; this.felt = v === 2 ? 1 : 0; this.apply(); }
-  setup() { this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.unsteady = 0; this.roughTime = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
+  setup() { this.skill = new RideSkill(); this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.unsteady = 0; this.roughTime = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
   setMore(v) { if (this.canMore) this.setPick(v ? 1 : 0); }
   apply() { const g = this.good, on = this.st === 'order' || this.st === 'ride'; this.p.upgrades = this.upgrades; this.p.load = on ? { m: g.m + (g.xm || 0) * this.more, sway: Math.min(1.5, g.sway + .5 * this.more) } : null; }
   // 站在山頂；按下踩踏才算出發
@@ -71,6 +72,7 @@ export class Delivery {
       this.jar = damp(this.jar, shock, 2.6, dt);
       const lim = (g.jar || 9) * (this.felt ? 1.75 : 1);
       this.rat = this.jar / lim;
+      if (!this.job) this.skill.update(this,dt,ev);
       // 先響、亮警示，再計一次顛簸。每次都留反應時間，換線、收速或離地即清掉累積。
       if (g.jar && this.rat > 1.2 && shock > lim) {
         this.roughTime += dt;
@@ -120,7 +122,7 @@ export class Delivery {
   }
   settle() {
     const n = this.n, q = 1 - this.dmg, early = qualifies(n, this.t, q);
-    this.res = { n, good: this.trip.good, rain: this.rain(), q, t: this.t, late: this.t > this.trip.par,
+    this.res = { n, skill:readSkill(this.skill.stats), good: this.trip.good, rain: this.rain(), q, t: this.t, late: this.t > this.trip.par,
       early, tip: early ? TIPS[this.earlyCount] || null : null, clue: early ? n + 1 : 0, requested: this.requested,
       more: this.more, felt: this.felt, falls: this.jn.falls };
     this.log[n] = this.res;
@@ -130,7 +132,7 @@ export class Delivery {
   next() { this.lush = this.harvest; this.n = Math.min(4, this.n + 1); this.setup(); }
   save(h) {
     // t、dmg 不捨入，避免讀回來時在 70% 或 par 邊上翻盤。
-    return { v: 1, n: this.n, opened: this.opened, said: this.said, lush: this.lush, log: this.log,
+    return { v: 1, skill:readSkill(this.skill.stats), n: this.n, opened: this.opened, said: this.said, lush: this.lush, log: this.log,
       st: this.st, dmg: this.dmg, unsteady: this.unsteady, more: this.more, felt: this.felt, t: this.t, sh: this.sh, wait: this.wait,
       j: this.st === 'order' ? null : { ...this.jn.save(), st: this.jn.st === 'pad' ? 'down' : this.jn.st === 'end' ? 'isle' : this.jn.st }, h: +h.toFixed(2), over: this.over };
   }
@@ -146,13 +148,14 @@ export class Delivery {
       // 舊檔缺少完好度時沿用原有數值預設，但不在南崖聲稱送達的是自己的貨。
       const unknown = r.unknown === true || !N(r.q) || r.q < 0 || r.q > 1;
       const early = r.early === true && !unknown && qualifies(n, t, q);
-      this.log[n] = { n, good: TRIPS[n].good, q, t, early, ...(unknown ? {unknown} : {}), late: t > TRIPS[n].par, rain: N(r.rain) ? clamp(r.rain, 0, 2.2) : 0,
+      this.log[n] = { n, skill:readSkill(r.skill), good: TRIPS[n].good, q, t, early, ...(unknown ? {unknown} : {}), late: t > TRIPS[n].par, rain: N(r.rain) ? clamp(r.rain, 0, 2.2) : 0,
         tip: early ? TIPS[this.earlyCount] || null : null, clue: early ? n + 1 : 0, requested: this.requested,
         more: +(r.more === 1), felt: +(r.felt === 1), falls: Math.max(0, r.falls | 0) };
     }
     this.setup(); this.opened = o.opened !== false || o.n > 0 || o.st !== 'order'; this.said = clamp(o.said | 0, 0, leaving[this.n].length - 1);
     if (o.st === 'order') this.setPick(o.felt ? 2 : o.more ? 1 : 0);
     else if (o.j && typeof o.j === 'object' && ['ride','leave','paid'].includes(o.st)) {
+      this.skill = new RideSkill(o.skill);
       this.st = this.n === 4 ? 'ride' : o.st; this.dmg = N(o.dmg) ? sat(o.dmg) : 0;
       this.more = +(!!o.more && this.canMore); this.felt = +(!this.more && !!o.felt && this.canFelt);
       this.unsteady = N(o.unsteady) ? clamp(o.unsteady, 0, 9) : 0;

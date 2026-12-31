@@ -1,3 +1,4 @@
+import { skillLine, rating } from '../game/ride-skill.js';
 import { tr } from '../locale.js';
 // 只有單據使用芫荽。時間與完好度照交割當下的值，不改判定。
 import { cracked } from '../game/words.js';
@@ -115,6 +116,8 @@ export class Paper {
     const d = h('div', 'drops', p);
     h('strong', 'fare', d, String(o.fare ?? '—'));
     h('div', 'pay', d, o.early ? tr("運費含獎金") : tr("本趟運費"));
+    const marks=rating(o.skill);
+    if(marks)h('div','ride-marks',p,skillLine(o.skill)+tr(" · 技巧 +")+marks.bonus);
     if(o.storyTrip===2)sketch(p);
     if(o.storyTrip===3 && o.q===0)h('p','tip',p,cracked);
     if (o.tip) h('p', 'tip', p, tr("小費　") + tr(o.tip) + tr("，下趟換上"));

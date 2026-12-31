@@ -15,7 +15,7 @@ export function firstDeliveryTips(u, p, j, d) {
       tr("下坡放開右手滑行|入彎前右手往下拉煞車"),4.6,
       tr("下坡鬆開 RT 滑行，入彎前按 LT 減速"));
   } else if (!seen.routeGuide && d.t>25) {
-    u.tip('routeGuide',tr("按 F 顯示建議路線，再按一次關閉"),tr("點「路線」顯示箭頭|再點一次關閉"),5,tr("按十字鍵上顯示建議路線，再按一次關閉"));
+    u.tip('routeGuide',tr("按 F 切換路線：穩妥、快速、關閉"),tr("點「路線」切換|穩妥、快速、關閉"),5,tr("十字鍵上切換路線：穩妥、快速、關閉"));
   } else if (!seen.bell && d.t>11) {
     u.tip('bell',tr("按 E 搖鈴，跟阿桂嬸報平安"),tr("點右邊的鈴，跟阿桂嬸報平安"),3.8,tr("按 X 搖鈴，跟阿桂嬸報平安"));
   } else if (!seen.keepLoad && d.t>18 && p.speed>3) {

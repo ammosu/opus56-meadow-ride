@@ -15,7 +15,7 @@ void main(){
 export const flowFS = /* glsl */ `
 in vec2 vU,vL;
 in vec3 vW,vN,vT;
-uniform float uRev,uLen,uExposure,uStill;
+uniform float uRev,uLen,uExposure,uStill,uTide;
 uniform vec4 uBk,uPull;
 uniform sampler2D tZb;
 void main(){
@@ -59,6 +59,8 @@ void main(){
   float ripples=(b.r-.5)*nearK*moveK;
   float pl=.5+.5*cos((s-T*16.+r*1.12)*.51);
   float mainS=swath*(.202+.24*flow+.31*ripples)+core*(.184+.22*pl*moveK);
+  float tide=.5+.5*cos(s*.15-uTide*2.1);
+  mainS+=.54*core*tide*tide*tide*nearK;
   float shoulder=exp(-sq((r-1.54)*1.52))*(1.-far)*step(e,1.01);
 
   float w=max(.018,fwidth(v)*.93);

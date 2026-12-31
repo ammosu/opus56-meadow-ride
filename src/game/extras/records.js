@@ -1,3 +1,4 @@
+import { readSkill } from '../ride-skill.js';
 import { EARLY_Q, TIPS, TRIPS, qualifies } from '../delivery.js';
 import { RELEASE } from '../city-ride.js';
 import { Trace, readTrace } from './trace.js';
@@ -17,7 +18,7 @@ export function readStored(key) {
 export function receipt(r, n) {
   if (!r || r.n !== n || !TRIPS[n] || !validTime(r.t) || !grade(r.q) ||
       r.good !== TRIPS[n].good || !idOK(r.id)) return null;
-  const a = { id:r.id, n, good:r.good, t:r.t, q:r.q, falls:count(r.falls) ? r.falls : null,
+  const a = { id:r.id, n, skill:readSkill(r.skill), good:r.good, t:r.t, q:r.q, falls:count(r.falls) ? r.falls : null,
     trace:readTrace(r.trace,r.t) };
   if (n === 4) return a;
   a.early = r.early === true && qualifies(n,r.t,r.q);
@@ -115,7 +116,7 @@ export class Records {
   ride(d) {
     if (!this.trace || this.recorded || d.st !== 'ride') return;
     if (d.n === 4 && (d.jn.city.received || d.jn.city.meet >= RELEASE)) {
-      this.add({ n:4, good:d.trip.good, t:d.t, q:1-d.dmg, falls:d.jn.falls });
+      this.add({ n:4, skill:d.skill?.stats, good:d.trip.good, t:d.t, q:1-d.dmg, falls:d.jn.falls });
     } else this.trace.sample(d);
   }
   add(result) {

@@ -70,6 +70,7 @@ export class SkyWorld {
   near(x, z, s = this.s, w = 26) { const W = this.way; let bd = 1e9, b = s; for (let i = Math.max(0, Math.floor(s - w)); i <= Math.min(this.len, s + w); i++) { const d = (W[i][0] - x) ** 2 + (W[i][2] - z) ** 2; if (d < bd) { bd = d; b = i; } } const i = Math.min(this.len - 1, b), A = W[Math.max(0, i - 1)], B = W[i + 1], dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, C = W[i], f = ((x - C[0]) * dx + (z - C[2]) * dz) / l, lat = (-(x - C[0]) * dz + (z - C[2]) * dx) / l, sl = (B[1] - A[1]) / l; return { s: b + (Math.abs(f) < 2 ? f * l / Math.hypot(l, B[1] - A[1]) : 0), lat, y: C[1] + sl * f, sl, dx: dx / l, dz: dz / l, out: b >= this.len - 1 && f > 1.5 || b <= 0 && f < -1.2 }; }
   bankAt(s) { const i = clamp(Math.floor(s), 0, this.len - 1), f = clamp(s - i, 0, 1); return this.bank[i] * (1 - f) + this.bank[i + 1] * f; }
   // 主流的橫向位置（右為正）：彎道貼內側，等於把順的走線畫出來；直線段才左右遊走
+  get tide() { return .5+.5*Math.cos(this.s*.15-(this.tideClock||0)*2.1); }
   lane(s) { const b = this.bankAt(clamp(s, 0, this.len - 1)) / .46; return (1.9 * b + 1.3 * Math.sin(s / 37) * (1 - Math.min(1, Math.abs(b) * 1.3))) * smooth(50, 130, s) * smooth(this.len - 90, this.len - 170, s); }
   rampH(x, z) { const R = RAMP; if (!this.ramp || Math.abs(x - R.x) > R.w || z > R.z0 || z < R.z1) return -1e9; const u = (R.z0 - z) / (R.z0 - R.z1); return this.y0 + R.h * this.ramp * Math.pow(u, 1.55); }
   height(x, z) {

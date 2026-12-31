@@ -16,6 +16,7 @@ export const U = {
   uLeafLight: { value: new THREE.Vector2() }, // 斜光強度、早晚透色
   uCloudShadow: v3(1, 0, 0), // 斜射投影倍率與大小兩層雲的半影取樣層級
   uCloud: { value: new THREE.Vector4(.42, 0, 0, 1900) }, // 覆蓋率、位移 x z、雲底高
+  uRideWind: { value:new THREE.Vector4() }, uFootstep: { value:new THREE.Vector4() },
   uWind: { value: new THREE.Vector4(.8, .6, 1, 0) },      // 方向 xz、強度、相位
   tWn: f(null), uWn: { value: new THREE.Vector4(0, 0, 0, 0) }, uTk: f(1), uLu: f(0), uDew: f(0), uRn: f(0), uBell: { value: new THREE.Vector4(0, 0, 0, 0) }, uBw: f(1), uDm: f(0),
   tTramp: f(null), uTramp: { value: new THREE.Vector4(0, 0, 1 / 96, 0) },
@@ -43,7 +44,7 @@ precision highp float; precision highp sampler2D; precision highp sampler2DShado
 #define PI 3.14159265
 uniform vec3 uAmbT,uCloudShadow;uniform float uTwK;uniform float uTime,uNight,uAmbK,uFarK,uHaze,uMist,uMistH,uShOn,uWet; uniform vec3 uCam,uSunDir,uSunCol,uTrueSun,uMoonDir,uFogTint,uCoreGlow;
 uniform sampler2D tH,tF,tC,tW,tN,tN2,tSlope,tSky,tAmb,tTramp,tIslS,tIH,tIC,tTr,tWn;uniform vec4 uIh,uTr,uDt,uWn,uBell,uSouth;uniform float uTk,uLu,uDew,uRn,uBw,uDm; uniform sampler2DShadow tShadow;
-uniform mat4 uShM[4]; uniform vec4 uShR,uCloud,uWind,uTramp,uPulse; uniform vec4 uIslP[${MAX_ISL}],uIslR[${MAX_ISL}],uIslS[${MAX_ISL}]; uniform vec3 uIslX,uIslY; uniform float uClearR2;uniform vec2 uLeafLight;
+uniform mat4 uShM[4]; uniform vec4 uShR,uCloud,uWind,uRideWind,uFootstep,uTramp,uPulse; uniform vec4 uIslP[${MAX_ISL}],uIslR[${MAX_ISL}],uIslS[${MAX_ISL}]; uniform vec3 uIslX,uIslY; uniform float uClearR2;uniform vec2 uLeafLight;
 float sat(float x){return clamp(x,0.,1.);} vec3 sat3(vec3 x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 uint pcg(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return (w>>22u)^w;}

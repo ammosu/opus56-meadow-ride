@@ -83,6 +83,7 @@
 .ex-facts dt,.ex-gifts { color:var(--muted); font-size:13px; }
 .ex-facts dd { font-size:21px; line-height:1.45; letter-spacing:.02em; }
 .ex-verdict { color:var(--red); font-size:15px; }
+.ex-feedback { margin:.6em 0; padding:.4em .68em; border-inline-start:2px solid var(--leaf); color:var(--leaf); font-size:14px; line-height:1.45; }
 .ex-gifts { flex-wrap:wrap; gap:4px 11px; margin-top:9px; }
 .ex-drops { display:flex; align-items:center; gap:6px; }
 .ex-drops i { width:8px; height:8px; border:1px solid #304e6280; border-radius:0 55% 55% 55%; transform:rotate(45deg); }

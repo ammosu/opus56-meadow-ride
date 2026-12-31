@@ -1,3 +1,4 @@
+import { skillLine, rating, remark } from '../ride-skill.js';
 import { fare } from '../delivery.js';
 import { tr as translate } from '../../locale.js';
 import { GOODS, NUM, TRIPS, EARLY_Q } from '../delivery.js';
@@ -112,6 +113,18 @@ export function showReceipt(parent,g,page,best,swap) {
   el(info,'div','ex-folio',translate("第")+NUM[r.n]+translate("趟　送過 ")+page.count+translate(" 次")+which);
   result(info,r,GOODS[r.good].name,receiptStamp(r),marginNote(r));
   if (r.n !== 4) payment(info,r);
+  const marks=rating(r.skill);
+  if(marks){
+    const a=r.skill;
+    el(info,'p','ex-verdict',skillLine(a));
+    const details=r.n ? [translate("借風 ")+Math.round(a.wind)+translate(" 公尺")] : [];
+    if(r.n===4)details.push(translate("乘流 ")+Math.round(a.tide)+translate(" 公尺"));
+    if(r.n===3)details.push(translate("箱內鈴響 ")+a.rings+translate(" 次"));
+    if(details.length)el(info,'div','ex-gifts',details.join(' · '));
+    if(r.rain!=null)el(info,'p','ex-verdict',translate("運費 ")+(fare(r)-marks.bonus-(r.early?5:0))+
+      (r.early?translate(" · 早到 +5"):'')+translate(" · 技巧 +")+marks.bonus);
+    el(info,'p','ex-feedback',remark(r.n,a));
+  }
   // 送到第五趟的櫃檯已有收據，崖頂章卡出現前不揭曉信的意思。
   if(r.n<4 || g.extras.records.completed){
     const back=el(parent,'section','ex-journal');

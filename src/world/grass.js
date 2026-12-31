@@ -50,6 +50,15 @@ void main(){
  float g=gust(p);float lean=.20+.62*r2.w*r2.w+.24*ch.y+weed*.5-stalk*.2+.45*(1.-r2.x)*r.x;lean*=1.-.55*ru;
  vec2 bend=fc*lean;float fl=sin(uTime*(3.2+2.*r.z)+r.w*40.+dot(p,uWind.xy)*1.7);
  bend+=uWind.xy*uWind.z*(.10+.95*g*g+.06*fl*(.4+g))*(1.-.5*weed)*(.55+H);
+ if(abs(uRideWind.z)>.001){
+   vec2 crosswind=vec2(-uRideWind.y,uRideWind.x);
+   float brush=.72+.28*sin(dot(p,crosswind)*1.35-sign(uRideWind.z)*uRideWind.w*6.);
+   bend+=crosswind*uRideWind.z*brush*.53;
+ }
+ if(uFootstep.w>0.){
+   float front=dot(p-uFootstep.xy,uRideWind.xy)-uFootstep.z;
+   bend-=uRideWind.xy*(1.-smoothstep(.25,2.6,abs(front)))*uFootstep.w;
+ }
  bend=mix(bend,tr.xy*2.6+f*.25,fold);H*=(1.-.38*fold-.26*sat(tr.w))*(1.-.82*sat(tr.w-1.));
  float bl=length(bend);float a=atan(bl)*1.18;vec2 bd2=bend/max(bl,1e-4);
  float t=position.y;vec3 up=normalize(mix(vec3(0,1,0),N0,.45));

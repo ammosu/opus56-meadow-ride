@@ -18,6 +18,7 @@ try {
   console.log(await inspect());assert.deepEqual((await inspect()).slice(0,2),[true,true]);
   await p.evaluate(()=>{const g=__game.game;for(let i=0;i<5;i++)g.draw(0)});
   await p.screenshot({path:'out/route-desktop.jpg'});
+  await press();assert(await p.evaluate(()=>__game.game.trailGuide.fast));
   await press();assert.deepEqual((await inspect()).slice(0,2),[false,false]);
   await p.evaluate(()=>{const g=__game.game;g.input.padPrev[12]=true;g.input.pressed.add('PadU');g.keys();g.input.padPrev[12]=false;g.draw(0)});
   assert.deepEqual((await inspect()).slice(0,2),[true,true]);
@@ -30,6 +31,7 @@ try {
     assert(r && r.x>=0 && r.x+r.width<s.x && r.y>=0 && r.y+r.height<=height);
     await p.evaluate(()=>{const g=__game.game;for(let i=0;i<4;i++)g.draw(0)});
     await p.screenshot({path:'out/route-'+width+'.jpg'});
+    await route.tap();await p.evaluate(()=>__game.game.stepBy(.02));assert(await p.evaluate(()=>__game.game.trailGuide.fast));
     await route.tap();await p.evaluate(()=>__game.game.stepBy(.02));assert.equal((await inspect())[0],false);
     await route.tap();await p.evaluate(()=>__game.game.stepBy(.02));assert.equal((await inspect())[1],true);
   }

@@ -159,6 +159,9 @@ export class Sound {
           this.glass(394,at,.26,.09);this.glass(808,at,.14,.058);
           B({f:1800,q:2,d:.028,g:.08,at});
         }break;
+      case 'cargoBell':
+        this.glass(1568,0,.42,.046); this.glass(2352,.052,.32,.025);
+        this.glass(1581,.155,.31,.029); break;
       case 'bellFar':
         if(e.cracked)B({f:2600,q:1,d:.23,g:.13,at:0});
         [523.3, 784.9, 1046.5, 1568].forEach((f, i) => this.glass(f, i * .05, 6 - i * .8, .055 / (1 + i * .6))); this.glass(261.6, .1, 6, .05); break;
