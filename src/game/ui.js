@@ -511,7 +511,7 @@ export class UI {
     }
     this.bellB.classList.toggle('on', touch && ride && !handoff && !g.phys.crash);
     this.bellB.classList.toggle('cool', g.W3.zone === 'city' ? g.jn.city.bell > 4.45 : g.story.cool > 0);
-    this.contextHelp = ready ? this.info.help(g, dt) : '';
+    this.contextHelp = ready ? (g.lakeBoundary?.message || this.info.help(g, dt)) : '';
     this.immediate = this.contextHelp || (this.hT > 0 && !this.tutorial);
     this.info.update(g, dt, active);
     this.speed(dt, g, ready);

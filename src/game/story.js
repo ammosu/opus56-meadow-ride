@@ -106,7 +106,6 @@ export class Story {
       u.speak(); u.slip(null); this.standT = 0; this.save();
       if (this.dl.n === 0 && !this.g.extras.rides.active) {
         u.pedal();
-        u.tip('bell', 'E 按鈴', '點右邊的鈴', 3.6, 'X 按鈴');
       }
     }
     if (k === 'hurt') { if (a > .02) s.event({ type: this.dl.trip.good === 'glass' ? 'clink' : 'jolt', k: a }); }

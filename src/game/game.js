@@ -1,5 +1,7 @@
 import { Extras } from './extras/index.js';
 import { cueOf } from './music.js';
+import { LakeBoundary } from './lake-boundary.js';
+import { firstDeliveryTips } from './first-delivery.js';
 import { LakeWatcher } from '../world/lake-watcher.js';
 import * as THREE from 'three';
 import { roomView } from './city-camera.js';
@@ -47,6 +49,7 @@ export class Game {
     this.sound = new Sound(); const sounds = this.sound.prep();
     const q = this.q = new URLSearchParams(location.search), cv = document.getElementById('view'); this.manual = q.has('manual') || q.has('view'); const P = this.P = new Pipeline(cv); this.data = await loadTerrain(); const d = this.data; this.W3 = new SkyWorld(d); /* 要比樹石早：島上的樹石由它加進清單 */ P.post.push(this.clouds = new Clouds(P)); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 1, .05, 60000);
     this.watcher = new LakeWatcher(d.lake, this.scene);
+    this.lakeBoundary = new LakeBoundary(d);
     this.terrain = new Terrain(P.r, d); this.grass = new Grass(P.r, d); this.islands = new Islands(); this.props = new Props(d, P, false, this.watcher.uniforms); this.fx = new FX(d); this.life = new Life(d, P); this.clouds.after = this.fx.beamScene; this.clouds.afterU = this.fx.beamU; this.rig = new Rig(); this.jn = null; this.scene.add(this.terrain.group, this.grass.group, this.islands.group, this.props.group, this.fx.group, this.life.group, this.rig.root, P.sky.mesh);
     this.sky3 = new SkyProps(this.W3, P, this.fx); this.phys = new BikePhysics(this.W3); this.jn = new Journey(this.W3, this.phys, (k, a) => this.onJourney(k, a)); this.story = new Story(this); this.city = new CityWorld(this);
     this.shadowCopies = this.rig.meshes.filter(m => m.material.shadowMat && !m.isInstancedMesh && m !== this.rig.body.fp).map(m => { const s = new THREE.Mesh(m.geometry, m.material.shadowMat); s.matrixAutoUpdate = false; s.frustumCulled = false; P.shScene.add(s); return [m, s]; }); /* 車手的影子只送到用得到的那幾層 */ P.casters.push({ visible: true, onShadow: i => { const d = this.camera.position.distanceTo(this.rig.root.position), on = this.rig.root.visible && i <= (d < 22 ? 1 : d < 100 ? 2 : 3); for (const [m, s] of this.shadowCopies) s.visible = on && m.visible && m.parent.visible && (!m.parent.parent || m.parent.parent.visible) && (!m.parent.parent?.parent || m.parent.parent.parent.visible); } });
@@ -212,6 +215,7 @@ export class Game {
     }
     const t = this.time;
     if (this.simInput) o = this.simInput; if (this.auto && this.state === 'ride') o = this.autoInput(); o = this.story.input(o); if (this.mode === 'journey') o = this.jn.input(o);
+    if (!frozen) o = this.lakeBoundary.ride(this, o, dt);
     if (this.state === 'scene' && inp.any && this.story.sc && !this.simInput) this.story.sc.skip = true;
     if (this.state === 'title') { if (inp.any && !this.manual) {
       if (!this.ui.scenic.hidden && inp.take('Digit3')) return this.ui.scenic.click();
@@ -247,6 +251,7 @@ export class Game {
         // 送貨時優先說明保護貨物的方法。蓄力放開會起跳，不能只教按住過彎。
         const delivery=this.story.dl;
         if(delivery.st!=='ride'||delivery.job)return;
+        if(delivery.n===0)firstDeliveryTips(u,p,j,delivery);
         if(d>45&&delivery.n>0&&delivery.n<4){
           const advice=delivery.trip.good==='glass'?'燈罩怕震，遇到碎石先減速':
             delivery.good.sway>.5?'貨重容易晃，進彎前先減速':'入彎前先減速，轉彎時鬆開煞車';
