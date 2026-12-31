@@ -18,6 +18,12 @@ export class Dialogue {
         this.clips.delete(id);
       });
       this.clips.set(id, request);
+      // Limit decoded PCM on mobile. Keep the most recently used scenes.
+      if (this.clips.size > 32) this.clips.delete(this.clips.keys().next().value);
+    } else {
+      const request = this.clips.get(id);
+      this.clips.delete(id);
+      this.clips.set(id, request);
     }
     return this.clips.get(id);
   }
@@ -27,8 +33,9 @@ export class Dialogue {
     return Promise.all(ids.map(id => this.load(id)));
   }
 
-  preloadGroup(prefix) {
-    return Promise.all([...recordings.values()].filter(id => id.startsWith(prefix)).map(id => this.load(id)));
+  preloadGroup(...prefixes) {
+    const ids = [...recordings.values()].filter(id => prefixes.some(prefix => id.startsWith(prefix)));
+    return Promise.all(ids.map(id => this.load(id)));
   }
 
   narrate(text) {

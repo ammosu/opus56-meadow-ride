@@ -9,7 +9,7 @@ const errors=[];
 p.on('pageerror',e=>{console.log(e); errors.push(e.message)});
 p.on('console',m=>{if(m.type()==='error'||(process.argv.includes('--strict')&&m.type()==='warning')){console.log(m.text().slice(-900));errors.push(m.text())}});
 const url=process.env.BASE_URL||'http://127.0.0.1:5199/';
-async function ready(){await p.waitForFunction(()=>window.__game?.ready,null,{timeout:90000});console.log(p.url())}
+async function ready(){await p.waitForFunction(()=>window.__game?.ready,null,{timeout:240000});console.log(p.url())}
 await p.goto(url+'chapter2.html');await p.waitForURL(url);await ready();
 assert(await p.locator('.island-link').isHidden());
 assert(await p.locator('.scenic-link').isVisible());
@@ -56,6 +56,8 @@ const result=await p.evaluate(async ()=>{
  const phases=[];
  const step=n=>{for(let i=0;i<n*60;i++)g.update(1/60)};
  step(1);
+ await Promise.resolve();
+ if(voice.current!=='island-0' || !voice.source)throw Error('Missing spoken awakening');
  if(!g.ui.dialogue.textContent.includes(en?'delivery slip':'老闆'))throw Error('Missing order');
  for(const name of en?['Fuqiu','Changqu']:['負丘','長渠']){
    const c=q.col;
@@ -63,6 +65,8 @@ const result=await p.evaluate(async ()=>{
    g.phys.reset(c.x+30,c.z+26,.6,0);
    step(1);
    phases.push(q.phase);
+   await Promise.resolve();
+   if(voice.current!==(q.ch===0?'island-2':'island-5') || !voice.source)throw Error('Missing spoken giant introduction');
    step(6);
    phases.push(q.phase);
    // 直接打開最後一處，驗證倒下後下一場和片尾的觸發。

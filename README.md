@@ -4,7 +4,7 @@
 
 ## Meadow Ride in English
 
-Choose **English** on the title screen or append `?lang=en` to the game URL. Choose **繁體中文** to switch back. Both chapters and all four scenic rides use the same language preference and share your existing progress. The Skyhold clerk speaks in the selected language in both chapters. Other dialogue is subtitled.
+Choose **English** on the title screen or append `?lang=en` to the game URL. Choose **繁體中文** to switch back. Both chapters and all four scenic rides use the same language preference and share your existing progress. The rider, the boss, Auntie Gui and the Skyhold clerk speak in the selected language. The rider also narrates both chapters. Dialogue follows the Audio setting and plays even when Music is off.
 
 你是山頂村的瑟嵐族（Seran）送貨員，從小就能聽出雨落在誰家的桶裡。如今你替順風行騎車送貨。貨放上谷底的石桌，退到白線外，今晚村裡就有雨。你送了這麼多年，從沒見過客人。直到有一天，單子上寫著「請送一個人上來」。
 
@@ -215,7 +215,7 @@ node node_modules/.bin/vite preview --port 5279 --strictPort
 - **第一章**的流程由 `src/game/story.js` 串起來。開場、送貨前、收據和見面台詞在 `words.js`。四張收據和零件資格由 `delivery.js` 計算。存檔沿用 `ride.story` 與 `ride.trip`，從較早趟次的紀錄推算已裝零件，重讀同一張單不會發兩次。
 - **城內車道**在 `src/world/city.js`。全長約 971 公尺，沿井壁繞下 2.93 圈。用相切圓弧和直線接起門橋、井壁螺旋、吊軌走廊、溫室、玻璃平台與升降井。里程和橫向位置決定在哪一層，讓同一組平面座標可以對應不同高度。`src/game/city-ride.js` 接在 Journey 的島面和崖頂之間，和原本的 BikePhysics 一起運算。Node 模擬直接用這些模組。
 - **城裡的東西**由 `city-world.js` 分批建好，材質和光照見 `city-light.js`。井邊住家、貨軌、苗床和收貨窗各有自己的活動範圍。燈罩亮幾盞看第二趟的完好度，泥土多載會讓苗床更滿。觀景台由島殼實際開口往下看，遠處沿用玩過的山和車轍。室內深處跳過戶外草、樹、動物和地面陰影。進升降台時，車、平台、鋼纜和碰撞面一起移動。
-- **室內聲音**用 `city-audio.js` 和原有 Web Audio 合成器。井水低頻、管中的風聲、葉面細雨和升降台的齒輪聲隨位置變化。手動按鈴有反射和餘響。兩章的浮游城收貨員配音都跟隨介面語言，其他對白以字幕呈現。
+- **室內聲音**用 `city-audio.js` 和原有 Web Audio 合成器。井水低頻、管中的風聲、葉面細雨和升降台的齒輪聲隨位置變化。手動按鈴有反射和餘響。兩章的主角、老闆、阿桂嬸和浮游城收貨員都有中英文配音，主角兼任旁白。人聲跟隨介面語言和音效開關，關閉配樂仍能聽見對白。
 
 ## 重跑檢查
 

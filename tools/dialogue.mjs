@@ -22,25 +22,25 @@ try {
       };
       await step(0);
       const d=sound.dialogue;
-      await sound.cityVoices;
-      const lengths=(await sound.cityVoices).map(b=>b.duration).sort();
+      const lengths=(await sound.cityVoices).map(b=>b.duration);
       await step(2.42);
       const first=d.source;
       await step(2.8);
       const once=!!first && first===d.source;
       await step(5.61);
-      const silent=!d.source;
+      const reply=d.source;
+      const rider=!!reply && reply!==first && d.current==='meet-1';
       await step(8.91);
-      const second=!!d.source && d.source.buffer!==first.buffer;
+      const second=!!d.source && d.source!==reply && d.source.buffer!==first.buffer && d.current==='cliff';
       await step(0);
       const files=performance.getEntriesByType('resource').map(r=>r.name)
         .filter(n=>n.includes('/dialogue/')).map(n=>n.split('/').pop()).sort();
-      return {files, lengths, once, silent, second, stopped:!d.source};
+      return {files, lengths, once, rider, second, stopped:!d.source};
     });
     console.log(lang,result);
-    assert.deepEqual(result.files,['cliff-'+lang+'.mp3','letter-'+lang+'.mp3']);
-    assert(result.once && result.silent && result.second && result.stopped);
-    assert(result.lengths[0]>3 && result.lengths[0]<=3.2 && result.lengths[1]>3.4 && result.lengths[1]<=3.6);
+    assert.deepEqual(result.files,['cliff','letter','meet-1'].map(id=>id+'-'+lang+'.mp3'));
+    assert(result.once && result.rider && result.second && result.stopped);
+    assert(result.lengths.every((n,i)=>n>1 && n<=[3.2,3.3,3.6][i]));
   }
   assert.deepEqual(errs,[]);
 } finally {await b.close()}

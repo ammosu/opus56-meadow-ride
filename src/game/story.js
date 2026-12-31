@@ -120,7 +120,7 @@ export class Story {
     const g = this.g, u = g.ui, s = g.sound;
     if (k === 'go') {
       if (this.dl.n < 4) s.dialogue?.preloadGroup('home-');
-      else s.dialogue?.preloadGroup('south-');
+      else s.dialogue?.preloadGroup('south-', 'call');
       u.speak(); u.slip(null); this.standT = 0; this.save();
       if (this.dl.n === 0 && !this.g.extras.rides.active) {
         u.pedal();

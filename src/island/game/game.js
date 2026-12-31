@@ -60,6 +60,7 @@ export class Game {
   restart() { this.finaleDone = false; this.mode = 'roam'; this.reset(this.hour); this.resume = null; saveCheckpoint(this,true); this.state = 'ride'; }
   begin() {
     if (this.state !== 'title') return;
+    this.sound.dialogue?.preloadGroup('island-');
     this.state = 'ride';
     this.cam.snap();
     if (this.resume) {
@@ -215,7 +216,6 @@ export class Game {
   ending() { this.state = 'finale'; this.finT = .001; this.finH = this.hour; this.finSide = null; this._bell = this._said = 0; this.quest.sinkT = 2.1;
     const city = ISLANDS[0];
     this.islands.groundY = this.data.macro0(city.x, city.z) + city.D * 1.12;
-    this.sound.dialogue?.preloadGroup('island-');
     this.reunion ??= new Reunion(this); this.setStage(0); }
   updFinale(dt) {
     const f = this.finT += dt, p = this.phys, c = this.camera, H0 = this.finH, d = ((19.3 - H0) % 24 + 24) % 24; this.hour = (H0 + d * smooth(0, 12, f) + .45 * smooth(14, 34, f)) % 24; this.hourSel = 'auto'; this.islands.finale = 0;
