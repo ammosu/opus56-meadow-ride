@@ -1,4 +1,4 @@
-# 草原騎行 · 順風行與島影之下
+# 草原騎行 · 回聲驛與島影之下
 
 [![草原騎行](public/og.jpg)](https://ammosu.github.io/opus56-meadow-ride/)
 
@@ -6,7 +6,7 @@
 
 Choose **English** on the title screen or append `?lang=en` to the game URL. Choose **繁體中文** to switch back. Both chapters and all four scenic rides use the same language preference and share your existing progress. The rider, the boss, Auntie Gui and the Skyhold clerk speak in the selected language. The rider also narrates both chapters. Dialogue follows the Audio setting and plays even when Music is off.
 
-你是山頂村的瑟嵐族（Seran）送貨員，從小就能聽出雨落在誰家的桶裡。如今你替順風行騎車送貨。貨放上谷底的石桌，退到白線外，今晚村裡就有雨。你送了這麼多年，從沒見過客人。直到有一天，單子上寫著「請送一個人上來」。
+你是山頂村「回聲驛」的瑟嵐族（Seran）送貨員。你天天騎車下山，把貨擱在石桌上，卻從沒見過收貨的人。有一回，你隨手按了兩下車鈴。浮游城有扇窗，也跟著亮了兩下。
 
 **線上玩：<https://ammosu.github.io/opus56-meadow-ride/>**。第一章的開場、對白和城內由 Codex（gpt-6.3-astra 持續模式，約 6 小時）寫成，之前的部分由 Claude Opus 5.6 寫成。遊戲用 three.js 和自寫單車物理，模型、材質與天空由程式產生，單車與草原音效混用 OpenAI Sound 素材和程式合成，九首配樂也由 OpenAI Sound 製作（見 [ASSETS.md](ASSETS.md)）。原始規格見 [PROMPT.md](PROMPT.md)。
 
@@ -38,9 +38,9 @@ node node_modules/.bin/vite preview --port 5279 --strictPort
 
 ## 怎麼玩
 
-### 主線《順風行》
+### 主線《回聲驛》
 
-預設玩第一章，共五趟，留約 35 分鐘。開場約 39 秒，按鍵、點畫面或按手把 A 可以略過。看到訂單就能踩踏出發，不必等人說完。前四趟到谷底找石桌，在旁邊停穩約 0.7 秒。貨放好後，放開煞車再按一次 S，慢慢退到白石線外。等光把貨接走，就能看收據。晚上下多少雨、隔天山坡有多綠，跟那一趟送得怎樣有關。
+預設玩第一章，共五趟，留約 35 分鐘。開場約 39 秒，按鍵、點畫面或按手把 A 可以略過。看到訂單就能踩踏出發，不必等人說完。前四趟到谷底找石桌，在旁邊停穩約 0.7 秒。貨放好後，放開煞車再按一次 S，慢慢退到白石線外。等光把貨接走，就能看收據。第二趟和第四趟，退到線外後試著按一到三下車鈴（鍵盤 E、手把 X 或點車鈴）。看看窗邊的燈，再聽聽第四趟從山谷傳回來的聲音。沒按鈴也能繼續。
 
 - **顧好貨物。** 燈罩怕震，盡量選平路，落地要輕。泥土很重，進彎前就要煞車。貨快要受損時會先抖、先響。綁帶一吱，鬆一點把手還有機會救回來。
 - **別急著抄近路。** 五趟分別走髮夾彎、後山、東側長坡、夕陽下的斜坡，最後循第一趟的車痕下山。種子可以試近路，載滿的泥土最好照著草徑走。
@@ -59,7 +59,7 @@ node node_modules/.bin/vite preview --port 5279 --strictPort
 
 早到時，收據會蓋上「早到」。光把貨接走後，先看桌上。看到提示再按住空白鍵、手把 A 或觸碰螢幕，就能自己抬頭找窗邊的動靜。四趟都不同，只有幾秒鐘。
 
-每次早到都會多付雨。越早送好、貨越完整，加得越多，總雨量有上限。晚上看屋簷的水，隔天再看山坡。累積兩次早到，後面的訂單會寫「請同一個人送」。
+每趟都有基本運費。越快送到、貨物越完整，運費越高。提早送到且完好度達七成，另加 5 元。天氣隨劇情變化。累積兩次早到，後面的訂單會寫「請同一個人送」。
 
 | 累積早到 | 小費 | 從下一趟起生效 |
 |---|---|---|
@@ -67,7 +67,7 @@ node node_modules/.bin/vite preview --port 5279 --strictPort
 | 第二次 | 綁帶 | 貨物晃動、受損約少 12% |
 | 第三次 | 草地胎 | 草地抓地力最多增加 6% |
 
-三樣依序各拿一次，效果保留到這章結束，其他模式用原車。第四次早到照樣有雨和窗邊的線索。
+三樣依序各拿一次，效果保留到這章結束，其他模式用原車。第四次早到照樣有獎金和窗邊的線索。
 
 #### 第五趟
 

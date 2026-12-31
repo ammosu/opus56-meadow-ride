@@ -1,12 +1,12 @@
 import { tr } from '../locale.js';
-// 《順風行》：五趟送貨。訂單、綁在車上的貨、損傷、交割、雨量與存檔。不依賴畫面，Node 模擬用同一份。
+// 《回聲驛》：五趟送貨。訂單、綁在車上的貨、損傷、交割、運費與存檔。不依賴畫面，Node 模擬用同一份。
 import { clamp, sat, lerp, smooth, damp } from '../core/noise.js';
 import { leaving } from './words.js';
 import { RELEASE } from './city-ride.js';
 // 在約定秒數前放妥、完整七成以上。七成沿用玻璃燈罩破掉的分界，壓線算準時。
 export const EARLY_Q = .70, TIPS = ['煞車皮', '綁帶', '草地胎'];
 export const qualifies = (n, t, q) => n < 4 && t < TRIPS[n].par && q >= EARLY_Q;
-export const waitTime = r => r?.early ? 8.2 : 3.3;
+export const waitTime = r => r?.early || [1,3].includes(r?.n) ? 8.2 : 3.3;
 // 交割台：草徑最後一段的右手邊。STOP 是停車的地方，LINE 是放下貨之後要退到的線
 export const PAD = { x: -21.9, z: 422.4, yaw: .71, stop: { x: -24.9, z: 420.2 }, r: 4.6, line: 11 };
 // m 公斤、xm 多載的那一份（一袋泥土）；sway 會不會晃；land 落地多重才會傷（公尺/秒）、kl 每重一公尺/秒傷多少；bump 擦撞；crash 摔一次
@@ -24,8 +24,10 @@ export const TRIPS = [
   { good: 'glass', route: 'W', hour: 9.6, span: 1.6, par: 295, wx: { cloud: -.02, haze: 1.2e-5, mist: .012 }, note: tr("怕震。碎石彎前先減速。") },
   { good: 'earth', route: 'E', hour: 14.2, span: 1.8, par: 280, wx: { cloud: .13, haze: .6e-5, shower: [.30, .64, .85] }, note: tr("下坡前，先試煞車") },
   { good: 'bell', route: 'D', hour: 17.7, span: 1.5, par: 275, wx: { cloud: -.10, haze: 1.6e-5 }, note: tr("加訂，照上張收據配貨。") },
-  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: tr("請送一個人上來"), note: tr("想當面問問信的事。") }
+  { good: 'box', route: 'A', hour: 5.6, span: 2.4, par: 330, wx: { cloud: -.12, haze: 0, mist: .004 }, order: tr("這趟，請送貨的人上來。"), note: tr("想當面問問信的事。") }
 ];
+export const eveningRain = n => [.22,.55,.92,.18][n] ?? 0;
+export const fare = r => 10 + Math.round(40 * (r.rain ?? 0)) + (r.early ? 5 : 0);
 export const NUM = [tr("一"), tr("二"), tr("三"), tr("四"), tr("五")];
 export class Delivery {
   constructor(jn, on = () => { }) { this.jn = jn; this.p = jn.p; this.on = on; this.fresh(); }
@@ -103,7 +105,8 @@ export class Delivery {
     else if (this.st === 'leave' && D > PAD.line && !p.crash) { this.st = 'paid'; this.wait = 0; this.on('line'); }
     else if (this.st === 'paid') { this.wait += dt; if (this.wait > waitTime(this.res) && !this.sent) { this.sent = 1; this.on('paid', this.res); } }
   }
-  // 早到兩成以上且貨物完好，省下的時間能再換雨。不限走哪條路。
+  // 早到兩成以上且貨物完好，省下的時間能多賺運費。不限走哪條路。
+  // rain 是舊存檔和挑戰分數共用的運費係數，與天氣無關。
   rain() {
     const q = 1 - this.dmg, lead = 1 - this.t / this.trip.par;
     const late = sat(-2 * lead), early = q >= EARLY_Q ? sat(lead / .36) : 0;
@@ -122,8 +125,8 @@ export class Delivery {
       more: this.more, felt: this.felt, falls: this.jn.falls };
     this.log[n] = this.res;
   }
-  // 收成仍看累積雨量。額外的水也會留在隔天坡面，跟能不能多載分開算。
-  get harvest() { return sat(lerp(this.lush, Math.min(1, this.res?.rain ?? .4), .62)); }
+  // 天氣隨章節日程推進，不受貨損、早到或額外載重影響。
+  get harvest() { return sat(lerp(this.lush, eveningRain(this.n), .62)); }
   next() { this.lush = this.harvest; this.n = Math.min(4, this.n + 1); this.setup(); }
   save(h) {
     // t、dmg 不捨入，避免讀回來時在 70% 或 par 邊上翻盤。
@@ -135,7 +138,7 @@ export class Delivery {
     const N = Number.isFinite;
     if (!o || o.v !== 1 || !Number.isInteger(o.n) || o.n < 0 || o.n > 4 || !N(o.lush)) return false;
     this.lush = sat(o.lush); this.log = [];
-    // 舊的收據保留雨量、完好度和多載。沒有 early 的不回補，壞資料不能憑空換零件。
+    // 舊的收據保留運費、完好度和多載。沒有 early 的不回補，壞資料不能憑空換零件。
     for (this.n = 0; this.n < o.n; this.n++) {
       const n = this.n, r = Array.isArray(o.log) && o.log[n];
       if (!r || typeof r !== 'object') continue;

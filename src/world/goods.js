@@ -1,4 +1,4 @@
-// 《順風行》的東西：綁在車上的五種貨、交割台、師父的車、退回的箱子、島上的小草地與窗後的人影、雨。
+// 《回聲驛》的東西：綁在車上的五種貨、交割台、師父的車、退回的箱子、島上的小草地與窗後的人影、雨。
 import { buildTransfer } from '../render/transfer.js';
 import { buildRain } from '../render/rain.js';
 import * as THREE from 'three'; import { U, worldMat } from '../render/glsl.js'; import { Builder, V, solidMat } from '../bike/mesh.js'; import { WR } from '../bike/physics.js'; import { SUMMIT } from './layout.js'; import { ANCHOR } from './skyway.js'; import { PAD, TRIPS } from '../game/delivery.js'; import { rng, lerp, smooth, sat, gnoise } from '../core/noise.js'; import { buildLawn, lawnMow } from './lawn.js';

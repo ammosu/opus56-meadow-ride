@@ -8,8 +8,8 @@ import {Dialogue} from '../src/game/dialogue.js';
 import {fullOpening,leaving,meeting,cliff,home} from '../src/game/words.js';
 
 const dir=new URL('../public/dialogue/',import.meta.url);
-assert.equal(recordings.size,69);
-assert.equal(new Set(recordings.values()).size,69);
+assert.equal(recordings.size,72);
+assert.equal(new Set(recordings.values()).size,72);
 const files=[...recordings.values()].flatMap(id=>['zh','en'].map(l=>id+'-'+l+'.mp3'));
 assert.deepEqual(readdirSync(dir).sort(),files.sort());
 const tested=new Set();
@@ -29,9 +29,9 @@ for(const n of [0,1,2,3])for(const q of [0,.6,1])for(const late of [true,false])
   scene(home({n,q,late,before,early:q===1&&!late&&before}));
 for(const log of [[],Array(3).fill({q:1})])for(const rides of [[],[[[1,2,3,4]]],Array(2).fill([[1,2,3,4]])])
   for(const [,text] of cliff(log,rides))check(text);
-assert.equal(tested.size,56);
-for(const [text,id] of recordings)if(id==='call'||id.startsWith('island-'))check(text);
-assert.equal(tested.size,69);
+assert.equal(tested.size,57);
+for(const [text,id] of recordings)if(['heard','arrival','call'].includes(id)||id.startsWith('island-'))check(text);
+assert.equal(tested.size,72);
 
 // A request that finishes after a skip must not interrupt another character.
 const sources=[];

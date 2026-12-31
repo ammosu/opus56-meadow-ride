@@ -2,7 +2,7 @@
 // 路面的 s 與存檔、按鈴、鏡頭是同一把尺，千萬別拿世界高度猜圈數。
 import { clamp, smooth } from '../core/noise.js';
 import { ROAD, EXIT_I } from '../world/city.js';
-export const MEET = 13.5, LIFT = 12, RELEASE = 1.25, TAP = 2.68;
+export const MEET = 18.1, LIFT = 12, RELEASE = 1.25, TAP = 2.68;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class CityRide {
   constructor(j) { this.j = j; this.path = j.W.city; }

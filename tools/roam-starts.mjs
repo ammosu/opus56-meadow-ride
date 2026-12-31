@@ -47,7 +47,7 @@ try{
     assert(run.d>=110&&!run.crash&&run.stage===1);
     await p.evaluate(()=>__game.game.toggleMenu(true));
   }
-  for(const label of ['風口俯衝','全程騎行','順風行']){
+  for(const label of ['風口俯衝','全程騎行','回聲驛']){
     await p.getByRole('button',{name:new RegExp(label)}).first().tap();
     const scene=await p.evaluate(()=>__game.game.story.sc?.kind);
     console.log(label,scene||'ride');

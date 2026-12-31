@@ -60,7 +60,7 @@ export class Game {
   restart() { this.finaleDone = false; this.mode = 'roam'; this.reset(this.hour); this.resume = null; saveCheckpoint(this,true); this.state = 'ride'; }
   begin() {
     if (this.state !== 'title') return;
-    this.sound.dialogue?.preloadGroup('island-');
+    this.sound.dialogue?.preloadGroup('island-', 'arrival');
     this.state = 'ride';
     this.cam.snap();
     if (this.resume) {
@@ -223,6 +223,11 @@ export class Game {
     if (this.finSide == null) this.planFinale(); if (this.finGo) { this.fade = 1 - smooth(0, .9, f); if (f > .95) { const q = this.finGo; this.finGo = null; p.reset(q.x, q.z, q.a, 0); this.rig.reset?.(); this.finGo2 = 1; } return; /* 轉黑之前鏡頭留在原處 */ } else if (this.finGo2) { this.fade = smooth(1.05, 2.6, f); if (f > 2.6) this.finGo2 = 0; }
     const D = lerp(4.5, this.finD, k), side = this.finSide * lerp(.5, 1, k), x = p.x - Math.sin(a) * D + Math.cos(a) * side, z = p.z + Math.cos(a) * D + Math.sin(a) * side; c.position.set(x, Math.max(g + lerp(1.6, 3.1, k), this.data.height(x, z) + lerp(1.2, 2.2, k)), z); const el = lerp(.03, .12, smooth(3, 14, f)), aim = a - Math.atan2(side, 60) * .6 * (Math.abs(side) > 3 ? 1.6 : .6); c.lookAt(c.position.x + Math.sin(aim) * 100, c.position.y + el * 100, c.position.z - Math.cos(aim) * 100); c.fov = lerp(58, c.aspect < 1 ? 74 : 54, k); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.rig.setFirst(false);
     if (f > 16 && !this._bell) { this._bell = 1; this.sound.event({ type: 'bell' }); this.ring(p.x, p.z); }
+    if (f >= 18 && this._bell === 1 || f >= 18.55 && this._bell === 2) {
+      this._bell++;
+      this.sound.event({type:'bell'});
+      this.ring(p.x,p.z);
+    }
     this.reunion.update(f, a);
     if (f > 31 && !this._said) {
       this._said = 1;

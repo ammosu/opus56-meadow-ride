@@ -97,6 +97,6 @@ export function eve(g,root) {
     // 天剛亮時屋簷下還開著燈。木地板的暖色反射在粗麻繩和衣袖上。
     const dawn=s?.kind==='opening'?.35:0;
     roomUniforms.uPorch.value.set(door.x,door.y,door.z,k+dawn);
-    if(o.visible) mat.uniforms.uRunoff.value.set(rain,Math.min(1,s.res.rain*.62)*smooth(1,5.5,s.t),k);
+    if(o.visible) mat.uniforms.uRunoff.value.set(rain,rain*smooth(1,5.5,s.t),k);
   };
 }

@@ -59,10 +59,10 @@ export class Paper {
     if (!same) {
       p.replaceChildren(); p.className = 'slip show'; p.inert = false;
       p.setAttribute('aria-label', tr("訂單"));
-      const heading=h('small', '', p, tr("順風行　") + o.head);
+      const heading=h('small', '', p, tr("回聲驛　") + o.head);
       if(o.storyTrip<4){
         heading.className='with-price';
-        h('span','price',heading,tr("貨款　今晚的雨"));
+        h('span','price',heading,tr("運費　按貨況計"));
       }
       if(o.storyTrip===3)sketch(p);
       h('b', o.main.length > 6 ? 'long' : '', p, o.main);
@@ -107,14 +107,14 @@ export class Paper {
     this.order = null;
     p.replaceChildren(); p.className = 'slip show paid'; p.inert = false;
     p.setAttribute('aria-label', tr("收據"));
-    h('small', '', p, tr("順風行　") + o.head);
+    h('small', '', p, tr("回聲驛　") + o.head);
     h('b', '', p, o.main);
     h('span', 'unit', p, (o.unit ? o.unit+'・' : '') + o.state + (o.late ? tr("，遲了") : ''));
     if (o.t != null) h('div', 'term', p,
       duration(o.t, this.g.story.dl.trip.par) + tr("　完好 ") + condition(o.q));
     const d = h('div', 'drops', p);
-    for (let i = 0; i < 6; i++) h('i', i < o.drops ? 'on' : '', d);
-    h('div', 'pay', d, o.early ? tr("貨款・雨量加碼") : tr("貨款・今晚的雨"));
+    h('strong', 'fare', d, String(o.fare ?? '—'));
+    h('div', 'pay', d, o.early ? tr("運費含獎金") : tr("本趟運費"));
     if(o.storyTrip===2)sketch(p);
     if(o.storyTrip===3 && o.q===0)h('p','tip',p,cracked);
     if (o.tip) h('p', 'tip', p, tr("小費　") + tr(o.tip) + tr("，下趟換上"));

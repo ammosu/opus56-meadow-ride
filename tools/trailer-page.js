@@ -105,7 +105,7 @@ const shots = [
   {id:'order', end:38.58, desc:'第五趟的單子與空箱',warm:.5, paper:true,
     set(){ slope('A',0,4); g.story.show(); },
     input:t=>t>4.1?{pedal:1}:{brake:1},
-    text:t=>t<2.48?line(leaving[4][2],'請送一個人上來。'):line(leaving[4][3]),
+    text:t=>t<2.48?line(leaving[4][2],'這趟，請送貨的人上來。。'):line(leaving[4][3]),
     cam(t){ const u=ease(-.3,4.9,t);
       aim(rel([mix(2.35,.5,u),mix(1.38,1.88,u),mix(2.17,3.7,u)]),rel([-.46,1.05,mix(.05,-.78,u)]),mix(45,54,u)); } },
   {id:'sky', end:43.20, desc:'載著空箱騎上光路，穿過導流環',warm:1,
@@ -125,7 +125,7 @@ const shots = [
     set(){ at('cBloom',{city:726}); drive(6.7); },input:auto('pro') },
   {id:'meet', end:59.82, desc:'隔著玻璃第一次看到客人，手握住箱子便切走',warm:.55,
     set(){ at('cSlide',{meet:1.58}); } },
-  {id:'title', end:62.68, desc:'草原騎行：順風行　第一章／瀏覽器就能玩',warm:.7, title:true,
+  {id:'title', end:62.68, desc:'草原騎行：回聲驛　第一章／瀏覽器就能玩',warm:.7, title:true,
     set(){ slope('D',.325,0); g.hour=18.28; },input:auto(),
     cam(t){const p=g.pv,y=Math.atan2(-610-p.x,p.z+330);
       const pos=rel([0,1.36+t*.15,9.15+t*.76],y+.43);
@@ -269,7 +269,7 @@ export async function init(){
   document.head.append(css);
   if(v4){
     for(const name of ['Ride UI','Ride Paper','Film Title','Film Paper']){
-      const loaded=await document.fonts.load('400 32px "'+name+'"','順風行');
+      const loaded=await document.fonts.load('400 32px "'+name+'"','回聲驛');
       if(!loaded.length||!loaded.every(f=>f.status==='loaded'))throw Error(name);
     }
     await document.fonts.ready;
@@ -298,7 +298,7 @@ export function begin(id,variant) {
   shot.set();
   g.hideUI=false; g.fade=1; g.upT=0; g.dotT=0;
   if(shot.title){
-    u.line('草原騎行：順風行　第一章',10,true);
+    u.line('草原騎行：回聲驛　第一章',10,true);
     const sm=document.createElement('small');sm.textContent='瀏覽器就能玩';u.ln.append(sm);
   }
   idx=-Math.round(shot.warm*60); lastDoor=g.W3.city.door;

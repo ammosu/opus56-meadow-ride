@@ -47,7 +47,7 @@ export class Game {
   }
   async init() {
     // 和地形、音效一起載入。若紙單逾時，這次遊戲沿用後備字型，避免騎到一半換字。
-    const paper = document.fonts?.load('16px "Ride Paper"', tr("順風行")).catch(() => null);
+    const paper = document.fonts?.load('16px "Ride Paper"', tr("回聲驛")).catch(() => null);
     this.sound = new Sound(); const sounds = this.sound.prep();
     const q = this.q = new URLSearchParams(location.search), cv = document.getElementById('view'); this.manual = q.has('manual') || q.has('view'); const P = this.P = new Pipeline(cv); this.data = await loadTerrain(); const d = this.data; this.W3 = new SkyWorld(d); /* 要比樹石早：島上的樹石由它加進清單 */ P.post.push(this.clouds = new Clouds(P)); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 1, .05, 60000);
     this.watcher = new LakeWatcher(d.lake, this.scene);

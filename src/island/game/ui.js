@@ -9,11 +9,11 @@ export { fmt };
 export class UI {
   constructor(g) {
     this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r); h('small', '', this.title, translate("草原騎行　／　第二章")); h('h1', '', this.title, translate("島影之下")); const slip = h('section', 'last-order', this.title);
-    h('strong', '', slip, translate("順風行　／　最後一張訂單"));
+    h('strong', '', slip, translate("回聲驛　／　最後一張訂單"));
     h('div', '', slip, translate("委託人　浮游城"));
     h('div', '', slip, translate("貨　物　無"));
     h('div', '', slip, translate("目的地　守望者"));
-    h('blockquote', '', slip, translate("這次，要請你把天空還給我們。"));
+    h('blockquote', '', slip, translate("我們想下山了。能幫牠們卸下這座城嗎？"));
     this.dialogue = h('div', 'letter-line', r);
     this.dialogue.setAttribute('role', 'status');
     this.start = h('p', '', this.title); this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);

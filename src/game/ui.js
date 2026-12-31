@@ -13,7 +13,7 @@ export class UI {
   constructor(g) {
     this.g = g; const r = this.root = document.getElementById('ui'); this.hud = h('div', 'hud', r); this.spd = h('b', '', this.hud, '0'); h('span', '', this.hud, 'km/h'); this.flow = h('i', 'flow', this.hud); this.dots = h('div', 'dots', r); this.dot = PLACES.map(() => h('i', '', this.dots)); this.time = h('div', 'time', r); this.tb = h('b', '', this.time); this.tgap = h('i', '', this.time); this.ts2 = h('small', '', this.time); this.cnt = h('div', 'count', r); this.hint = h('div', 'hint', r); this.toast = h('div', 'toast', r); this.title = h('div', 'title', r);
     const book = h('small', 'book', this.title);
-    h('i', 'ridge', book); h('span', '', book, translate("第一章　順風行"));
+    h('i', 'ridge', book); h('span', '', book, translate("第一章　回聲驛"));
     h('h1', '', this.title, translate("草原騎行")); this.start = h('p', '', this.title); this.res = h('button', 'res', this.title); this.res.onclick = e => { e.stopPropagation(); g.resumeTrip(); }; this.rings = [0, 1].map(() => { const e = h('div', 'ring', r); return { e, i: h('i', '', e) }; }); this.photo = h('div', 'photo', r); this.gridL = h('div', 'grid', r); for (let i = 0; i < 4; i++) h('i', '', this.gridL); this.foc = h('div', 'foc', r); this.photoBar = new PhotoBar(g, this.photo, h);
     this.island = h('button', 'island-link', r, translate("第二章　島影之下　›"));
     this.island.hidden = true;
@@ -57,7 +57,7 @@ export class UI {
     this.info = new RideInfo(r, h);
     this.caption = h('div', 'speech', r); this.caption.setAttribute('role', 'status');
     this.who = h('b', '', this.caption); this.from = h('small', '', this.caption); this.words = h('p', '', this.caption);
-    this.where = h('div', 'where', r); h('small', '', this.where, translate("地上國　山頂村")); h('b', '', this.where, translate("順風行　山頂貨行"));
+    this.where = h('div', 'where', r); h('small', '', this.where, translate("地上國　山頂村")); h('b', '', this.where, translate("回聲驛　山頂村"));
     this.skip = h('div', 'skip', r);
     this.paper = h('div', 'slip', r); this.ticket = new Paper(g, this.paper, h);
     this.ln = h('div', 'line', r); this.lT = 0; this.routeB = h('button', 'bell route-key', r, translate("路線"));
@@ -176,7 +176,7 @@ export class UI {
       g.toggleMenu(false);
       if (v !== (g.story.on ? 'story' : g.mode) || g.trial) g.setMode(v);
     };
-    this.row(rides, translate("模式"), [['story', english ? 'Story' : translate("順風行")], ['journey', translate("全程騎行")], ['roam', translate("自由探索")]], () => g.story.on ? 'story' : g.mode, go);
+    this.row(rides, translate("模式"), [['story', english ? 'Story' : translate("回聲驛")], ['journey', translate("全程騎行")], ['roam', translate("自由探索")]], () => g.story.on ? 'story' : g.mode, go);
     this.row(rides, translate("計時"), TRIALS.map(t => [t.id, t.name]), () => g.mode, go);
     this.tbs = this.rows[1].bs.map(b => h('small', '', b));
     this.row(settings, translate("時刻"), [['auto', translate("隨時間")], [5.2, translate("清晨")], [12, translate("正午")], [19, translate("黃昏")], [23.4, translate("星夜")]], () => g.hourSel, v => g.setHour(v));
@@ -257,7 +257,7 @@ export class UI {
     this.cancelRestart(); this.at = null;
     if (!on) { this.mark(); if (this.root.contains(document.activeElement)) document.activeElement.blur(); return; }
     this.sync();
-    this.place.textContent = g.story.on ? `${translate("順風行　第")}${NUM[d.n]}${translate("趟　")}${d.good.name}`
+    this.place.textContent = g.story.on ? `${translate("回聲驛　第")}${NUM[d.n]}${translate("趟　")}${d.good.name}`
       : g.trial ? translate("計時　") + g.trial.T.name : g.mode === 'journey' ? translate("全程騎行　") + duration(g.jn.t)
       : `${translate("自由探索　")}${g.stage} / ${PLACES.length}`;
     if (g.story.on && !g.extras.rides.active && g.extras.records.progressUnsaved)

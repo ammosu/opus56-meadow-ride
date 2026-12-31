@@ -121,7 +121,7 @@ async function ride() {
         }
         if(g.look?.t>12.7)snap('back');
         if(g.look?.t>23.5)snap('bell');
-        const done=!!g.look?.pawl && g.ui.ln.textContent==='第一章　順風行　完';
+        const done=!!g.look?.pawl && g.ui.ln.textContent==='第一章　回聲驛　完';
         if(done)snap('card');
         if(snaps.length || frame%24===0)g.draw(1/60);
         if(snaps.length)for(let i=0;i<4;i++)g.draw(0);

@@ -1,4 +1,4 @@
-// 順風行在山頂草徑起點的左手邊。局部座標 x 往右，z 往後，人物不靠近鏡頭。
+// 回聲驛在山頂草徑起點的左手邊。局部座標 x 往右，z 往後，人物不靠近鏡頭。
 import * as THREE from 'three';
 import { villagers } from './yard-people.js';
 import { homeTips, homeView } from './yard-tips.js';

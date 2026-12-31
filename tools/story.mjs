@@ -1,4 +1,4 @@
-// 《順風行》自動騎完五趟到章末。node tools/story.mjs [截圖前綴] [額外參數] [late]
+// 《回聲驛》自動騎完五趟到章末。node tools/story.mjs [截圖前綴] [額外參數] [late]
 import { open } from './lib.mjs';
 const tag = process.argv[2] === '-' ? '' : process.argv[2], { b, p, errs } = await open('?manual=1&autoplay=1&mode=story&flow=1' + (process.argv[3] || ''), 1600, 900);
 let last = '', ok = false, cueWas; const cues = [];
@@ -25,7 +25,7 @@ try {
       __game.step(f ? .5 : 1.5);
       return { cue, state: g.state, n: d.n, st: d.st, js: j.st, i: j.i, dmg: d.dmg, t: d.t, falls: j.falls, lush: d.lush, hour: g.hour, sc: S.sc?.t, intro: S.sc?.kind === 'opening', words: g.ui.lastWords, look: g.look?.t, res: d.res, over: d.over, done: S.done,
         upgrades:g.phys.upgrades, requested:d.requested,
-        room: j.st === 'city' ? r.room : '', at: g.W3.city.s, meet: r.meet, lift: r.lift, received: r.received, exited: r.exited, card: !!g.look?.card && g.ui.ln.textContent === (document.documentElement.lang==='en'?'End of Chapter I · Tailwind Couriers':'第一章　順風行　完') };
+        room: j.st === 'city' ? r.room : '', at: g.W3.city.s, meet: r.meet, lift: r.lift, received: r.received, exited: r.exited, card: !!g.look?.card && g.ui.ln.textContent === (document.documentElement.lang==='en'?'End of Chapter I · Echo Post':'第一章　回聲驛　完') };
     });
     if (s.cue !== cueWas) { cueWas = s.cue; cues.push(`${s.n + 1}:${s.cue || '無'}`); }
     if (!Number.isFinite(s.hour)) throw Error('時刻失效');
@@ -34,7 +34,7 @@ try {
     if (late && (s.upgrades || s.requested)) throw Error('遲到卻給了零件或指名');
     const k = `${s.n + 1} ${s.state === 'scene' ? '過場' : s.st} ${s.js} ${s.room}`;
     if (k !== last) {
-      last = k; console.log(`第 ${s.n + 1} 趟　${s.state}/${s.st}/${s.js} ${s.room}　${s.t.toFixed(0)} 秒　損 ${(s.dmg * 100).toFixed(0)}%　摔 ${s.falls}　綠 ${s.lush.toFixed(2)}　${s.hour.toFixed(1)} 時` + (s.st === 'paid' ? `　雨 ${s.res?.rain.toFixed(2)}` : ''));
+      last = k; console.log(`第 ${s.n + 1} 趟　${s.state}/${s.st}/${s.js} ${s.room}　${s.t.toFixed(0)} 秒　損 ${(s.dmg * 100).toFixed(0)}%　摔 ${s.falls}　綠 ${s.lush.toFixed(2)}　${s.hour.toFixed(1)} 時` + (s.st === 'paid' ? `　運費係數 ${s.res?.rain.toFixed(2)}` : ''));
     }
     if (s.st === 'order' && s.state === 'ride') await shot('o' + s.n);
     if (s.st === 'ride' && s.i > 60) await shot('r' + s.n);

@@ -49,8 +49,9 @@ export class Reunion {
     const line = t<4 ? '' : t<9 ? tr("長渠停了。城裡的輪機也靜了下來。")
       : t<14 ? tr("原來，守望者也會累。")
       : t<17 ? tr("那一天，浮游城落在了草原上。")
-      : t<20 ? '' : t<24.8 ? tr("「請問……這裡是不是順風行？」")
-      : t<29.4 ? tr("「我有一封信，想寄到山上。」") : '';
+      : t<18 ? '' : t<20 ? tr("〔村口傳來兩聲車鈴〕") : t<23.5 ? tr("「請問……這裡是不是回聲驛？」")
+      : t<26.1 ? tr("妳真的下來了？")
+      : t<29.9 ? tr("「這次，換我來找你了。」") : '';
     if (g.ui.dialogue.textContent !== line) {
       g.ui.dialogue.textContent = line;
       g.sound.dialogue?.say(line);

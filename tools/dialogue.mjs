@@ -32,15 +32,17 @@ try {
       const rider=!!reply && reply!==first && d.current==='meet-1';
       await step(8.91);
       const second=!!d.source && d.source!==reply && d.source.buffer!==first.buffer && d.current==='cliff';
+      await step(12.55);
+      if (!d.source || d.current!=='window') throw Error("Missing invitation");
       await step(0);
       const files=performance.getEntriesByType('resource').map(r=>r.name)
         .filter(n=>n.includes('/dialogue/')).map(n=>n.split('/').pop()).sort();
       return {files, lengths, once, rider, second, stopped:!d.source};
     });
     console.log(lang,result);
-    assert.deepEqual(result.files,['cliff','letter','meet-1'].map(id=>id+'-'+lang+'.mp3'));
+    assert.deepEqual(result.files,['cliff','letter','meet-1','window'].map(id=>id+'-'+lang+'.mp3'));
     assert(result.once && result.rider && result.second && result.stopped);
-    assert(result.lengths.every((n,i)=>n>1 && n<=[3.2,3.3,3.6][i]));
+    assert(result.lengths.every((n,i)=>n>1 && n<=[3.2,3.3,3.6,4.6][i]));
   }
   assert.deepEqual(errs,[]);
 } finally {await b.close()}

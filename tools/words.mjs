@@ -21,9 +21,9 @@ for(const a of seq) {
     if(a!==meeting && !asked)assert(!/天上人/.test(name+text));
   }
 }
-assert.deepEqual(order,Array.from({length:40},(_,i)=>i));
+assert.deepEqual(order,Array.from({length:41},(_,i)=>i));
 assert.equal(extras,0);
-assert.equal(lines.length,40);
+assert.equal(lines.length,41);
 assert.equal(journal.length,5);
 for (let n=0;n<4;n++) {
   for (const q of [0,.69,.70,1]) for (const delta of [-1,0,1]) {

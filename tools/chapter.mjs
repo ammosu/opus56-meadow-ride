@@ -14,7 +14,7 @@ const run=async n=>p.evaluate(n=>__game.step(n),n);
 try {
   await begin(); await run(6); const a=await state();
   assert.equal(a.scene,'opening');
-  assert.deepEqual(a.caption,['老闆','順風行掌櫃','老規矩。到了山下，貨往石桌上一擱……',true]);
+  assert.deepEqual(a.caption,['老闆','回聲驛掌櫃','老規矩。到了山下，貨往石桌上一擱……',true]);
   // 岔出去看巨像和石桌多 12.6 秒，見 words.js 的 ASIDE_*。
   await run(20.72+ASIDE_AT-ASIDE_BACK+ASIDE_END);const o=await state();assert(o.st==='order'&&o.said===1);
   assert.deepEqual(o.caption,['阿桂嬸','隔壁種菜的','今天送什麼？',true]);
@@ -53,7 +53,7 @@ try {
   assert.equal(cliff.step,'look');assert(cliff.received&&!cliff.load);
   await run(31.6);
   const atEnd=await p.evaluate(()=>({card:__game.game.ui.ln.textContent,pawl:__game.game.look.pawl,save:localStorage.getItem('ride.story')}));
-  assert(atEnd.card==='第一章　順風行　完'&&atEnd.pawl&&!atEnd.save);
+  assert(atEnd.card==='第一章　回聲驛　完'&&atEnd.pawl&&!atEnd.save);
   await run(4);assert.equal((await state()).step,'title');
   console.log('崖頂回望 14 秒重開，交貨已完成，字卡、尾聲、回標題、清除本章存檔皆通過');
   assert(!errs.length);console.log('通過，重載 3 次，城內接續',kept,'次，console 錯誤',errs.length);

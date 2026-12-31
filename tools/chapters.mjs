@@ -42,13 +42,13 @@ await p.evaluate(()=>{const g=__game.game;g.manual=false;g.look={};
    if(!g.ui.ln.textContent.includes(line))throw Error('Missing '+line);
  }});
 await p.waitForURL(url+'chapter2.html');await ready();
-assert.match(await p.locator('.last-order').innerText(),en?/give us back the sky/:/把天空還給我們/);
+assert.match(await p.locator('.last-order').innerText(),en?/want to come down/:/我們想下山/);
 const result=await p.evaluate(async ()=>{
  const g=__game.game, q=g.quest, en=document.documentElement.lang==='en';
  g.manual=true;
  g.sound.start();
  const voice=g.sound.dialogue;
- await voice.preloadGroup('island-');
+ await voice.preloadGroup('island-', 'arrival');
  g.begin();
  if(g.life.homes.length<5)throw Error('Missing herds');
  g.toggleMenu(true);
@@ -82,11 +82,14 @@ const result=await p.evaluate(async ()=>{
  await Promise.resolve();
  const greeting=voice.source;
  if(!greeting || voice.current!=='island-10')throw Error('Missing spoken greeting');
- if(!g.ui.dialogue.textContent.includes(en?'Tailwind Couriers':'順風行') || g.islands.landing!==1)throw Error('Missing reunion');
+ if(!g.ui.dialogue.textContent.includes(en?'Echo Post':'回聲驛') || g.islands.landing!==1)throw Error('Missing reunion');
+ until(24);
+ await Promise.resolve();
+ if(voice.current!=='arrival'||!voice.source)throw Error('Missing rider reply');
  until(27);
  await Promise.resolve();
  if(!voice.source || voice.source===greeting || voice.current!=='island-11')throw Error('Missing spoken reply');
- if(!g.ui.dialogue.textContent.includes(en?'a letter':'一封信') || !g.reunion.group.visible)throw Error('Missing letter');
+ if(!g.ui.dialogue.textContent.includes(en?'came to see you':'換我來找你') || !g.reunion.group.visible)throw Error('Missing letter');
  g.draw(1/60);
  return phases;
 });
@@ -139,7 +142,7 @@ for(const [width,height] of [[390,844],[320,480],[375,667],[768,1024],[412,412],
    });
    return {counts,margin,gap,text:g.ui.dialogue.textContent};
  });
- assert(outline.text.includes(en?'a letter':'一封信')&&outline.counts.every(n=>n>0)&&outline.margin>.01&&outline.gap>8,
+ assert(outline.text.includes(en?'came to see you':'換我來找你')&&outline.counts.every(n=>n>0)&&outline.margin>.01&&outline.gap>8,
    width+'×'+height+' '+JSON.stringify(outline));
 }
 // 片尾章卡在寬螢幕曾受一般訊息 640px 上限影響，最後的「完」掉到下一行。

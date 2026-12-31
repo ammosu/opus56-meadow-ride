@@ -10,7 +10,7 @@ const aim = (g, pos, look, fov, roll = 0) => { const c = g.camera; c.position.se
 const gy = (g, x, z, h) => [x, g.data.height(x, z) + h, z];
 // 升降鏡頭：從後上方慢慢降下來，轉向比車慢半拍
 const crane = (o, g, t) => { const p = g.pv, k = sm(-.6, 4.4, t); if (o.y == null) o.y = p.yaw; o.y += Math.atan2(Math.sin(p.yaw - o.y), Math.cos(p.yaw - o.y)) * .055; const q = { pv: { x: p.x, y: p.y, z: p.z, yaw: o.y } }; aim(g, rel(q, [mix(4.5, 2, k), mix(8.5, 4.2, k), mix(12, 7, k)]), rel(q, [0, -2.5, -13]), 58); };
-// 《順風行》的現場：先借故事鏡位（views.js 的 storyView）擺好，再改到要的那一刻。ui 只在接單與收據時打開；結局那句話永遠不顯示
+// 《回聲驛》的現場：先借故事鏡位（views.js 的 storyView）擺好，再改到要的那一刻。ui 只在接單與收據時打開；結局那句話永遠不顯示
 const tale = (g, name, o = {}, ui = false) => { at(g, name, o); g.hideUI = !ui; g.ui.ln.style.display = 'none'; g.ui.hint.style.display = 'none'; g.ui.menuBtn.style.display = 'none'; g.fade = 1; };
 // 第五趟過島：貨架上綁著空箱
 const cross = (g, st, o) => { const J = g.jn, W = g.W3; tale(g, 'rA1', { rt: ['A', 0], n: 4 }); g.story.dl.go(); g.ui.slip(null); W.open = W.ramp = 1; J.ch = 1; J.st = st; g.hour = o.hour; if (st === 'launch') g.phys.reset(RAMP.x, RAMP.z0 + 26, 0, 7); else { W.zone = 'way'; W.s = o.way; const a = W.way[o.way], b = W.way[o.way + 3]; g.phys.reset(a[0], a[2], Math.atan2(b[0] - a[0], -(b[2] - a[2])), 12); } g.cam.snap(); };

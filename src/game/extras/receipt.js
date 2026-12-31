@@ -1,3 +1,4 @@
+import { fare } from '../delivery.js';
 import { tr as translate } from '../../locale.js';
 import { GOODS, NUM, TRIPS, EARLY_Q } from '../delivery.js';
 import { journal, cracked } from '../words.js';
@@ -40,15 +41,10 @@ export function marginNote(r) {
   return when + translate("，完好還差 ") + (tenth(EARLY_Q)-tenth(r.q))/10 + '%';
 }
 
-function rain(parent,r) {
+function payment(parent,r) {
   const gifts = el(parent,'div','ex-gifts');
   if (r.rain != null) {
-    const count = Math.min(6,Math.round(r.rain/.29) + (r.early ? 1 : 0));
-    el(gifts,'span','',translate("貨款・雨量"));
-    const row = el(gifts,'span','ex-drops');
-    row.setAttribute('role','img');
-    row.setAttribute('aria-label',count+translate(" 滴"));
-    for (let n=0;n<6;n++) el(row,'i',n<count?'wet':'');
+    el(gifts,'span','',translate("運費")+' '+fare(r));
   }
   if (r.tip) el(gifts,'span','ex-gift',translate("小費　")+translate(r.tip));
   if (r.more || r.felt) el(gifts,'span','ex-gift',r.more?translate("多載一袋"):translate("鋪羊毛氈"));
@@ -115,7 +111,7 @@ export function showReceipt(parent,g,page,best,swap) {
   const which = fast && last.id!==fast.id ? best?translate("　最快"):translate("　上次") : '';
   el(info,'div','ex-folio',translate("第")+NUM[r.n]+translate("趟　送過 ")+page.count+translate(" 次")+which);
   result(info,r,GOODS[r.good].name,receiptStamp(r),marginNote(r));
-  if (r.n !== 4) rain(info,r);
+  if (r.n !== 4) payment(info,r);
   // 送到第五趟的櫃檯已有收據，崖頂章卡出現前不揭曉信的意思。
   if(r.n<4 || g.extras.records.completed){
     const back=el(parent,'section','ex-journal');
@@ -130,10 +126,10 @@ export function showReceipt(parent,g,page,best,swap) {
     flip.setAttribute('aria-expanded','false');
     el(back,'h3','',translate("送貨員手記　／　第")+NUM[r.n]+translate("趟"));
     el(back,'p','',journal[r.n]);
-    if(r.n===0)el(back,'p','',translate("貨保得越好，換來的雨越多。提早送到，至少得保住七成才有加碼。"));
+    if(r.n===0)el(back,'p','',translate("每趟都有基本運費。提早送到，貨物完好度達七成就有獎金。"));
     if(r.n===2){sketch(back);el(back,'p','',translate("客人在收據背面畫的。這個……是鍋蓋嗎？"))}
     if(r.n===3 && r.q===0)el(back,'p','',cracked);
-    if(r.more)el(back,'p','',translate("多載了一袋泥土，重 24 公斤。高速急轉太多次，這袋能換到的雨就少了。"));
+    if(r.more)el(back,'p','',translate("多載了一袋泥土，重 24 公斤。高速急轉太多次，這袋的加給會變少。"));
     if(r.felt)el(back,'p','',translate("羊毛氈是村裡送來的，墊著比較不怕震。"));
     if(r.tip)el(back,'p','',({
       '煞車皮':translate("小費　煞車皮。老闆說，明早替我換上。"),

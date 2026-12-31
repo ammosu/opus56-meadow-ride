@@ -259,7 +259,7 @@ function manifest(){
     });
     return {number:i+1,id,content:desc,...interval(start,end),music:tracks,subtitles,events};
   });
-  const msg={title:'草原騎行：順風行　第一章',fps:60,frameCount:N,duration:sec(N),end:tc(N),
+  const msg={title:'草原騎行：回聲驛　第一章',fps:60,frameCount:N,duration:sec(N),end:tc(N),
     timecode:'HH:MM:SS:FF，60 fps，從第 0 格起算。結束格不包含在該鏡頭內。',
     subtitles:'依原版字幕介面逐格記錄。duration 包含淡入淡出，readableSeconds 只計不透明度達 90% 的時間。',
     musicSource:'out/sound/raw/',musicNote:'時間單位為秒。source 為原檔中對準影片 anchor 的樂句起音。levels 為混音前的時間與增益（dB）。',

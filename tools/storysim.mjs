@@ -1,4 +1,4 @@
-// 《順風行》騎法 × 貨物的模擬表（不開瀏覽器）：node tools/storysim.mjs [騎法,騎法] [次數]；node tools/storysim.mjs check 判定取捨；node tools/storysim.mjs five [騎法,…] 連跑五趟　每格是幾次的平均，起點差幾公分
+// 《回聲驛》騎法 × 貨物的模擬表（不開瀏覽器）：node tools/storysim.mjs [騎法,騎法] [次數]；node tools/storysim.mjs check 判定取捨；node tools/storysim.mjs five [騎法,…] 連跑五趟　每格是幾次的平均，起點差幾公分
 // 謹慎 careful、普通 normal（鍵盤手：.2 秒延遲、只有全按全放）、會騎 pro、會騎＋捷徑 cut、普通＋捷徑 ncut、亂衝 flat。騎法分給不同的程式同時跑
 import { nodeTerrain } from './node-terrain.mjs'; import { SkyWorld } from '../src/world/skyway.js'; import { BikePhysics, DT } from '../src/bike/physics.js'; import { Journey } from '../src/game/journey.js'; import { Delivery, TRIPS, GOODS } from '../src/game/delivery.js'; import { Worn } from '../src/world/worn.js'; import { makeHand } from './hand.mjs'; import { spawn } from 'node:child_process';
 const NAME = { careful: '謹慎', pro: '會騎', cut: '會騎＋捷徑', flat: '亂衝', normal: '普通', ncut: '普通＋捷徑' }, m = a => a.reduce((x, y) => x + y, 0) / a.length;

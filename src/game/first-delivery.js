@@ -17,7 +17,7 @@ export function firstDeliveryTips(u, p, j, d) {
   } else if (!seen.routeGuide && d.t>25) {
     u.tip('routeGuide',tr("按 F 顯示建議路線，再按一次關閉"),tr("點「路線」顯示箭頭|再點一次關閉"),5,tr("按十字鍵上顯示建議路線，再按一次關閉"));
   } else if (!seen.bell && d.t>11) {
-    u.tip('bell',tr("按 E 響鈴，騎慢一點傳得更遠"),tr("點右邊的鈴，騎慢一點傳得更遠"),3.8,tr("按 X 響鈴，騎慢一點傳得更遠"));
+    u.tip('bell',tr("按 E 搖鈴，跟阿桂嬸報平安"),tr("點右邊的鈴，跟阿桂嬸報平安"),3.8,tr("按 X 搖鈴，跟阿桂嬸報平安"));
   } else if (!seen.keepLoad && d.t>18 && p.speed>3) {
     u.tip('keepLoad',tr("沿草徑騎，聽見貨架響就放慢"),tr("沿草徑騎，聽見貨架響就放慢"),4);
   }

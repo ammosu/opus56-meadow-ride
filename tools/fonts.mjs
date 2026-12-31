@@ -41,13 +41,13 @@ function collect(node, role) {
   for (const child of Object.values(node)) collect(child, role);
 }
 for (const file of readdirSync('src', {recursive: true})) {
-  if (/\.m?js$/.test(file)) collect(parseAst(read('src/' + file)), file === 'game/delivery.js' ? 'Paper' : 'UI');
+  if (/\.m?js$/.test(file)) collect(parseAst(read('src/' + file)), file.replaceAll('\\','/') === 'game/delivery.js' ? 'Paper' : 'UI');
   if (file.endsWith('.css')) for (const m of read('src/' + file).matchAll(/content:\s*(['"])(.*?)\1/g)) add('UI', m[2]);
 }
 // 碰撞訊息等也可能使用貨物名稱。
 add('UI', sets.Paper);
 const chars = Object.fromEntries(Object.entries(sets).map(([k,v]) => [k, [...v].sort().join('')]));
-const python = 'out/font/venv/bin/python';
+const python = process.env.RIDE_FONT_PYTHON || 'out/font/venv/bin/python';
 if (!existsSync(python)) throw Error('請先依 ASSETS.md 建立 out/font/venv');
 const result = spawnSync(python, ['-I', '-c', String.raw`
 import sys, json, io
