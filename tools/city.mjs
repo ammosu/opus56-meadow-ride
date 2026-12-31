@@ -9,7 +9,7 @@ import { ROAD } from '../src/world/city.js';
 import { BikePhysics, DT } from '../src/bike/physics.js';
 import { Journey } from '../src/game/journey.js';
 import { Delivery } from '../src/game/delivery.js';
-import { LIFT, MEET } from '../src/game/city-ride.js';
+import { LIFT_SECONDS, MEET } from '../src/game/city-ride.js';
 const W = new SkyWorld(nodeTerrain()), c = W.city, p = new BikePhysics(W), events = [];
 const j = new Journey(W, p, (k, a) => events.push({ k, t: j.t, a })), d = new Delivery(j);
 const rest = { pedal: 0, steer: 0, brake: 0, rear: 0, hop: false, sprint: false, pitch: 0 };
@@ -144,7 +144,7 @@ function guard() {
   }
   for (const kind of ['meet', 'lift']) {
     reset(); const lift = kind === 'lift'; j.city.enter(lift ? c.len - .56 : c.desk - .55); j.city.received = lift;
-    for (let k = 0; k < 60 * (lift ? LIFT : MEET); k++) {
+    for (let k = 0; k < 60 * (lift ? LIFT_SECONDS : MEET); k++) {
       frame(rest);
       if (k % 60 !== 24) continue;
       const y = p.y, x = j.city[kind], o = JSON.parse(JSON.stringify(d.save(18)));

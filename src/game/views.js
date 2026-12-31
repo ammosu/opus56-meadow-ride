@@ -1,4 +1,5 @@
 // 固定鏡位：每輪同一批、同一亂數、同一時間點，前後對照用
+import { LIFT_RATE } from './city-ride.js';
 import * as THREE from 'three'; import { U } from '../render/glsl.js'; import { DOCK } from '../world/layout.js'; import { RAMP } from '../world/skyway.js'; import { PAD } from './delivery.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // at:[x,z,yaw,速度] sim:秒 input  cam:相對車（右,上,後）與看點，或 world 絕對
@@ -178,8 +179,9 @@ function storyView(g, name, v) {
       r.enter(s,v.lat,v.turnBike!=null?a.at(s).yaw+v.turnBike:undefined); r.received = s > a.desk;
       if (v.visit) r.visit=v.visit-.45;
       if (v.meet) r.meet = v.meet - .45;
-      if (v.lift) r.lift = v.lift - .45;
-      g.cam.mode = v.mode || 'chase'; g.cam.snap(); run(.45);
+      const warm = v.lift ? Math.min(.45,(v.lift-.001)/LIFT_RATE) : .45;
+      if (v.lift) r.lift = v.lift - warm*LIFT_RATE;
+      g.cam.mode = v.mode || 'chase'; g.cam.snap(); run(warm);
       if (v.ring) { S.ring(); run(v.ring); }
       if (v.cap) {
         const m=a.lights[1], x=m.x-16,z=m.z+8;

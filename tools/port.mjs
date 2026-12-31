@@ -7,7 +7,7 @@ import { SkyWorld } from '../src/world/skyway.js';
 import { CityWorld } from '../src/world/city-world.js';
 import { BikePhysics, DT } from '../src/bike/physics.js';
 import { Journey } from '../src/game/journey.js';
-import { LIFT } from '../src/game/city-ride.js';
+import { LIFT, LIFT_SECONDS, LIFT_RATE } from '../src/game/city-ride.js';
 const W=new SkyWorld(nodeTerrain()), c=W.city, a=c.at(c.len), p=new BikePhysics(W), j=new Journey(W,p);
 const g={...cityLayers(),W3:W,scene:new T.Scene(),jn:j,phys:p,time:0};
 const C=new CityWorld(g);C.prepare(true);
@@ -50,12 +50,12 @@ const bounds=m=>{m.updateWorldMatrix(true,false);if(!m.geometry.boundingBox)m.ge
 for(const lat of [-2.56,-1.24,0,1.95,2.57]) for(const story of [false,true]) {
   W.story=g.story.on=story;j.start();j.city.enter(c.len-.812,lat);j.city.received=story;
   const o={pedal:1,brake:0,rear:0,steer:0,pitch:0,sprint:false,hop:false};
-  let save=1,prev=0;
-  for(let k=0;k<60*(LIFT+1)&&W.zone==='city';k++){
+  let save=1,prev=0,elapsed=0;
+  for(let k=0;k<60*(LIFT_SECONDS+1)&&W.zone==='city';k++){
     const u=j.input(o), x=p.x, z=p.z;
     for(let i=0;i<4;i++){j.pre();p.step(u);}
     j.update(4*DT,p.ev);p.ev.length=0;
-    g.time+=4*DT;frames++;
+    g.time+=4*DT;frames++;elapsed+=4*DT;
     const d=W.zone==='city'?c.dy:c.rise;
     if(W.zone==='isle')maxDelta=Math.max(maxDelta,Math.hypot(p.x-x,p.z-z));
     if(j.city.lift>=save && save<LIFT){
@@ -63,7 +63,7 @@ for(const lat of [-2.56,-1.24,0,1.95,2.57]) for(const story of [false,true]) {
       assert(Math.abs(c.dy-d)<.0001);save++;loaded++;
     }
     assert(!p.crash && !j.catches);
-    assert(d>=prev && d-prev<.165);prev=d;
+    assert(d>=prev && d-prev<=c.rise*1.5*LIFT_RATE/10/60+1e-6);prev=d;
     height=Math.max(height,Math.abs(p.y-W.height(p.x,p.z)-.79));
     if(k%3===0 || W.zone==='isle'){
       C.update();vis++;
@@ -79,6 +79,7 @@ for(const lat of [-2.56,-1.24,0,1.95,2.57]) for(const story of [false,true]) {
       }
     }
   }
+  assert(Math.abs(elapsed-LIFT_SECONDS)<.04, '升降台全程 '+elapsed);
   assert(W.zone==='isle' && j.city.exited && Math.abs(p.x-a.x+lat)<.008);
 }
 assert(maxDelta<.002 && height<.11);

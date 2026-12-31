@@ -3,6 +3,8 @@
 import { clamp, smooth } from '../core/noise.js';
 import { ROAD, EXIT_I } from '../world/city.js';
 export const MEET = 18.1, LIFT = 12, RELEASE = 1.25, TAP = 2.68;
+// 存檔、護欄和音效仍共用原本的 0–12 時間軸，四秒走完一次。
+export const LIFT_SECONDS = 4, LIFT_RATE = LIFT / LIFT_SECONDS;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class CityRide {
   constructor(j) { this.j = j; this.path = j.W.city; }
@@ -116,7 +118,7 @@ export class CityRide {
     if (this.meet) {
       if ((this.meet += dt) >= MEET) { this.meet = 0; this.received = true; j.on('received'); }
     } else if (this.lift) {
-      this.lift += dt;
+      this.lift += dt * LIFT_RATE;
       const y = c.rise * smooth(1, LIFT - 1, this.lift);
       p.y += y - c.dy; c.dy = y;
       if (this.lift >= LIFT) {

@@ -75,6 +75,10 @@ export class CameraRig {
       return;
     }
     { /* 摔車時鏡頭跟著人，不是跟著車；起身後再回到車上 */ const o = this.co ??= { x: 0, y: 0, z: 0 }, r = p.crash && p.rag && p.crashT < 1.8 ? p.rag.P : null, k = this.first ? 1 : 1 - Math.exp(-(r ? 9 : 6) * dt); o.x += ((r ? r[0] - p.x : 0) - o.x) * k; o.y += ((r ? Math.max(-.35, r[1] - p.y + .2) : 0) - o.y) * k; o.z += ((r ? r[2] - p.z : 0) - o.z) * k; if (Math.abs(o.x) + Math.abs(o.z) + Math.abs(o.y) > .003) { const q = Object.create(p); q.x = p.x + o.x; q.y = p.y + o.y; q.z = p.z + o.z; p = q; } }
+    // 跟車彈簧只吸收車身起伏，平台的整段位移直接跟上，避免快升時鏡頭沉進地板。
+    const platformY = this.t.zone === 'city' ? this.t.city.dy : null;
+    if (!this.first && platformY != null && this.platformY != null) this.gy += platformY-this.platformY;
+    this.platformY = platformY;
     this.dn = this.first ? +!!(p.crash && p.crashT < 1.75) : damp(this.dn || 0, p.crash && p.crashT < 1.75 ? 1 : 0, p.crash && p.crashT < 1.75 ? 9 : 2.6, dt); /* 人在地上：鏡頭低頭看人、退後一點 */
     this.time += dt;
     const c = this.cam, spd = Math.hypot(p.vx, p.vz) || 0; /* 只看水平速度：起跳的垂直速度不該讓鏡頭跳一格 */ if (inp.wheel) { this.dist = clamp(this.dist * (1 + inp.wheel * .1), 2.2, 14); inp.wheel = 0; }

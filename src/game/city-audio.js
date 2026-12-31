@@ -1,6 +1,6 @@
 // 城內聽得見的開口和機械。里程取同一層的車道，隔壁層的水與地面的羊群都不會漏進來。
 import { clamp, smooth } from '../core/noise.js';
-import { LIFT, RELEASE } from './city-ride.js';
+import { LIFT, LIFT_RATE, RELEASE } from './city-ride.js';
 
 export function acoustics(ride) {
   const c=ride.path, s=c.s;
@@ -119,10 +119,16 @@ export class CityAudio {
     if(cue(this.meet,m,4.298))knock(B,.667,.276);
     if(cue(this.meet,m,5.396))knock(B,.371,.417,0,510);
     for(const t of [.683,1.854,3.216,4.102])if(cue(this.meet,m,t))knock(B,.237,.479,0,870);
-    if(cue(this.lift,ride.lift,.873)||cue(this.lift,ride.lift,LIFT-.244)) {
+    // 低幀率也能跨過提示點，讀檔跳到井道中途則保持安靜。
+    const liftCue=t=>this.lift<t && ride.lift>=t && ride.lift-this.lift<.31*LIFT_RATE;
+    if(liftCue(LIFT-1)) {
+      a.glass(988,0,.66,.067);
+      a.glass(1976,0,.34,.026);
+    }
+    if(liftCue(.873)||liftCue(LIFT-.244)) {
       knock(B,.633,-.186,0,322);knock(B,.351,.394,.089,672);
     }
-    if(cue(this.lift,ride.lift,1.06)||cue(this.lift,ride.lift,LIFT-1.26))
+    if(liftCue(1.06)||liftCue(LIFT-1.26))
       B({f:113,q:.734,d:.712,g:.588,buf:'brown',pan:-.346,rev:.613});
     if(this.live && p.ground>.72 && p.speed>1.28 && Math.abs(s-this.last)<1.59 && Math.floor(s/1.8)!==Math.floor(this.last/1.8)){
       const k=clamp(p.speed/9,.21,1)*(.087+.173*deck);

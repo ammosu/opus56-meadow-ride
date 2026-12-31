@@ -1,5 +1,6 @@
 // PORT=5278 MAXB=1 node tools/cityaudio.mjs。主程式同一份 Web Audio，離線輸出，不開揚聲器。
 // 各處停車再按鈴，用相同亂數種子的乾聲與反射聲逐樣本相減，量出回音，不拿輸入增益冒充音量。
+import { LIFT_SECONDS, LIFT_RATE } from '../src/game/city-ride.js';
 import { open } from './lib.mjs';
 import { mkdirSync,writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -9,10 +10,10 @@ const {b,p,errs}=await open('?mode=story&manual=1',320,180);
 const tests=[
   ['well',151], ['low',322], ['hall',415], ['leaves',565], ['bloom',735],
   ['gallery',824], ['deck',894], ['bend',942], ['port',969.9],
-  ['tap',806.85,'doorbell'], ['meet',910.7,'meet',9.6], ['lift',969.9,'lift',14.5],
+  ['tap',806.85,'doorbell'], ['meet',910.7,'meet',9.6], ['lift',969.9,'lift',LIFT_SECONDS+2.5],
   ['black',0,'freewheel'], ['ride',512,'ride'], ['outside',0,'outside']
 ];
-const test=async ([id,s,kind='bell',duration=5.5],rate=44100,omit=false)=>p.evaluate(async ({s,kind,duration,rate,omit})=>{
+const test=async ([id,s,kind='bell',duration=5.5],rate=44100,omit=false)=>p.evaluate(async ({s,kind,duration,rate,omit,liftRate})=>{
   // 直接測目前頁面載入的版本，打包預覽沒有 /src 路徑。
   const Sound=__game.game.sound.constructor;
   const route=__game.game.W3.city;
@@ -34,8 +35,8 @@ const test=async ([id,s,kind='bell',duration=5.5],rate=44100,omit=false)=>p.eval
       const step=Math.max(0,t-2);
       if(kind==='meet')r.meet=step;
       if(kind==='lift'){
-        r.lift=step;
-        const u=Math.min(1,Math.max(0,(step-1)/10));
+        r.lift=step*liftRate;
+        const u=Math.min(1,Math.max(0,(r.lift-1)/10));
         route.dy=route.rise*u*u*(3-2*u);
       }
       if(kind==='ride'){route.s=s+6.8*t;x.crank=t*6.283;}
@@ -55,7 +56,7 @@ const test=async ([id,s,kind='bell',duration=5.5],rate=44100,omit=false)=>p.eval
   const u=new Uint8Array(pcm.buffer);let raw='';
   for(let k=0;k<u.length;k+=16384)raw+=String.fromCharCode(...u.subarray(k,k+16384));
   return {raw:btoa(raw),birds,notes,size:L.length,max};
-},{s,kind,duration,rate,omit});
+},{s,kind,duration,rate,omit,liftRate:LIFT_RATE});
 function samples(id,r,sr){
   const pcm=Buffer.from(r.raw,'base64');
   if(id) {

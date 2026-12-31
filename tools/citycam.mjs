@@ -9,6 +9,7 @@ import { Rig } from '../src/bike/model.js';
 import { Journey } from '../src/game/journey.js';
 import { CameraRig } from '../src/game/camera.js';
 import { roomView } from '../src/game/city-camera.js';
+import { LIFT_SECONDS } from '../src/game/city-ride.js';
 import { smooth } from '../src/core/noise.js';
 const W = new SkyWorld(nodeTerrain()), c = W.city, p = new BikePhysics(W), j = new Journey(W,p);
 const rig = new Rig(), cam = new THREE.PerspectiveCamera(58, 16/9, .08, 20000), cr = new CameraRig(cam, W);
@@ -58,6 +59,26 @@ for (const mode of ['chase','first','orbit']) {
 console.log('按鈴',bells,'轉正提示',turned);
 assert(turned>0&&bells===turned*2);
 assert.equal(failures, 0);
+
+// 追蹤整段快速升降。量鏡頭相對於車台的位置，避免把上樓速度當成鏡頭震動。
+for (const mode of ['chase','first','orbit']) {
+  const r=new CameraRig(cam,W);
+  r.mode=mode; r.room=j.city; r.snap();
+  j.city.load({s:c.len-.8,received:true,lift:.001});
+  let previous, worst=0;
+  for(let frame=0;frame<60*LIFT_SECONDS;frame++) {
+    roomView(r,j.city,p);
+    rig.update(p,1/60);
+    r.update(1/60,p,rig,input);
+    const height=cam.position.y-c.bottom-c.dy;
+    assert(height>.45 && Number.isFinite(height));
+    if(frame) worst=Math.max(worst,Math.abs(height-previous));
+    previous=height;
+    j.city.update(1/60,[]);
+  }
+  console.log(mode,'升降時鏡頭相對車台最大單格高度差',worst.toFixed(3));
+  assert(worst<.12 && j.city.exited);
+}
 
 // 低角度拉到最遠，從升降台切到島面時不能瞬移或落入草叢。
 for(const [mode,i,lat] of [['chase',8,2.6],['orbit',6,-2.6]]){
