@@ -92,7 +92,7 @@ export class Story {
       storyTrip: d.n, head: `第${NUM[d.n]}趟`, main: t.order || k.name,
       unit: t.order ? '帶空箱到城裡的收貨窗' : d.n===2 ? '一大袋・48 公斤' : k.unit,
       note: t.order ? (d.requested ? '' : '請騎車下山的那位來。') + t.note :
-        d.more ? [t.note, '多載 24 公斤土，多換雨'] :
+        d.more ? [t.note, '多載 24 公斤土，騎穩多換雨'] :
         d.felt ? [t.note, '村裡送的羊毛氈，防震'] : t.note,
       rules: t.rules, par: d.n < 4 && t.par,
       requested: d.requested, pick: d.pick, picks: d.picks
@@ -131,7 +131,12 @@ export class Story {
   update(dt, ev) {
     const g = this.g, p = g.phys, d = this.dl; this.cool = Math.max(0, this.cool - dt); if (g.W3.zone === 'ground' && g.state !== 'title' && !p.crash && p.onR && p.speed > .8) this.worn.add(p.x, p.z);
     if (this.on && g.state === 'ride') {
+      const before = d.unsteady;
       d.update(dt, ev);
+      if (before < 1 && d.unsteady >= 1) {
+        const hint = '土袋晃得厲害，入彎前先減速，保住多載的獎勵';
+        g.ui.tip('extraSway',hint,hint,4);
+      }
       this.talk(dt);
     }
     /* 路太顛：到受傷門檻的六成就開始響，越接近越密。過了才會傷 */

@@ -44,7 +44,7 @@ export class Delivery {
   get picks() { const o = [0]; if (this.canMore) o.push(1); if (this.canFelt) o.push(2); return o; }
   get pick() { return this.felt ? 2 : this.more ? 1 : 0; }
   setPick(v) { if (this.st !== 'order' || !this.picks.includes(v)) return; this.more = v === 1 ? 1 : 0; this.felt = v === 2 ? 1 : 0; this.apply(); }
-  setup() { this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.roughTime = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
+  setup() { this.said = this.wait = this.str = this.strT = 0; this.res = null; this.sent = 0; this.unsteady = 0; this.roughTime = 0; this.j = null; this.jn.setRoute?.(this.trip.route); this.dmg = 0; this.more = 0; this.felt = 0; this.jar = 0; this.rat = 0; this.ky = 0; this.kv = 0; this.sh = { x: 0, z: 0, r: 0 }; this.st = 'order'; this.hold = 0; this.t = 0; this.hits = []; this.apply(); }
   setMore(v) { if (this.canMore) this.setPick(v ? 1 : 0); }
   apply() { const g = this.good, on = this.st === 'order' || this.st === 'ride'; this.p.upgrades = this.upgrades; this.p.load = on ? { m: g.m + (g.xm || 0) * this.more, sway: Math.min(1.5, g.sway + .5 * this.more) } : null; }
   // 站在山頂；按下踩踏才算出發
@@ -60,6 +60,9 @@ export class Delivery {
       const turn = smooth(.35, .95, Math.abs(p.steerIn || 0)) * smooth(7, 12, p.speed);
       // 連續反打會把貨甩向兩側；先降速、選平順的弧線，貨架就能穩下來。
       const sway = Math.abs(p.sw || 0) * smooth(4, 9, p.speed) * (1 + this.more);
+      // 多載時，高速急傾讓袋口鬆動。只影響多載加成，短暫修線不扣，慢速轉彎也不算。
+      if (this.more && on && !p.crash && p.speed > 8 && Math.abs(p.leanV) > .65)
+        this.unsteady = Math.min(9, this.unsteady + dt);
       const road = rough * (1 - .25 * (p.flow || 0)) * (1 + .35 * turn) * Math.pow(p.speed / 8, 1.5);
       const shock = on && !p.crash ? road + 2.4 * sway : 0;
       this.jar = damp(this.jar, shock, 2.6, dt);
@@ -99,8 +102,18 @@ export class Delivery {
     else if (this.st === 'leave' && D > PAD.line && !p.crash) { this.st = 'paid'; this.wait = 0; this.on('line'); }
     else if (this.st === 'paid') { this.wait += dt; if (this.wait > waitTime(this.res) && !this.sent) { this.sent = 1; this.on('paid', this.res); } }
   }
-  // 雨量：完好度最重要，準時其次；比約定早到再加（走捷徑、保持氣勢才快得了那麼多），多載整筆乘上去。貨壞了，早到換不到什麼，多載反而倒賠
-  rain() { const q = 1 - this.dmg, late = sat((this.t - this.trip.par) / (this.trip.par * .5)); const early = q >= EARLY_Q ? sat((this.trip.par - this.t) / (this.trip.par * .36)) : 0; return clamp((.12 + .62 * Math.pow(q, 1.4) + .26 * (1 - late) * (.35 + .65 * q) + 1.3 * Math.pow(early, 1.6) * q * q) /* 越早加得越多：抄近路省下的半分鐘才值得冒險 */ * (1 + .60 * this.more * (1.6 * q - .6) * lerp(.42, 1, this.more ? sat((this.trip.par * 1.04 - this.t) / (this.trip.par * .16)) : 1) /* 多載要趕得及才算足：慢慢騎下來只多賺一點 */), .08, 2.2); }
+  // 早到兩成以上且貨物完好，省下的時間能再換雨。不限走哪條路。
+  rain() {
+    const q = 1 - this.dmg, lead = 1 - this.t / this.trip.par;
+    const late = sat(-2 * lead), early = q >= EARLY_Q ? sat(lead / .36) : 0;
+    const base = .12 + .62 * Math.pow(q, 1.4) + .26 * (1 - late) * (.35 + .65 * q);
+    const express = .25 * smooth(.20, .25, lead) * smooth(.72, .86, q);
+    const reward = base + 1.3 * Math.pow(early, 1.6) * q * q + express;
+    const extra = .60 * this.more * (1.6 * q - .6) * lerp(.42, 1, sat((lead + .04) / .16));
+    // 前兩秒不計。多載的額外收益逐漸減少，原本就有的損失不因搖晃而減輕。
+    const steady = 1 - smooth(2, 9, this.unsteady);
+    return clamp(reward * (1 + (extra > 0 ? extra * steady : extra)), .08, 2.2);
+  }
   settle() {
     const n = this.n, q = 1 - this.dmg, early = qualifies(n, this.t, q);
     this.res = { n, good: this.trip.good, rain: this.rain(), q, t: this.t, late: this.t > this.trip.par,
@@ -114,7 +127,7 @@ export class Delivery {
   save(h) {
     // t、dmg 不捨入，避免讀回來時在 70% 或 par 邊上翻盤。
     return { v: 1, n: this.n, opened: this.opened, said: this.said, lush: this.lush, log: this.log,
-      st: this.st, dmg: this.dmg, more: this.more, felt: this.felt, t: this.t, sh: this.sh, wait: this.wait,
+      st: this.st, dmg: this.dmg, unsteady: this.unsteady, more: this.more, felt: this.felt, t: this.t, sh: this.sh, wait: this.wait,
       j: this.st === 'order' ? null : { ...this.jn.save(), st: this.jn.st === 'pad' ? 'down' : this.jn.st === 'end' ? 'isle' : this.jn.st }, h: +h.toFixed(2), over: this.over };
   }
   load(o) {
@@ -138,6 +151,7 @@ export class Delivery {
     else if (o.j && typeof o.j === 'object' && ['ride','leave','paid'].includes(o.st)) {
       this.st = this.n === 4 ? 'ride' : o.st; this.dmg = N(o.dmg) ? sat(o.dmg) : 0;
       this.more = +(!!o.more && this.canMore); this.felt = +(!this.more && !!o.felt && this.canFelt);
+      this.unsteady = N(o.unsteady) ? clamp(o.unsteady, 0, 9) : 0;
       this.t = N(o.t) ? Math.max(0, o.t) : 0;
       if (o.sh && N(o.sh.r)) this.sh = { x: N(o.sh.x) ? clamp(o.sh.x,-.05,.05) : 0, z: 0, r: clamp(o.sh.r,-.32,.32) };
       if (this.st !== 'ride') {

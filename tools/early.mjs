@@ -53,6 +53,17 @@ for (const dmg of [0,.3,.30001,.65]) {
   const x = newOrder(); x.dmg = dmg; x.t = x.trip.par; const r = x.rain(); x.t -= 60;
   assert.equal(x.rain() > r, dmg <= .30);
 }
+// 高速反覆急傾只影響加載獎勵，短暫修線和低速過彎不扣，讀檔也不能洗掉累計。
+{
+  const x=newOrder(); x.n=2; x.lush=.8; x.setup(); x.setPick(1); x.go();
+  x.t=250;const full=x.rain();
+  Object.assign(x.p,{speed:6,leanV:1});x.jn.st='down';
+  const tick=n=>{for(let k=0;k<n;k++)x.update(1/60);x.t=250;};
+  tick(180);assert.equal(x.unsteady,0);
+  x.p.speed=10;tick(90);assert.equal(x.rain(),full);
+  tick(240);assert(x.rain()<full);const y=read(x);assert.equal(y.rain(),x.rain());
+  tick(300);const minimum=x.rain();x.more=0;assert.equal(x.rain(),minimum);
+}
 const old = JSON.parse(JSON.stringify(d.save(8)));
 for (const r of old.log) for (const k of ['early','tip','clue','requested']) delete r[k];
 const v = newOrder(); assert(v.load(old)); assert(!v.requested && !v.upgrades); assert.equal(v.log[2].q,d.log[2].q);
